@@ -1,0 +1,546 @@
+"use strict";
+
+// Exercise the shipped browser code with a controlled clock and Canvas stand-in.
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+
+const docs = path.join(__dirname, "../docs");
+const html = fs.readFileSync(path.join(docs, "index.html"), "utf8");
+assert(html.indexOf('id="observation-form"') > html.indexOf('id="sky"'));
+const scriptFiles = Array.from(html.matchAll(/<script defer src="([^"]+)"/g), (match) => match[1]);
+
+function startApp({ missingScript, mobile = false, fullscreen = false, reducedMotion = false, inspectEvents = false } = {}) {
+  const elements = new Map();
+  const events = [];
+  let now = 0;
+  let nextFrame = null;
+  let points = [];
+  let labels = [];
+  let lineSegments = [];
+  let pathSegments = [];
+  let pen;
+  let width = 1000;
+  let height = 500;
+  let resize = () => {};
+  let draws = 0;
+  let horizonSegments = [];
+  let bodyMarks = [];
+  let bitmaps = 0;
+  let arc;
+  let transforms;
+  const imageContext = {
+    createImageData: (w, h) => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4) }),
+    putImageData(image) { this.image = image; bitmaps += 1; },
+  };
+  function classList() {
+    const classes = new Set();
+    return {
+      add(name) { classes.add(name); },
+      remove(name) { classes.delete(name); },
+      contains(name) { return classes.has(name); },
+      toggle(name, enabled) { if (enabled) classes.add(name); else classes.delete(name); },
+    };
+  }
+  const drawing = {
+    drawImage() { draws += 1; points = []; labels = []; lineSegments = []; horizonSegments = []; bodyMarks = []; },
+    arc(x, y, radius) { arc = { x, y, radius }; },
+    ellipse(x, y, radiusX, radiusY, rotation, from, to, reverse) {
+      if (arc) arc.phase = (reverse ? -1 : 1) * radiusX / radiusY;
+    },
+    fillText(text, x, y) { labels.push({ text, x, y, style: this.fillStyle }); },
+    measureText: (label) => ({ width: 11 * label.length }),
+    createRadialGradient: () => ({ addColorStop() {} }),
+    beginPath() { pathSegments = []; arc = null; },
+    moveTo(x, y) { pen = [x, y]; },
+    lineTo(x, y) { pathSegments.push([pen, [x, y]]); pen = [x, y]; },
+    stroke() {
+      if (this.strokeStyle === "rgba(115, 172, 222, 0.62)") lineSegments = pathSegments;
+      if (this.strokeStyle === "#7698b8") horizonSegments.push(...pathSegments);
+    },
+    fill() {
+      if (!arc) return;
+      if (this.fillStyle.startsWith("rgba(")) points.push(arc);
+      else bodyMarks.push({ ...arc, fill: this.fillStyle, angle: this.angle });
+    },
+    save() { transforms ??= []; transforms.push({ x: this.x, y: this.y, angle: this.angle, alpha: this.globalAlpha }); },
+    restore() {
+      const transform = transforms.pop();
+      Object.assign(this, { x: transform.x, y: transform.y, angle: transform.angle, globalAlpha: transform.alpha });
+    },
+    translate(x, y) { this.x = x; this.y = y; },
+    rotate(angle) { this.angle = angle; },
+    setTransform() {}, setLineDash() {}, fillRect() {}, strokeText() {}, rect() {}, clip() {}, closePath() {},
+  };
+  function element(id) {
+    if (!elements.has(id)) {
+      const markup = new RegExp(`<[^>]+id="${id}"[^>]*>`).exec(html)?.[0];
+      assert(markup, `Missing element in index.html: ${id}`);
+      const value = /type="(?:date|time)"/.test(markup) ? /value="([^"]+)"/.exec(markup)?.[1] : undefined;
+      const selectStart = html.indexOf(`id="${id}"`);
+      const selectEnd = html.indexOf("</select>", selectStart);
+      const selected = /<select\b/.test(markup)
+        ? /<option value="([^"]+)" selected>/.exec(html.slice(selectStart, selectEnd))?.[1]
+        : undefined;
+      elements.set(id, {
+        disabled: /\bdisabled\b/.test(markup),
+        checked: /\bchecked\b/.test(markup),
+        value: value ?? selected ?? (id === "city" ? "naha" : undefined),
+        hidden: /\bhidden\b/.test(markup),
+        textContent: "",
+        dataset: {},
+        classList: classList(),
+        setPointerCapture(idToCapture) { this.capturedPointer = idToCapture; },
+        addEventListener(type, action) { this[type] = action; },
+        getContext: () => drawing,
+        getBoundingClientRect: () => ({ left: 0, top: 0, width, height }),
+        querySelectorAll: () => [],
+        setAttribute(name, attributeValue) { this[name] = attributeValue; },
+      });
+    }
+    return elements.get(id);
+  }
+  const document = {
+    body: { classList: classList() },
+    getElementById: element,
+    createElement: () => ({ getContext: () => imageContext }),
+    fullscreenEnabled: fullscreen,
+    fullscreenElement: null,
+    addEventListener(type, action) { this[type] = action; },
+    async exitFullscreen() {
+      this.fullscreenElement = null;
+      this.fullscreenchange();
+    },
+  };
+  if (fullscreen) {
+    element("layout").requestFullscreen = async () => {
+      document.fullscreenElement = element("layout");
+      document.fullscreenchange();
+    };
+  }
+  const context = vm.createContext({
+    console,
+    document,
+    location: { href: "http://localhost:8000/hoshizora/" },
+    matchMedia: (query) => ({ matches: query.includes("coarse") ? mobile : reducedMotion }),
+    devicePixelRatio: 2,
+    addEventListener(type, action) { resize = action; },
+    performance: { now: () => now },
+    requestAnimationFrame(callback) { nextFrame = callback; return 1; },
+    cancelAnimationFrame() { nextFrame = null; },
+  });
+  context.window = context;
+  for (const file of scriptFiles) {
+    if (file === missingScript) continue;
+    const filename = path.join(docs, file);
+    vm.runInContext(fs.readFileSync(filename, "utf8"), context, { filename });
+    if (inspectEvents && file === "assets/analytics.js") {
+      context.HoshizoraAnalytics = { record(...args) { events.push(args); } };
+    }
+  }
+  return {
+    context, element, document, events,
+    points: () => points,
+    labels: () => labels,
+    segments: () => lineSegments,
+    horizon: () => horizonSegments[0],
+    bodyMarks: () => bodyMarks,
+    bitmaps: () => bitmaps,
+    background: () => imageContext.image,
+    draws: () => draws,
+    advance(milliseconds) {
+      now += milliseconds;
+      const frame = nextFrame;
+      nextFrame = null;
+      if (frame) frame(now);
+    },
+    resize(nextWidth, nextHeight) {
+      width = nextWidth;
+      height = nextHeight;
+      resize();
+    },
+  };
+}
+
+const app = startApp();
+const { context, element, advance, resize, points, labels, segments } = app;
+const sky = context.NightSky;
+const time = () => element("clock-time").dateTime;
+const play = element("toggle-play");
+const reset = element("reset-time");
+const speed = element("speed");
+const playLabel = () => element("play-label").textContent;
+const starLabels = () => labels().filter(({ style }) => style === "#e0ebfc");
+const constellationLabels = () => labels().filter(({ style }) => style === "#91cff2");
+const bodyLabels = () => labels().filter(({ style }) => style === "#fff0c8");
+const dateInput = element("date");
+const localTime = element("local-time");
+const city = element("city");
+const submit = (location, date, clock) => {
+  city.value = location;
+  dateInput.value = date;
+  localTime.value = clock;
+  element("observation-form").submit({ preventDefault() {} });
+};
+const toggle = (id) => {
+  const input = element(id);
+  input.checked = !input.checked;
+  input.change();
+};
+
+assert.equal(element("sky-error").hidden, true);
+assert.equal(context.HYG_STARS.length, 8920);
+assert.equal(context.SKY_GUIDE_DATA.constellations.length, 88);
+assert.equal(Object.keys(context.SKY_GUIDE_DATA.starNames).length, 88);
+assert.equal(context.SKY_GUIDE_DATA.extraStars.length, 2);
+const paths = context.SKY_GUIDE_DATA.constellations.flatMap((constellation) => constellation.paths);
+assert.equal(new Set(paths.flat()).size, 710);
+assert.equal(paths.reduce((sum, line) => sum + line.length - 1, 0), 695);
+assert.equal(time(), "2026-11-28T12:00:00.000Z");
+assert.equal(element("clock-date").textContent, "2026年11月28日");
+assert.equal(element("clock-figures").textContent, "21:00:00");
+assert.equal(element("timezone").textContent, "JST");
+assert.equal(playLabel(), "一時停止");
+assert.equal(play.disabled, false);
+assert.equal(speed.value, "60");
+assert.equal(element("view-bearing").textContent, "180°");
+assert.equal(element("view-direction").textContent, "南");
+assert.equal(element("view-altitude").textContent, "仰角 24°");
+assert(points().length > 500);
+assert.deepEqual(app.horizon().map(([x, y]) => [x, Math.round(y)]), [[0, 403], [1000, 403]]);
+assert(points()[0].radius < points().at(-1).radius);
+assert(starLabels().some(({ text }) => text === "フォーマルハウト"));
+assert(constellationLabels().some(({ text }) => text === "くじら座"));
+assert(segments().length > 0);
+const initialPoints = points();
+
+for (const [id, current, others] of [
+  ["show-lines", segments, [starLabels, constellationLabels]],
+  ["show-constellations", constellationLabels, [segments, starLabels]],
+  ["show-stars", starLabels, [segments, constellationLabels]],
+]) {
+  toggle(id);
+  assert.equal(current().length, 0);
+  assert(others.every((list) => list().length > 0));
+  assert.deepEqual(points(), initialPoints);
+  toggle(id);
+  assert(current().length > 0);
+}
+
+advance(1000);
+assert.equal(time(), "2026-11-28T12:01:00.000Z");
+assert.notEqual(points()[0].x, initialPoints[0].x);
+for (const [rate, expected] of [
+  ["120", "2026-11-28T12:03:00.000Z"],
+  ["30", "2026-11-28T12:03:30.000Z"],
+  ["10", "2026-11-28T12:03:40.000Z"],
+  ["1", "2026-11-28T12:03:41.000Z"],
+]) {
+  const before = time();
+  speed.value = rate;
+  speed.change();
+  assert.equal(time(), before);
+  advance(1000);
+  assert.equal(time(), expected);
+}
+play.click();
+advance(3000);
+assert.equal(time(), "2026-11-28T12:03:41.000Z");
+assert.equal(playLabel(), "再生");
+speed.value = "30";
+speed.change();
+assert.equal(time(), "2026-11-28T12:03:41.000Z");
+play.click();
+advance(1000);
+assert.equal(time(), "2026-11-28T12:04:11.000Z");
+
+reset.click();
+assert.equal(playLabel(), "再生");
+advance(1000);
+assert.equal(time(), "2026-11-28T12:00:00.000Z");
+assert.deepEqual(points(), initialPoints);
+play.click();
+advance(480000);
+assert.equal(element("clock-date").textContent, "2026年11月29日");
+assert.equal(element("clock-figures").textContent, "01:00:00");
+// At this instant all four stars labelled in the first release have left the view.
+assert(starLabels().some(({ text }) => ["リゲル", "シリウス", "カノープス"].includes(text)));
+
+assert(segments().length > 0 && constellationLabels().length > 0);
+
+play.click();
+submit("tokyo", "2000-02-29", "23:57");
+assert.equal(time(), "2000-02-29T14:57:00.000Z");
+assert.equal(element("location").textContent, "東京都新宿区");
+assert(element("sky")["aria-label"].includes("東京都新宿区"));
+const tokyoPoints = points();
+submit("sapporo", "2000-02-29", "23:57");
+assert.equal(element("location").textContent, "北海道札幌市");
+assert.notDeepEqual(points(), tokyoPoints);
+submit("osaka", "1900-01-01", "00:00");
+assert.equal(time(), "1899-12-31T15:00:00.000Z");
+assert.equal(element("location").textContent, "大阪府大阪市");
+submit("fukuoka", "1950-07-01", "21:00");
+assert.equal(time(), "1950-07-01T11:00:00.000Z");
+assert.equal(element("timezone").textContent, "JDT");
+assert.equal(element("location").textContent, "福岡県福岡市");
+play.click();
+advance(1000);
+reset.click();
+assert.equal(time(), "1950-07-01T11:00:00.000Z");
+assert.equal(playLabel(), "再生");
+
+for (const date of ["1899-12-31", "2101-01-01", "1900-02-29", ""]) {
+  submit("naha", date, "22:10");
+  assert.equal(element("observation-notice").dataset.error, "true");
+  assert.equal(time(), "1950-07-01T11:00:00.000Z");
+}
+const parse = (date, clock) => context.Observation.parseLocal(date, clock, "Asia/Tokyo");
+assert.equal(parse("1949-04-03", "00:30").instant, undefined);
+assert.equal(parse("1949-09-10", "23:30").instant, Date.parse("1949-09-10T13:30:00Z"));
+assert.equal(parse("2000-01-01", "24:00").instant, undefined);
+
+submit("naha", "2100-12-31", "23:59");
+speed.value = "60";
+speed.change();
+play.click();
+advance(1000);
+assert.equal(element("clock-date").textContent, "2100年12月31日");
+assert.equal(element("clock-figures").textContent, "23:59:59");
+assert.equal(playLabel(), "再生");
+
+submit("naha", "2026-11-28", "21:00");
+resize(358, 430);
+advance(34);
+assert.equal(element("sky").width, 716);
+assert.equal(element("sky").height, 860);
+assert(points().length > 100);
+assert(points().every(({ x, y }) => x >= 0 && x <= 358 && y >= 0 && y <= 430));
+assert(segments().flat().every(([x, y]) => x >= -1e-8 && x <= 358 + 1e-8 && y >= -1e-8 && y <= 430 + 1e-8));
+assert(labels().every(({ x, y, text }) => x >= 0 && x + 11 * text.length <= 358 && y >= 0 && y <= 430));
+assert.equal(sky.relativeFlux(0) / sky.relativeFlux(5), 100);
+
+resize(1000, 500);
+advance(34);
+const heading = () => element("view-bearing").textContent;
+const elevation = () => element("view-altitude").textContent;
+const pick = (direction) => element(`look-${direction}`).click();
+const headingBefore = time();
+let last = points();
+for (const [direction, degrees] of [["north", 0], ["east", 90], ["west", 270], ["south", 180]]) {
+  pick(direction);
+  advance(100);
+  assert.notEqual(heading(), `${degrees}°`);
+  advance(200);
+  assert.equal(heading(), `${degrees}°`);
+  assert.equal(elevation(), "仰角 24°");
+  assert.equal(time(), headingBefore);
+  assert.notDeepEqual(points(), last);
+  assert.equal(element(`look-${direction}`)["aria-pressed"], "true");
+  assert.equal(speed.value, "60");
+  assert.equal(playLabel(), "再生");
+  last = points();
+}
+const view = context.SkyView;
+const focal = view.camera(view.initial, 1000, 500).focal;
+const skyCanvas = element("sky");
+const sendPointer = (event, x, y, id = 1, pointerType = "mouse") => {
+  skyCanvas[event]({ button: 0, pointerId: id, clientX: x, clientY: y, pointerType });
+};
+sendPointer("pointerdown", 500, 250);
+assert.equal(skyCanvas.capturedPointer, 1);
+sendPointer("pointermove", 100, -600, 2);
+advance(34);
+assert.equal(heading(), "180°");
+sendPointer("pointermove", 500 - focal * Math.PI * 2 - focal * Math.PI / 2, 250);
+advance(34);
+assert.equal(heading(), "270°");
+sendPointer("pointermove", 500 - focal * Math.PI * 2 - focal * Math.PI / 2, 1500);
+advance(34);
+assert.equal(elevation(), "天頂 90°");
+assert.equal(app.horizon(), undefined);
+assert(points().length > 0 && segments().length > 0);
+sendPointer("pointermove", 500 - focal * Math.PI * 2 - focal * Math.PI / 2, -500);
+advance(34);
+assert.equal(elevation(), "仰角 0°");
+assert.deepEqual(app.horizon().map(([x, y]) => [x, Math.round(y)]), [[0, 250], [1000, 250]]);
+sendPointer("pointercancel", 0, 0);
+assert(!skyCanvas.classList.contains("is-dragging"));
+assert.equal(time(), headingBefore);
+
+play.click();
+sendPointer("pointerdown", 100, 100, 5, "touch");
+sendPointer("pointermove", 40, 160, 5, "touch");
+advance(1000);
+sendPointer("pointerup", 40, 160, 5, "touch");
+assert.equal(time(), "2026-11-28T12:01:00.000Z");
+assert.equal(playLabel(), "一時停止");
+assert.notEqual(heading(), "270°");
+const mode = element("toggle-immersive");
+const savedHeading = heading();
+const savedAltitude = elevation();
+toggle("show-constellations");
+mode.click();
+assert(app.document.body.classList.contains("is-immersive"));
+assert.equal(mode["aria-pressed"], "true");
+assert.equal(element("immersive-location").textContent, "沖縄県那覇市");
+resize(390, 844);
+advance(1000);
+assert.equal(time(), "2026-11-28T12:02:00.000Z");
+assert.equal(heading(), savedHeading);
+assert.equal(elevation(), savedAltitude);
+assert.equal(element("show-constellations").checked, false);
+assert.equal(constellationLabels().length, 0);
+assert(points().length > 0 && segments().length > 0);
+resize(844, 390);
+advance(34);
+assert.equal(skyCanvas.width, 1688);
+assert.equal(skyCanvas.height, 780);
+assert(points().every(({ x, y }) => x >= 0 && x <= 844 && y >= 0 && y <= 390));
+app.document.keydown({ key: "Escape" });
+assert(!app.document.body.classList.contains("is-immersive"));
+assert.equal(playLabel(), "一時停止");
+assert.equal(speed.value, "60");
+assert.equal(heading(), savedHeading);
+
+const native = startApp({ fullscreen: true, reducedMotion: true });
+native.element("look-east").click();
+native.advance(17);
+assert.equal(native.element("view-bearing").textContent, "90°");
+native.element("toggle-immersive").click();
+assert.equal(native.document.fullscreenElement, native.element("layout"));
+native.document.exitFullscreen();
+assert(!native.document.body.classList.contains("is-immersive"));
+assert.equal(native.element("view-bearing").textContent, "90°");
+
+for (const { label, mobile, local } of [
+  { label: "desktop night", mobile: false, local: "21:00" },
+  { label: "mobile night", mobile: true, local: "21:00" },
+  { label: "mobile twilight", mobile: true, local: "17:50" },
+  { label: "mobile daylight", mobile: true, local: "12:00" },
+]) {
+  const simulation = startApp({ mobile });
+  if (mobile) {
+    simulation.resize(390, 844);
+    simulation.advance(35);
+  }
+  simulation.element("date").value = "2026-12-21";
+  simulation.element("local-time").value = local;
+  simulation.element("observation-form").submit({ preventDefault() {} });
+  const rate = simulation.element("speed");
+  rate.value = "120";
+  rate.change();
+  const beforeTest = Date.parse(simulation.element("clock-time").dateTime);
+  const count = simulation.draws();
+  const skyUpdates = simulation.bitmaps();
+  const start = performance.now();
+  for (let frame = 0; frame < 120; frame += 1) simulation.advance(1000 / 60);
+  const completed = simulation.draws() - count;
+  const elapsed = performance.now() - start;
+  assert(completed >= (mobile ? 58 : 118) && completed <= (mobile ? 61 : 120));
+  const simulatedElapsed = Date.parse(simulation.element("clock-time").dateTime) - beforeTest;
+  assert(Math.abs(simulatedElapsed - 240_000) <= 1000);
+  const updated = simulation.bitmaps() - skyUpdates;
+  assert.equal(updated, label.endsWith("night") ? 0 : completed);
+  console.log(`120× / ${label}: ${completed} draws and ${updated} sky updates per 2 simulated wall seconds, ${(elapsed / completed).toFixed(2)} ms/draw (Canvas stub).`);
+}
+
+// At local noon the Sun is in the southern view, while all star guides are dark.
+play.click();
+submit("naha", "2026-12-21", "12:00");
+pick("south");
+advance(300);
+assert.equal(points().length, 0);
+assert.equal(segments().length, 0);
+assert.equal(constellationLabels().length, 0);
+assert(app.bodyMarks().some(({ fill }) => fill === "#fff9df"));
+assert(bodyLabels().some(({ text }) => text === "太陽"));
+const skyColors = app.background().data;
+assert(skyColors[2] > skyColors[0] + 80);
+const daylightMarks = app.bodyMarks();
+toggle("show-bodies");
+assert.equal(bodyLabels().length, 0);
+assert.deepEqual(app.bodyMarks(), daylightMarks);
+toggle("show-stars");
+assert.equal(bodyLabels().length, 0);
+toggle("show-bodies");
+assert(bodyLabels().some(({ text }) => text === "太陽"));
+assert(!element("show-stars").checked);
+toggle("show-stars");
+
+submit("naha", "2026-11-17", "16:00");
+pick("east");
+advance(300);
+assert(bodyLabels().some(({ text }) => text === "月"));
+assert(app.bodyMarks().some(({ fill, angle, phase }) => fill === "#eaf1e8"
+  && Number.isFinite(angle) && phase < 0 && phase > -0.12));
+const marksBeforeImmersion = app.bodyMarks();
+mode.click();
+advance(34);
+assert(app.document.body.classList.contains("is-immersive"));
+assert.deepEqual(app.bodyMarks(), marksBeforeImmersion);
+assert(bodyLabels().some(({ text }) => text === "月"));
+toggle("show-bodies");
+assert.equal(bodyLabels().length, 0);
+assert.deepEqual(app.bodyMarks(), marksBeforeImmersion);
+mode.click();
+advance(34);
+assert(!element("show-bodies").checked);
+toggle("show-bodies");
+
+submit("naha", "2026-11-29", "01:00");
+pick("east");
+advance(300);
+assert(points().length > 100);
+assert(bodyLabels().some(({ text }) => text === "木星"));
+assert(bodyLabels().some(({ text }) => text === "火星"));
+const mars = app.bodyMarks().find(({ fill }) => fill === "rgb(255, 158, 116)");
+const jupiter = app.bodyMarks().find(({ fill }) => fill === "rgb(250, 217, 174)");
+assert(mars && jupiter && jupiter.radius > mars.radius);
+
+const telemetry = startApp({ inspectEvents: true });
+const controls = telemetry.element;
+telemetry.advance(1000);
+const canvasEvents = controls("sky");
+canvasEvents.pointerdown({ button: 0, clientX: 300, clientY: 200, pointerId: 1 });
+canvasEvents.pointermove({ clientX: 260, clientY: 180, pointerId: 1 });
+canvasEvents.pointerup({ pointerId: 1 });
+telemetry.advance(100);
+assert.deepEqual(telemetry.events, []);
+const apply = () => controls("observation-form").submit({ preventDefault() {} });
+apply();
+controls("date").value = "1800-02-17";
+apply();
+assert.deepEqual(telemetry.events, []);
+controls("city").value = "sapporo";
+controls("date").value = "2003-05-26";
+controls("local-time").value = "04:37";
+apply();
+apply();
+controls("local-time").value = "04:37:00";
+apply();
+controls("look-north").click();
+controls("look-north").click();
+controls("speed").value = "120";
+controls("speed").change();
+controls("speed").change();
+controls("toggle-immersive").click();
+controls("toggle-immersive").click();
+controls("show-lines").checked = false;
+controls("show-lines").change();
+controls("show-lines").change();
+controls("reset-time").click();
+assert.deepEqual(telemetry.events, [
+  ["date_change"], ["time_change"], ["location_change"], ["direction_change"],
+  ["speed_change"], ["immersive_mode_enter"], ["guide_toggle"],
+]);
+console.log("PASS: the normal UI records only the seven value-free events, once per committed operation.");
+
+for (const file of ["assets/hyg-v4.1-stars.js", "assets/guide-data.js", "assets/solar-system.js"]) {
+  const missing = startApp({ missingScript: file });
+  assert.equal(missing.element("sky-error").hidden, false);
+  assert.equal(missing.element("toggle-play").disabled, true);
+  assert.equal(missing.points().length, 0);
+}
+console.log("PASS: real data, 4 independent guides, animation regression, 5 speeds, pause and reset, 5 cities, 1900–2100 dates, DST, pointer input, fullscreen/viewport immersion, responsive drawing, daytime Sun/Moon, planets and independent body labels, and missing data.");
