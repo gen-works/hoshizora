@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file: https://www.googletagmanager.com/gtag/; style-src 'self' file:; img-src 'self' https://www.googletagmanager.com https://*.google-analytics.com; connect-src https://www.googletagmanager.com https://*.google-analytics.com https://analytics.google.com https://*.analytics.google.com; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; worker-src 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <meta name="referrer" content="no-referrer">
+  <meta name="description" content="指定した日時に日本の都市から見える空を、太陽・月・惑星と実際の恒星・星座のデータから再現します。">
+  <title>あの日の星空</title>
+  <link rel="stylesheet" href="assets/style.css">
+  <script defer src="assets/astronomy-engine-2.1.19.min.js"></script>
+  <script defer src="assets/hyg-v4.1-stars.js"></script>
+  <script defer src="assets/guide-data.js"></script>
+  <script defer src="assets/sky.js"></script>
+  <script defer src="assets/observation.js"></script>
+  <script defer src="assets/view.js"></script>
+  <script defer src="assets/sky-frames.js"></script>
+  <script defer src="assets/guides.js"></script>
+  <script defer src="assets/solar-system.js"></script>
+  <script defer src="assets/atmosphere.js"></script>
+  <script defer src="assets/analytics.js"></script>
+  <script defer src="assets/app.js"></script>
+</head>
+<body>
+  <main class="layout" id="layout">
+    <header class="page-header">
+      <div class="title-group">
+        <span class="observatory-mark" aria-hidden="true">✦</span>
+        <div>
+          <h1>あの日の星空</h1>
+          <p class="location" id="location">沖縄県那覇市</p>
+        </div>
+      </div>
+      <div class="site-position">
+        <span>観測地点</span>
+        <span class="coordinates" id="coordinates">北緯 26.2122° / 東経 127.6789°</span>
+      </div>
+    </header>
+
+    <figure class="sky-view" aria-labelledby="view-title">
+      <div class="plot" id="plot">
+        <canvas id="sky" role="img" tabindex="0" aria-describedby="view-instructions"
+          aria-label="沖縄県那覇市の星空">星空を表示するには Canvas に対応したブラウザが必要です。</canvas>
+        <h2 id="view-title" class="view-title">
+          <span id="view-direction">南</span>
+          <span class="view-bearing" id="view-bearing">180°</span>
+          <span class="view-altitude" id="view-altitude">仰角 24°</span>
+        </h2>
+        <p class="error" id="sky-error" role="alert" hidden></p>
+        <noscript><p class="error">星空の表示には JavaScript を有効にしてください。</p></noscript>
+      </div>
+      <figcaption class="view-controls">
+        <p class="view-instructions" id="view-instructions">ドラッグで見回す<span class="visually-hidden">。キーボードでは矢印キーで視点を移動します。</span></p>
+        <div class="direction-buttons" role="group" aria-label="方角を選ぶ">
+          <button type="button" id="look-north" aria-label="北を向く" aria-pressed="false" disabled>北</button>
+          <button type="button" id="look-east" aria-label="東を向く" aria-pressed="false" disabled>東</button>
+          <button type="button" id="look-south" aria-label="南を向く" aria-pressed="true" disabled>南</button>
+          <button type="button" id="look-west" aria-label="西を向く" aria-pressed="false" disabled>西</button>
+        </div>
+        <button type="button" class="mode-button" id="toggle-immersive" aria-pressed="false" disabled>
+          <span class="mode-icon" aria-hidden="true"></span><span id="mode-label">没入モード</span>
+        </button>
+      </figcaption>
+    </figure>
+
+    <div class="command-deck" id="command-deck">
+      <section class="controls" aria-label="時刻と再生操作">
+        <div class="clock">
+          <div class="clock-label">
+            <span class="normal-clock-title">観測日時</span><span class="immersive-location" id="immersive-location">沖縄県那覇市</span>
+            <span class="timezone" id="timezone">JST</span>
+          </div>
+          <time id="clock-time" datetime="2026-11-28T21:00:00+09:00">
+            <span class="clock-date" id="clock-date">2026年11月28日</span>
+            <span class="clock-figures" id="clock-figures">21:00:00</span>
+          </time>
+        </div>
+        <div class="actions">
+          <label class="speed-control" for="speed">
+            <span>再生速度</span>
+            <select id="speed" disabled>
+              <option value="1">1倍</option>
+              <option value="10">10倍</option>
+              <option value="30">30倍</option>
+              <option value="60" selected>60倍</option>
+              <option value="120">120倍</option>
+            </select>
+          </label>
+          <button id="toggle-play" type="button" disabled>
+            <span class="control-icon play-icon" id="play-icon" aria-hidden="true"></span>
+            <span id="play-label">一時停止</span>
+          </button>
+          <button id="reset-time" type="button" disabled>
+            <span class="control-icon reset-icon" aria-hidden="true">↺</span>
+            <span>日時リセット</span>
+          </button>
+        </div>
+      </section>
+      <section class="settings" aria-label="観測条件とガイド表示">
+        <div class="settings-heading">
+          <h2 id="settings-title">観測条件</h2>
+          <p id="settings-hint">選んだ都市の現地時刻で表示します。</p>
+        </div>
+        <div id="observation-group" role="group" aria-labelledby="settings-title" aria-describedby="settings-hint">
+          <fieldset id="observation-fields" class="settings-fields" disabled aria-label="都市と日時">
+            <label class="setting-field" for="city">
+              <span>都市</span>
+              <select id="city">
+                <option value="naha">那覇</option>
+                <option value="tokyo">東京</option>
+                <option value="sapporo">札幌</option>
+                <option value="osaka">大阪</option>
+                <option value="fukuoka">福岡</option>
+              </select>
+            </label>
+            <label class="setting-field" for="date">
+              <span>日付 <small>1900〜2100年</small></span>
+              <input id="date" type="date" min="1900-01-01" max="2100-12-31" value="2026-11-28" required>
+            </label>
+            <label class="setting-field" for="local-time">
+              <span>現地時刻</span>
+              <input id="local-time" type="time" value="21:00" required>
+            </label>
+            <button class="apply" id="apply-observation" type="button">星空に反映</button>
+          </fieldset>
+          <p id="observation-notice" class="settings-notice" role="status" hidden></p>
+        </div>
+        <fieldset id="guide-fields" class="guide-settings" disabled>
+          <legend>ガイド表示</legend>
+          <div class="guide-options">
+            <label><input type="checkbox" id="show-lines" checked><span class="guide-key line-key" aria-hidden="true"></span>星座線</label>
+            <label><input type="checkbox" id="show-constellations" checked><span class="guide-key name-key" aria-hidden="true"></span>星座名</label>
+            <label><input type="checkbox" id="show-stars" checked><span class="guide-key star-key" aria-hidden="true"></span>恒星名</label>
+            <label title="太陽・月・惑星の名前"><input type="checkbox" id="show-bodies" aria-label="太陽・月・惑星名" checked><span class="guide-key body-key" aria-hidden="true"></span>天体名</label>
+          </div>
+        </fieldset>
+      </section>
+    </div>
+    <footer class="footer">
+      <p id="star-count">恒星データを読み込み中</p>
+      <p><a href="https://github.com/astronexus/HYG-Database/tree/c7f7f883fe678cc7680169a50ccd7dcc49b060ce/hyg/CURRENT">HYG Database v4.1</a> <a href="licenses/HYG-CC-BY-SA-4.0.txt">CC BY-SA 4.0</a><span class="source-divider" aria-hidden="true">·</span><a href="https://github.com/Stellarium/stellarium/tree/8149c83cd436133d50b093721e875d8027da50ad/skycultures/modern">Stellarium Modern</a> <a href="licenses/Stellarium-Modern-CC-BY-SA-4.0.txt">CC BY-SA 4.0</a><span class="source-divider" aria-hidden="true">·</span><a href="https://github.com/cosinekitty/astronomy/tree/v2.1.19">Astronomy Engine 2.1.19</a> <a href="licenses/astronomy-engine-MIT.txt">MIT</a></p>
+      <p class="privacy-links">
+        <a href="privacy.html">プライバシーポリシー</a>
+        <button type="button" class="analytics-settings" id="analytics-settings" aria-controls="analytics-consent" aria-expanded="false" hidden>アクセス解析の設定</button>
+        <span id="analytics-message" role="status"></span>
+      </p>
+    </footer>
+  </main>
+  <aside class="analytics-consent" id="analytics-consent" tabindex="-1" aria-labelledby="analytics-title" hidden>
+    <div class="analytics-explanation">
+      <h2 id="analytics-title">アクセス解析</h2>
+      <p>このサイトでは、サービス改善のためにGoogle Analyticsを利用しています。入力された日付・時刻・観測地点は送信しません。アクセス解析を拒否しても、すべての機能をご利用いただけます。</p>
+      <a href="privacy.html">プライバシーポリシー</a>
+    </div>
+    <div class="analytics-choices">
+      <button type="button" id="analytics-accept">同意する</button>
+      <button type="button" id="analytics-reject">拒否する</button>
+    </div>
+  </aside>
+</body>
+</html>

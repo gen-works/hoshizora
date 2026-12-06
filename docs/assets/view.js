@@ -1,0 +1,101 @@
+"use strict";
+
+globalThis.SkyView = (() => {
+  const radians = Math.PI / 180;
+  const initial = Object.freeze({ azimuth: 180, altitude: 24 });
+  const cardinals = ["北", "東", "南", "西"];
+  const directions = ["北", "北東", "東", "南東", "南", "南西", "西", "北西"];
+
+  function wrap(azimuth) {
+    return ((azimuth % 360) + 360) % 360;
+  }
+
+  function orientation(azimuth, altitude) {
+    return { azimuth: wrap(azimuth), altitude: Math.min(90, Math.max(0, altitude)) };
+  }
+
+  function directionName(azimuth) {
+    return directions[Math.round(wrap(azimuth) / 45) % directions.length];
+  }
+
+  function interpolate(from, to, progress) {
+    const turn = wrap(to.azimuth - from.azimuth + 180) - 180;
+    return orientation(from.azimuth + turn * progress, from.altitude + (to.altitude - from.altitude) * progress);
+  }
+
+  function drag(view, dx, dy, focal) {
+    return orientation(view.azimuth - dx / (focal * radians), view.altitude + dy / (focal * radians));
+  }
+
+  function camera(view, width, height) {
+    const azimuth = view.azimuth * radians;
+    const altitude = view.altitude * radians;
+    const cosAz = Math.cos(azimuth);
+    const sinAz = Math.sin(azimuth);
+    const cosAlt = Math.cos(altitude);
+    const sinAlt = Math.sin(altitude);
+    // The short edge spans 72° so portrait and landscape share the same angular scale.
+    const focal = Math.min(width, height) / (2 * Math.tan(36 * radians));
+    return {
+      width, height, focal, cosAz, sinAz, cosAlt, sinAlt,
+      halfX: width / (2 * focal),
+      halfY: height / (2 * focal),
+    };
+  }
+
+  function toCamera(x, y, z, camera) {
+    const along = x * camera.cosAz - y * camera.sinAz;
+    return {
+      x: -x * camera.sinAz - y * camera.cosAz,
+      y: z * camera.cosAlt - along * camera.sinAlt,
+      depth: along * camera.cosAlt + z * camera.sinAlt,
+    };
+  }
+
+  function screen(x, y, depth, camera) {
+    return { x: camera.width / 2 + camera.focal * x / depth,
+      y: camera.height / 2 - camera.focal * y / depth };
+  }
+
+  function point(x, y, z, camera) {
+    if (z < -1e-12) return null;
+    const oriented = toCamera(x, y, z, camera);
+    const { depth } = oriented;
+    if (depth <= 0 || Math.abs(oriented.x) > depth * camera.halfX ||
+        Math.abs(oriented.y) > depth * camera.halfY) return null;
+    return screen(oriented.x, oriented.y, depth, camera);
+  }
+
+  function clipLine(a, b, camera) {
+    // Positive combinations of two star vectors trace their minor great-circle arc.
+    // Clip that arc against the horizon and camera frustum before perspective division.
+    const planesA = [
+      a.up, a.depth - 1e-7, a.depth * camera.halfX + a.x, a.depth * camera.halfX - a.x,
+      a.depth * camera.halfY + a.y, a.depth * camera.halfY - a.y,
+    ];
+    const planesB = [
+      b.up, b.depth - 1e-7, b.depth * camera.halfX + b.x, b.depth * camera.halfX - b.x,
+      b.depth * camera.halfY + b.y, b.depth * camera.halfY - b.y,
+    ];
+    let start = 0;
+    let end = 1;
+    for (let i = 0; i < planesA.length; i += 1) {
+      const from = planesA[i];
+      const to = planesB[i];
+      if (from < 0 && to < 0) return null;
+      if (from < 0) start = Math.max(start, from / (from - to));
+      if (to < 0) end = Math.min(end, from / (from - to));
+      if (start > end) return null;
+    }
+    const projectAt = (t) => screen(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t,
+      a.depth + (b.depth - a.depth) * t, camera);
+    return [projectAt(start), projectAt(end)];
+  }
+
+  function horizon(camera) {
+    return camera.height / 2 + camera.focal * camera.sinAlt / camera.cosAlt;
+  }
+
+  return { initial, cardinals, wrap, orientation, directionName, interpolate, drag,
+    camera, toCamera, point, clipLine, horizon };
+})();

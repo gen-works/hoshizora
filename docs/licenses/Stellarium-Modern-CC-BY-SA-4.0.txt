@@ -1,0 +1,11 @@
+Stellarium Modern sky culture data
+Credit: Stellarium's team
+Source: https://github.com/Stellarium/stellarium/tree/8149c83cd436133d50b093721e875d8027da50ad/skycultures/modern
+License notice: https://github.com/Stellarium/stellarium/blob/8149c83cd436133d50b093721e875d8027da50ad/skycultures/modern/description.md#license
+
+The text and data are licensed under Creative Commons Attribution-ShareAlike 4.0 International.
+https://creativecommons.org/licenses/by-sa/4.0/
+
+Changes: extracted the constellation identifiers and line paths, joined the HIP
+endpoints to HYG v4.1 star positions, and added Japanese constellation names.
+The resulting data in assets/guide-data.js is distributed under CC BY-SA 4.0.
