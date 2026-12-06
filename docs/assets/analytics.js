@@ -3,6 +3,15 @@
 (() => {
   const measurement = "G-MS0MQBBWB9";
   const canonical = "https://gen-works.github.io/hoshizora/";
+  const production = new URL(canonical);
+  const cleanPages = new Set([canonical, canonical + "index.html"]);
+  const handoffKey = "hoshizora.analytics-navigation.v1";
+  const handoffLifetime = 30_000;
+  const campaigns = [
+    ["utm_source", "campaign_source", new Set(["github", "x", "instagram", "newsletter"])],
+    ["utm_medium", "campaign_medium", new Set(["social", "referral", "email"])],
+    ["utm_campaign", "campaign_name", new Set(["launch", "ver_1_0_1"])],
+  ];
   const preferenceKey = "hoshizora.analytics-consent.v1";
   const disableKey = `ga-disable-${measurement}`;
   const cookiePrefix = "hoshizora";
@@ -15,7 +24,7 @@
   let safePage;
   const eventNames = new Set([
     "date_change", "time_change", "location_change", "direction_change",
-    "speed_change", "immersive_mode_enter", "guide_toggle",
+    "speed_change", "immersive_mode_enter", "guide_toggle", "now_sky_select", "tonight_sky_select",
   ]);
   const panel = document.getElementById("analytics-consent");
   const settings = document.getElementById("analytics-settings");
@@ -32,7 +41,9 @@
   window.HoshizoraAnalytics = Object.freeze({ record });
 
   function onProduction() {
-    return location.href === canonical || location.href === canonical + "index.html";
+    const url = new URL(location.href);
+    return url.origin === production.origin &&
+      (url.pathname === production.pathname || url.pathname === production.pathname + "index.html");
   }
 
   function validChoice(value) {
@@ -71,32 +82,73 @@
     }
   }
 
-  function pageForAnalytics() {
-    const raw = document.referrer;
-    let origin = "";
-    if (raw) {
-      try {
-        const referrer = new URL(raw);
-        if (referrer.protocol === "https:" || referrer.protocol === "http:") {
-          origin = referrer.origin;
-        }
-      } catch {
-        // An absent or invalid HTTP(S) referrer remains empty.
-      }
+  function referrerOrigin(raw) {
+    try {
+      const url = new URL(raw);
+      return url.protocol === "https:" || url.protocol === "http:" ? url.origin : "";
+    } catch {
+      return "";
+    }
+  }
+
+  function campaignValues(params) {
+    const values = {};
+    for (const [parameter, field, allow] of campaigns) {
+      const entries = params.getAll(parameter);
+      if (entries.length === 1 && allow.has(entries[0])) values[field] = entries[0];
+    }
+    return values;
+  }
+
+  function readHandoff() {
+    const storage = window.sessionStorage;
+    const raw = storage.getItem(handoffKey);
+    if (raw === null) return null;
+    storage.removeItem(handoffKey);
+    if (storage.getItem(handoffKey) !== null) throw new Error("Cannot clear analytics navigation");
+    const data = JSON.parse(raw);
+    const age = Date.now() - data.created;
+    if (data.destination !== location.href || !Number.isFinite(age) || age < 0 || age > handoffLifetime) return null;
+
+    const fields = {};
+    for (const [, field, allow] of campaigns) {
+      if (allow.has(data.fields?.[field])) fields[field] = data.fields[field];
+    }
+    return { origin: referrerOrigin(data.origin), fields };
+  }
+
+  function preparePage() {
+    const handoff = readHandoff();
+    const origin = referrerOrigin(document.referrer);
+    const cleanReferrer = !document.referrer || document.referrer === origin || document.referrer === origin + "/";
+    if (!cleanPages.has(location.href) || !cleanReferrer) {
+      if (handoff) throw new Error("Analytics source URL remains visible");
+      const destination = location.href === canonical ? canonical + "index.html" : canonical;
+      const fields = campaignValues(new URL(location.href).searchParams);
+      // A real navigation also discards the original URL from PerformanceNavigationTiming.
+      // Transfer only allowed values through same-tab storage after consent.
+      const data = JSON.stringify({ destination, origin, fields, created: Date.now() });
+      window.sessionStorage.setItem(handoffKey, data);
+      if (window.sessionStorage.getItem(handoffKey) !== data) throw new Error("Cannot prepare analytics navigation");
+      location.replace(destination);
+      return null;
     }
 
-    // Google can fall back to document.referrer for automatic events and empty fields.
-    // Replace the ordinary DOM property before third-party code starts. A failed write
-    // prevents the tag from starting, rather than letting it see the original URL.
+    const navigations = window.performance?.getEntriesByType?.("navigation") ?? [];
+    if (navigations.some(({ name }) => !cleanPages.has(name))) throw new Error("Analytics navigation URL remains visible");
+
+    const pageReferrer = handoff ? handoff.origin : origin;
+    // Give automatic events the same stripped referrer, even when the clean document has none.
     Object.defineProperty(document, "referrer", {
-      value: origin, writable: false, configurable: false,
+      value: pageReferrer, writable: false, configurable: false,
     });
-    if (document.referrer !== origin) throw new Error("Cannot limit the document referrer");
+    if (document.referrer !== pageReferrer) throw new Error("Cannot limit the document referrer");
 
     return Object.freeze({
       page_location: canonical,
       page_title: "あの日の星空",
-      ...(origin ? { page_referrer: origin } : {}),
+      ...(pageReferrer ? { page_referrer: pageReferrer } : {}),
+      ...handoff?.fields,
     });
   }
 
@@ -131,7 +183,8 @@
     if (tagAttempted || !onProduction() || choice !== "granted" || readChoice() !== "granted") return;
     tagAttempted = true;
     try {
-      safePage = pageForAnalytics();
+      safePage = preparePage();
+      if (!safePage) return;
       window.dataLayer ??= [];
       window[disableKey] = false;
       gtag("consent", "default", { ...denied });
@@ -184,7 +237,7 @@
   }
 
   function canMeasure() {
-    return onProduction() && !window[disableKey] && choice === "granted" && readChoice() === "granted";
+    return cleanPages.has(location.href) && !window[disableKey] && choice === "granted" && readChoice() === "granted";
   }
 
   function record(eventName) {
@@ -210,6 +263,9 @@
   function choose(value) {
     // Disable the loaded tag before writing a refusal. A Consent Mode update could itself send a ping.
     const hadTag = value === "denied" && stop();
+    if (value === "denied") {
+      try { window.sessionStorage.removeItem(handoffKey); } catch { /* Leave this document disabled. */ }
+    }
     const saved = saveChoice(value);
     choice = saved ? value : null;
 
@@ -235,8 +291,13 @@
   }
 
   function recheck() {
-    if (choice !== "granted" || (onProduction() && readChoice() === "granted")) return;
-    choice = readChoice() === "denied" ? "denied" : null;
+    if (choice !== "granted") return;
+    const saved = readChoice();
+    if (saved === "granted") {
+      if (script && !cleanPages.has(location.href)) stop();
+      return;
+    }
+    choice = saved;
     if (stop()) location.reload();
   }
 

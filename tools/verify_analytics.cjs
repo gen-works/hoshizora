@@ -15,13 +15,15 @@ const originalReferrer = "https://member:password@outside.invalid:8443/path?refe
 const safeOrigin = "https://outside.invalid:8443";
 const names = [
   "date_change", "time_change", "location_change", "direction_change", "speed_change",
-  "immersive_mode_enter", "guide_toggle",
+  "immersive_mode_enter", "guide_toggle", "now_sky_select", "tonight_sky_select",
 ];
 
-function browser({ href = live, shared = new Map(), tab = new Map(), referrer = originalReferrer,
-  lockedReferrer = false, readError = false, writeError = false, removeError = false, pending = false } = {}) {
+function browser({ href = live, shared = new Map(), tab = new Map(), referrer = safeOrigin + "/",
+  lockedReferrer = false, readError = false, writeError = false, removeError = false,
+  sessionError = false, navigationName = href, pending = false } = {}) {
   const attempted = [];
   const sent = [];
+  const replacements = [];
   const cookies = new Map([...resetCookies.map((name) => [name, "v"]), ["_ga", "other-app"]]);
   let reloads = 0;
   const handlers = new Map();
@@ -59,7 +61,8 @@ function browser({ href = live, shared = new Map(), tab = new Map(), referrer = 
   if (lockedReferrer) Object.defineProperty(document, "referrer", { value: referrer, writable: false, configurable: false });
   const context = vm.createContext({
     URL,
-    location: { href, reload() { reloads += 1; } },
+    location: { href, reload() { reloads += 1; }, replace(target) { replacements.push(target); } },
+    performance: { getEntriesByType: () => [{ name: navigationName }] },
     localStorage: {
       getItem(name) {
         if (readError) throw Error("Storage disabled");
@@ -75,7 +78,10 @@ function browser({ href = live, shared = new Map(), tab = new Map(), referrer = 
       },
     },
     sessionStorage: {
-      getItem: (name) => tab.get(name) ?? null,
+      getItem(name) {
+        if (sessionError) throw new Error("Cannot access session storage");
+        return tab.get(name) ?? null;
+      },
       setItem: (name, value) => tab.set(name, value),
       removeItem: (name) => tab.delete(name),
     },
@@ -97,7 +103,7 @@ function browser({ href = live, shared = new Map(), tab = new Map(), referrer = 
   }
 
   return {
-    context, shared, tab, attempted, sent, cookies, load, handlers, nodes,
+    context, shared, tab, attempted, sent, cookies, load, handlers, nodes, replacements,
     panel: () => nodes.get("analytics-consent"),
     settings: () => nodes.get("analytics-settings"),
     record: (...args) => context.HoshizoraAnalytics.record(...args),
@@ -113,7 +119,7 @@ function browser({ href = live, shared = new Map(), tab = new Map(), referrer = 
   };
 }
 
-const first = browser();
+const first = browser({ referrer: originalReferrer });
 assert.equal(first.panel().hidden, false);
 assert.equal(first.settings().hidden, false);
 assert.equal(first.context[disabled], true);
@@ -209,7 +215,7 @@ assert.deepEqual([...newTab.cookies.keys()], ["_ga"]);
 for (const href of [
   "file:///tmp/hoshizora/index.html", "http://localhost:8000/hoshizora/", "http://192.168.0.5/hoshizora/",
   "https://stage.example/hoshizora/", "https://gen-works.github.io/experiment/hoshizora/",
-  live + "privacy.html", live + "?email=private%40example.com", live + "#user-session-private",
+  live + "privacy.html", "http://gen-works.github.io/hoshizora/?utm_source=github",
 ]) {
   const off = browser({ href, shared: new Map([[key, "granted"]]) });
   assert(off.panel().hidden && off.settings().hidden && off.context[disabled]);
@@ -223,7 +229,7 @@ index.load();
 index.context.location.href = live + "#tracked_fragment";
 index.handlers.get("hashchange")();
 assert.equal(index.context[disabled], true);
-assert.equal(index.reloads(), 1);
+assert.equal(index.reloads(), 0);
 
 for (const option of [{ readError: true }, { writeError: true }]) {
   const unavailable = browser({ ...option, shared: new Map([[key, "granted"]]) });
@@ -249,8 +255,9 @@ assert.equal(revokedBeforeLoad.sent.length, 0);
 assert.equal(revokedBeforeLoad.context[disabled], true);
 
 for (const referrer of ["", "not-a-url", "file:///tmp/local/private", "data:text/plain,private"]) {
-  const direct = browser({ referrer });
-  direct.accept();
+  const start = browser({ referrer });
+  start.accept();
+  const direct = referrer ? afterNavigation(start) : start;
   assert.equal(direct.attempted[0].documentReferrerAtLoad, "");
   assert.equal(direct.context.document.referrer, "");
   assert(!direct.context.dataLayer.some((entry) =>
@@ -261,11 +268,74 @@ for (const [referrer, expected] of [
   ["http://outside.invalid:8080/private?hidden=1", "http://outside.invalid:8080"],
   ["https://outside.invalid:443/source#anchor", "https://outside.invalid"],
 ]) {
-  const normal = browser({ referrer });
-  normal.accept();
+  const start = browser({ referrer });
+  start.accept();
+  const normal = afterNavigation(start);
   assert.equal(normal.context.document.referrer, expected);
   assert.equal(normal.sent[0][2].page_referrer, expected);
 }
+
+function afterNavigation(start) {
+  assert.equal(start.attempted.length, 0);
+  assert.equal(start.replacements.length, 1);
+  const page = browser({ href: start.replacements[0], shared: start.shared, tab: start.tab, referrer: "" });
+  page.load();
+  return page;
+}
+
+const dirtyURL = live + "index.html?utm_source=newsletter&utm_medium=email&utm_campaign=private%40example.com" +
+  "&utm_content=notes&email=private%40example.com#sensitive";
+const decorated = browser({ href: dirtyURL, referrer: originalReferrer });
+assert.equal(decorated.panel().hidden, false);
+assert.equal(decorated.attempted.length, 0);
+assert.equal(decorated.tab.size, 0);
+decorated.record("now_sky_select");
+decorated.accept();
+assert.equal(decorated.context[disabled], true);
+assert(!/private|notes|sensitive|password/.test(JSON.stringify([...decorated.tab])));
+const sanitized = afterNavigation(decorated);
+assert.equal(sanitized.tab.size, 0);
+assert.deepEqual(sanitized.sent[0][2], {
+  page_location: live, page_title: "あの日の星空", page_referrer: safeOrigin, send_to: measurement,
+  campaign_source: "newsletter", campaign_medium: "email",
+});
+sanitized.record("tonight_sky_select");
+assert.deepEqual(sanitized.sent.map((event) => event[1]), ["page_view", "tonight_sky_select"]);
+const again = browser({ shared: sanitized.shared, tab: sanitized.tab, referrer: "" });
+again.load();
+assert(!Object.hasOwn(again.sent[0][2], "campaign_source"));
+assert(!Object.hasOwn(again.sent[0][2], "page_referrer"));
+const refuseDecorated = browser({ href: dirtyURL });
+refuseDecorated.reject();
+assert.equal(refuseDecorated.replacements.length, 0);
+assert.equal(refuseDecorated.attempted.length, 0);
+assert(browser({ href: dirtyURL, shared: refuseDecorated.shared }).panel().hidden);
+
+const autoGrant = browser({
+  href: live + "?utm_source=x&utm_source=github&utm_medium=EMAIL&utm_campaign=ver_1_0_1#private",
+  shared: new Map([[key, "granted"]]), referrer: "",
+});
+const allowed = afterNavigation(autoGrant);
+assert.equal(allowed.sent[0][2].campaign_name, "ver_1_0_1");
+assert(!Object.hasOwn(allowed.sent[0][2], "campaign_medium"));
+assert(!Object.hasOwn(allowed.sent[0][2], "campaign_source"));
+for (const suffix of ["#", "?"]) {
+  const dirty = browser({ href: live + suffix });
+  assert(!dirty.panel().hidden);
+  dirty.accept();
+  assert.equal(dirty.attempted.length, 0);
+  assert.equal(afterNavigation(dirty).sent.length, 1);
+}
+for (const controls of [{ navigationName: dirtyURL }, { sessionError: true }, { referrer: safeOrigin + "/", lockedReferrer: true }]) {
+  const stop = browser(controls);
+  stop.accept();
+  assert.equal(stop.attempted.length, 0);
+  assert.equal(stop.context[disabled], true);
+}
+const cannotNavigate = browser({ href: dirtyURL, sessionError: true });
+cannotNavigate.accept();
+assert.deepEqual(cannotNavigate.replacements, []);
+assert.equal(cannotNavigate.attempted.length, 0);
 
 const locked = browser({ lockedReferrer: true });
 locked.accept();
@@ -286,4 +356,4 @@ assert(limitedAgain.panel().hidden);
 limitedAgain.record("date_change");
 assert.equal(limitedAgain.sent.length, 0);
 
-console.log("PASS: Basic consent, persisted and storage-failure refusal, no pre-consent tag, origin-only referrer and empty fallback, event allowlist and cookie cleanup.");
+console.log("PASS: Basic consent, persisted and storage-failure refusal, no pre-consent tag, origin-only referrer and empty fallback, event allowlist, clean navigation, UTM limits, and cookie cleanup.");

@@ -32,10 +32,12 @@
   const speedInput = element("speed");
   const clock = element("clock-time");
   const clockDate = element("clock-date");
-  const clockFigures = element("clock-figures");
+  const clockMinutes = element("clock-minutes");
+  const clockSeconds = element("clock-seconds");
   const timezone = element("timezone");
   const starCount = element("star-count");
-  const applyObservation = element("apply-observation");
+  const nowButton = element("now-sky");
+  const tonightButton = element("tonight-sky");
   const cityInput = element("city");
   const dateInput = element("date");
   const timeInput = element("local-time");
@@ -46,7 +48,7 @@
   const constellationsInput = element("show-constellations");
   const starsInput = element("show-stars");
   const bodiesInput = element("show-bodies");
-  const controls = [playButton, resetButton, speedInput, modeButton, ...shortcuts.map(({ button }) => button),
+  const controls = [playButton, resetButton, nowButton, tonightButton, speedInput, modeButton, ...shortcuts.map(({ button }) => button),
     element("observation-fields"), element("guide-fields")];
 
   let failed = false;
@@ -101,13 +103,16 @@
   let lastAltitude = NaN;
   let city = observation.cities[observation.initial.city];
   let observer = sky.createObserver(city.latitude, city.longitude);
-  let savedTime = observation.parseLocal(observation.initial.date, observation.initial.time, city.timeZone).instant;
+  const openedAt = Number.isFinite(performance.timeOrigin) ? performance.timeOrigin : Date.now();
+  const openingDate = observation.fieldValues(openedAt, city.timeZone).date;
+  const openingTime = observation.parseLocal(openingDate, observation.initial.time, city.timeZone).instant;
   let endTime = observation.parseLocal(observation.bounds.last, "23:59:59", city.timeZone).instant + 999;
-  let simulatedTime = savedTime;
-  let appliedDate = observation.initial.date;
-  let appliedTime = normalizeTime(observation.initial.time);
-  let speed = Number(speedInput.value);
+  let simulatedTime = openingTime;
+  let appliedDate;
+  let appliedTime;
+  let speed = observation.initial.speed;
   let runningSince = null;
+  let followClock = false;
   let nextFrame = null;
   let lastDraw = -Infinity;
   let dirty = false;
@@ -121,6 +126,7 @@
   }
 
   function timeAt(tick) {
+    if (followClock) return Math.min(endTime, Date.now());
     const elapsed = runningSince === null ? 0 : Math.max(0, tick - runningSince);
     return Math.min(endTime, simulatedTime + elapsed * speed);
   }
@@ -381,7 +387,8 @@
       const local = observation.clockParts(milliseconds, city.timeZone);
       clock.dateTime = new Date(second * 1000).toISOString();
       clockDate.textContent = local.date;
-      clockFigures.textContent = local.time;
+      clockMinutes.textContent = local.time.slice(0, 5);
+      clockSeconds.textContent = local.time.slice(5);
       timezone.textContent = local.timeZone;
       lastClockSecond = second;
     }
@@ -462,6 +469,7 @@
   function pause(now = performance.now()) {
     simulatedTime = timeAt(now);
     runningSince = null;
+    followClock = false;
     updatePlayButton();
   }
 
@@ -472,6 +480,17 @@
     canvas.setAttribute("aria-label", `${city.name}の星空。ドラッグで方角と仰角を変更できます。`);
     lastClockSecond = NaN;
     geometry = null;
+  }
+
+  function setFields(date, time) {
+    dateInput.value = appliedDate = date;
+    timeInput.value = time;
+    appliedTime = normalizeTime(time);
+  }
+
+  function setSpeed(value) {
+    speed = value;
+    speedInput.value = String(value);
   }
 
   function normalizeTime(value) {
@@ -585,7 +604,8 @@
 
   resetButton.addEventListener("click", () => {
     pause();
-    simulatedTime = savedTime;
+    simulatedTime = openingTime;
+    setFields(openingDate, observation.initial.time);
     showNotice("");
     refresh();
   });
@@ -596,47 +616,86 @@
     const now = performance.now();
     simulatedTime = timeAt(now);
     if (runningSince !== null) runningSince = now;
-    speed = newSpeed;
+    followClock = false;
+    setSpeed(newSpeed);
     refresh(now);
     record("speed_change");
+  });
+
+  nowButton.addEventListener("click", () => {
+    simulatedTime = Date.now();
+    const { date, time } = observation.fieldValues(simulatedTime, city.timeZone);
+    setFields(date, time);
+    setSpeed(1);
+    showNotice("");
+    followClock = true;
+    start();
+    record("now_sky_select");
+  });
+
+  tonightButton.addEventListener("click", () => {
+    const { date } = observation.fieldValues(Date.now(), city.timeZone);
+    const result = observation.parseLocal(date, observation.initial.time, city.timeZone);
+    if (result.error) {
+      showNotice(result.error, true);
+      return;
+    }
+    const now = performance.now();
+    followClock = false;
+    simulatedTime = result.instant;
+    if (runningSince !== null) runningSince = now;
+    setFields(date, observation.initial.time);
+    setSpeed(observation.initial.speed);
+    showNotice("");
+    refresh(now);
+    record("tonight_sky_select");
   });
 
   function updateObservation() {
     if (!Object.hasOwn(observation.cities, cityInput.value)) return;
     const chosenCity = observation.cities[cityInput.value];
-    const result = observation.parseLocal(dateInput.value, timeInput.value, chosenCity.timeZone);
-    if (result.error) {
-      showNotice(result.error, true);
+    const changedDate = appliedDate !== dateInput.value;
+    const changedTime = appliedTime !== normalizeTime(timeInput.value);
+    const changedLocation = city !== chosenCity;
+    const invalid = dateInput.validity?.badInput || timeInput.validity?.badInput;
+    if (!changedDate && !changedTime && !changedLocation && !invalid) {
+      if (notice.dataset.error === "true") showNotice("");
       return;
     }
-    const changedDate = appliedDate !== dateInput.value;
-    const normalizedTime = normalizeTime(timeInput.value);
-    const changedTime = appliedTime !== normalizedTime;
-    const changedLocation = city !== chosenCity;
+    const result = observation.parseLocal(dateInput.value, timeInput.value, chosenCity.timeZone);
+    if (result.error || invalid) {
+      showNotice(result.error || "日付と時刻を入力してください。", true);
+      return;
+    }
     const now = performance.now();
+    if (changedDate || changedTime || city.timeZone !== chosenCity.timeZone) {
+      followClock = false;
+      simulatedTime = result.instant;
+      if (runningSince !== null) runningSince = now;
+    }
     appliedDate = dateInput.value;
-    appliedTime = normalizedTime;
-    city = chosenCity;
-    observer = sky.createObserver(city.latitude, city.longitude);
-    endTime = observation.parseLocal(observation.bounds.last, "23:59:59", city.timeZone).instant + 999;
-    simulatedTime = savedTime = result.instant;
-    if (runningSince !== null) runningSince = now;
-    updateLocation();
-    showNotice("観測条件を反映しました。");
+    appliedTime = normalizeTime(timeInput.value);
+    if (changedLocation) {
+      city = chosenCity;
+      observer = sky.createObserver(city.latitude, city.longitude);
+      endTime = observation.parseLocal(observation.bounds.last, "23:59:59", city.timeZone).instant + 999;
+      updateLocation();
+    }
+    showNotice("");
     refresh(now);
     if (changedDate) record("date_change");
     if (changedTime) record("time_change");
     if (changedLocation) record("location_change");
   }
 
-  applyObservation.addEventListener("click", updateObservation);
-  for (const field of [dateInput, timeInput]) {
-    field.addEventListener("keydown", (event) => {
-      if (event.key !== "Enter" || event.isComposing) return;
-      event.preventDefault();
-      updateObservation();
-    });
+  for (const field of [cityInput, dateInput, timeInput]) field.addEventListener("change", updateObservation);
+
+  function syncAfterReturn() {
+    if (followClock && !document.hidden) requestDraw();
   }
+
+  document.addEventListener("visibilitychange", syncAfterReturn);
+  window.addEventListener("pageshow", syncAfterReturn);
 
   for (const input of [linesInput, constellationsInput, starsInput, bodiesInput]) {
     let checked = input.checked;
@@ -653,6 +712,8 @@
     observer.observe(element("command-deck"));
   }
   window.addEventListener("resize", resize);
+  setFields(openingDate, observation.initial.time);
+  setSpeed(observation.initial.speed);
   updateLocation();
   for (const control of controls) control.disabled = false;
   start();

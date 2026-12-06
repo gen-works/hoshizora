@@ -51,7 +51,15 @@ for (const id of ["city", "date", "local-time"]) {
   assert(control);
   assert(!/\b(?:name|form|formaction)\s*=/.test(control[0]));
 }
-assert.match(index, /<button class="apply" id="apply-observation" type="button">/);
+assert.doesNotMatch(index, /apply-observation/);
+for (const page of [index, policy]) {
+  assert.match(page, /rel="icon" href="assets\/favicon\.svg"/);
+  assert.match(page, /rel="icon" href="assets\/favicon\.png"/);
+  assert.match(csp(page)[1], /img-src 'self' file:/);
+}
+const icon = read("assets", "favicon.svg");
+assert.doesNotMatch(icon, /<script\b|\b(?:href|src|onload)=/i);
+assert.deepEqual([...fs.readFileSync(path.join(docs, "assets", "favicon.png")).subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
 assert.match(index, /<fieldset id="observation-fields"[^>]+disabled/);
 assert.match(policy, /mailto:gen_works@icloud\.com/);
 assert.match(policy, /ユーザーレベル・イベントレベルのデータ保持期間は2か月/);

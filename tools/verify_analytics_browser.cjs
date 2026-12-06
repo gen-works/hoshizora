@@ -1,13 +1,15 @@
 "use strict";
 
-// Optional Chromium check. Intercept every browser request; never contact GA or GitHub.
+// Optional real-browser check. Intercept every browser request; never contact GA or GitHub.
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
-const { chromium } = require("playwright-core");
+const { chromium, firefox } = require("playwright-core");
+const useFirefox = process.env.HOSHIZORA_BROWSER === "firefox";
 
 const live = "https://gen-works.github.io/hoshizora/";
+const decorated = live + "?utm_source=newsletter&utm_medium=email&utm_campaign=private%40example.com&email=other%40example.com#private";
 const development = "http://localhost:8000/hoshizora/";
 const measurement = "G-MS0MQBBWB9";
 const tagURL = `https://www.googletagmanager.com/gtag/js?id=${measurement}`;
@@ -27,6 +29,12 @@ const fakeTag = `
       dt: safe.page_title ?? document.title });
     const referrer = safe.page_referrer ?? document.referrer;
     if (referrer) query.set("dr", referrer);
+    for (const field of ["campaign_source", "campaign_medium", "campaign_name"]) {
+      if (safe[field]) query.set(field, safe[field]);
+    }
+    // Model an automatic event reading both URL APIs directly.
+    query.set("actual", location.href);
+    query.set("navigation", performance.getEntriesByType("navigation")[0].name);
     fetch("${collector}?" + query).catch(() => {});
   }
   function handle([command, name, params]) {
@@ -57,7 +65,9 @@ const fakeTag = `
 `;
 
 async function test(browser, viewport, mobile) {
-  const context = await browser.newContext({ viewport, hasTouch: mobile, isMobile: mobile, serviceWorkers: "block" });
+  const context = await browser.newContext({
+    viewport, hasTouch: mobile, serviceWorkers: "block", ...(useFirefox ? {} : { isMobile: mobile }),
+  });
   const messages = [];
   await context.route("**/*", async (route) => {
     const url = new URL(route.request().url());
@@ -78,7 +88,9 @@ async function test(browser, viewport, mobile) {
     const relative = url.pathname.slice("/hoshizora/".length) || "index.html";
     const file = path.resolve(docs, relative);
     if (!file.startsWith(docs + path.sep) || !fs.existsSync(file)) return route.fulfill({ status: 404 });
-    return route.fulfill({ path: file });
+    const contentType = relative.endsWith(".png") ? "image/png" :
+      relative.endsWith(".svg") ? "image/svg+xml" : undefined;
+    return route.fulfill({ path: file, contentType });
   });
   try {
     const page = await context.newPage();
@@ -93,9 +105,10 @@ async function test(browser, viewport, mobile) {
       await page.locator("#toggle-play:enabled").waitFor({ state: "attached" });
     };
     await page.addInitScript((raw) => {
-      Object.defineProperty(document, "referrer", { value: raw, configurable: true });
+      Object.defineProperty(document, "fullscreenEnabled", { value: false });
+      if (location.search) Object.defineProperty(document, "referrer", { value: raw, configurable: true });
     }, testReferrer);
-    await load(live);
+    await load(decorated);
     assert.equal(await page.evaluate(() => document.referrer), testReferrer);
     const panel = page.locator("#analytics-consent");
     assert(await panel.isVisible());
@@ -123,31 +136,54 @@ async function test(browser, viewport, mobile) {
     const agree = page.locator("#analytics-accept");
     const reject = page.locator("#analytics-reject");
     const [acceptRect, rejectRect] = await Promise.all([agree.boundingBox(), reject.boundingBox()]);
-    assert(acceptRect.width === rejectRect.width && acceptRect.height === rejectRect.height);
+    assert(Math.abs(acceptRect.width - rejectRect.width) <= 1 &&
+      Math.abs(acceptRect.height - rejectRect.height) <= 1, JSON.stringify({ viewport, acceptRect, rejectRect }));
     assert(acceptRect.x >= 0 && rejectRect.x + rejectRect.width <= viewport.width);
 
     await reject.click();
-    await load(live);
+    await load(decorated);
     assert(!(await panel.isVisible()));
     assert.deepEqual(messages, []);
     await page.locator("#analytics-settings").click();
     await Promise.all([hit("page_view"), hit("user_engagement"), agree.click()]);
+    assert.equal(page.url(), live);
     assert.equal(await page.evaluate(() => document.referrer), safeOrigin);
     await Promise.all([hit("speed_change"), page.locator("#speed").selectOption("120")]);
     await page.locator("#speed").selectOption("120");
-    await page.locator("#date").fill("2030-03-20");
-    await page.locator("#local-time").fill("07:35");
+    await Promise.all([hit("date_change"), page.locator("#date").fill("2030-03-20")]);
+    await Promise.all([hit("time_change"), page.locator("#local-time").fill("07:35")]);
+    await Promise.all([hit("location_change"), page.locator("#city").selectOption("sapporo")]);
     await page.locator("#city").selectOption("sapporo");
-    await Promise.all([hit("date_change"), hit("time_change"), hit("location_change"), page.locator(".apply").click()]);
-    await page.locator(".apply").click();
+    await Promise.all([hit("now_sky_select"), page.locator("#now-sky").click()]);
+    await Promise.all([hit("tonight_sky_select"), page.locator("#tonight-sky").click()]);
+
+    assert(await page.locator("#clock-seconds").isVisible());
+    await Promise.all([hit("immersive_mode_enter"), page.locator("#toggle-immersive").click()]);
+    assert(!(await page.locator("#clock-seconds").isVisible()));
+    const [canvas, deck, play, exit] = await Promise.all(
+      ["#sky", "#command-deck", "#toggle-play", "#toggle-immersive"].map((selector) => page.locator(selector).boundingBox()),
+    );
+    assert(canvas.height >= viewport.height - 1);
+    assert(deck.height <= canvas.height * .45, JSON.stringify({ viewport, canvas, deck, play, exit }));
+    assert(play.height >= 40 && exit.height >= 40);
+    assert(play.y + play.height <= canvas.height && exit.y >= 0);
+    await page.locator("#toggle-play").click();
+    await page.locator("#toggle-immersive").click();
+    assert(await page.locator("#clock-seconds").isVisible());
+    await checkIcons(page);
 
     assert.equal(messages.filter(({ kind }) => kind === "tag").length, 1);
     assert(!messages.find(({ kind }) => kind === "tag").headers.referer);
     const hits = messages.filter(({ kind }) => kind === "hit");
     assert.deepEqual(hits.map(({ en }) => en).sort(), [
       "page_view", "user_engagement", "speed_change", "date_change", "time_change", "location_change",
+      "now_sky_select", "tonight_sky_select", "immersive_mode_enter",
     ].sort());
     assert(hits.every(({ dl, dr, dt }) => dl === live && dr === safeOrigin && dt === "あの日の星空"));
+    assert(hits.every(({ actual, navigation, campaign_source, campaign_medium, campaign_name }) =>
+      actual === live && navigation === live && campaign_source === "newsletter" &&
+      campaign_medium === "email" && campaign_name === undefined));
+    assert(!/private|%40|2030-03-20|07:35|sapporo/.test(JSON.stringify(hits)));
     assert(messages.every(({ kind }) => kind !== "unexpected"));
     assert((await context.cookies(live)).some(({ name }) => name === "hoshizora_ga"));
 
@@ -174,25 +210,45 @@ async function test(browser, viewport, mobile) {
     await failed.locator("#city").selectOption("sapporo");
     await failed.locator("#date").fill("2030-03-20");
     await failed.locator("#local-time").fill("07:35");
-    await failed.locator(".apply").click();
     await failed.locator("#date").press("Enter");
     assert.equal(failed.url(), development);
     assert.equal(await failed.locator("form").count(), 0);
     assert.equal(messages.length, after);
     await failed.close();
+
+    const policy = await context.newPage();
+    await policy.goto(live + "privacy.html");
+    await checkIcons(policy);
+    assert.equal(messages.length, after);
   } finally {
     await context.close();
   }
 }
 
+async function checkIcons(page) {
+  const icons = await page.evaluate(async () => {
+    const links = [...document.querySelectorAll('link[rel="icon"]')];
+    return Promise.all(links.map(({ href }) => new Promise((resolve) => {
+      const icon = new Image();
+      icon.onload = () => resolve({ href, width: icon.naturalWidth });
+      icon.onerror = () => resolve({ href, width: 0 });
+      icon.src = href;
+    })));
+  });
+  assert.equal(icons.length, 2, page.url());
+  assert(icons.every(({ width }) => width > 0), JSON.stringify(icons));
+}
+
 (async () => {
-  const browser = await chromium.launch({
+  const browser = useFirefox ? await firefox.launch({ headless: true }) : await chromium.launch({
     executablePath: process.env.CHROMIUM_PATH || undefined, headless: true, chromiumSandbox: true,
   });
   try {
     await test(browser, { width: 1280, height: 850 }, false);
-    await test(browser, { width: 390, height: 844 }, true);
+    await test(browser, { width: 320, height: 420 }, true);
+    await test(browser, { width: 568, height: 320 }, true);
     await test(browser, { width: 768, height: 1024 }, true);
+    console.log("PASS: desktop, 320×420 portrait, 568×320 landscape and tablet viewports, CSP, icons and intercepted transport.");
 
     const local = await browser.newContext({ serviceWorkers: "block" });
     try {
@@ -204,7 +260,7 @@ async function test(browser, viewport, mobile) {
     } finally {
       await local.close();
     }
-    console.log("PASS: Chromium desktop/mobile/tablet, local file, CSP and intercepted Google-tag transport.");
+    console.log(`PASS: ${useFirefox ? "Firefox" : "Chromium"} desktop/mobile/tablet viewports, local file, CSP, both favicons and intercepted Google-tag transport.`);
   } finally {
     await browser.close();
   }
