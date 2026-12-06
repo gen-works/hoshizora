@@ -29,26 +29,26 @@
 
 ## GitHub Pagesの公開と更新
 
-公開先は `https://gen-works.github.io/hoshizora/` です。今回の作業は `gen-works/hoshizora` の `main` を基点にしたPR用の変更の作成までです。ZIPにはファイル一式と、同じ変更を適用するための `apply-to-main.patch` が入っています。
+公開先は `https://gen-works.github.io/hoshizora/` です。Ver.1.0の公開前最終版は、`gen-works/hoshizora` の `main` を基点にしたPR用の差分を同梱しています。ZIPの `apply-to-main.patch` は、初回Ver.1.0と最終修正の両方を含みます。
 
-1. GitHubから `gen-works/hoshizora` をクローンし、最新の `main` から `release/ver-1.0-analytics` ブランチを作ります。
-2. そのブランチで `git am /path/to/apply-to-main.patch` を実行します。`/path/to/` は展開先に置き換えます。ファイル一式から反映する場合は、`docs/`、`tools/`、`README.md` を同じ構成でコピーし、隠しファイル `docs/.nojekyll` も含めます。
+1. GitHubから `gen-works/hoshizora` をクローンし、最新の `main` から `release/ver-1.0-pre-publication` ブランチを作ります。
+2. そのブランチで `git am /path/to/apply-to-main.patch` を実行します。`/path/to/` は展開先に置き換えます。ファイル一式から反映する場合は、`docs/`、`tools/`、`README.md`、`SECURITY.md` を同じ構成でコピーし、隠しファイル `docs/.nojekyll` も含めます。
 3. 下の「公開前の確認」を終え、`main` 宛てのPull Requestを作成します。差分とテスト結果をレビューしてから取り込みます。
-4. 公開するときはGitHubの **Settings → Pages** で **Deploy from a branch**、ブランチ **main**、フォルダ **/docs** を指定して保存します。
+4. 公開するときはGitHubの **Settings → Pages** で **Deploy from a branch**、ブランチ **main**、フォルダ **/docs** を指定し、**Enforce HTTPS** が有効であることを確認します。
 5. 公開後の更新も、ブランチで `docs/` を変更し、テストしてから `main` 宛てのPull Requestで反映します。GitHub Pagesの公開対象は `docs/` です。 [GitHub Pagesの公開元を設定する](https://docs.github.com/ja/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
 
 ### 公開前の確認
 
-- `docs/privacy.html` の**運営者の正式名称、問い合わせ窓口、GA4で設定したユーザー／イベントデータの保持期間、制定日、更新日**を事実に基づいて記載し、冒頭の公開準備版の案内を外します。
+- `docs/privacy.html` に、運営者gen-works、問い合わせメール、保持期間2か月、制定日と更新日2026年12月6日を掲載しています。公開予定日が変わる場合は、表示の年月日と `time` 要素の `datetime` を合わせて更新します。
 - GA4の測定IDが `G-MS0MQBBWB9` で本番サイトのウェブストリームに対応していること、拡張計測がOFFであることを確認します。Googleシグナルや広告のパーソナライズ、Google Adsとの連携など、広告目的の設定が有効になっていないことも確認します。
-- 使用する保持期間はGA4管理画面の **データの収集と修正 → データ保持** で確認します。サイトのCookie有効期限60日とは別の設定です。 [Google Analyticsのデータ保持](https://support.google.com/analytics/answer/7667196?hl=ja)
+- GA4管理画面の **データの収集と修正 → データ保持** が2か月であることを確認します。サイトのCookie有効期限60日とは別の設定です。 [Google Analyticsのデータ保持](https://support.google.com/analytics/answer/7667196?hl=ja)
 
 ### GA4の計測仕様
 
 - 許可するページは `https://gen-works.github.io/hoshizora/` と `https://gen-works.github.io/hoshizora/index.html` のみです。本番でもクエリやフラグメントが付くURLでは計測を開始しません。ローカル起動、LAN、プレビュー、開発・テスト先、ポリシーページでGoogleタグは読み込まれません。
 - Basic Consent Mode v2を採用します。最初は4項目すべてを拒否として扱い、明示した同意を保存・読み戻しできた場合にだけ `gtag.js` を要求します。タグに4項目のデフォルト拒否を渡した後、`analytics_storage` のみ許可します。Google Tag Managerは使いません。同意前やタグ読み込み中の操作は保存しません。 [Googleの同意モード実装ガイド](https://developers.google.com/tag-platform/security/guides/consent)
-- 初期ページビューは1文書につき1回送り、訪問とエンゲージメントはGA4標準の集計に任せます。固定ページURL、固定タイトル、参照元を無視する指定を設定しています。実際の参照元は渡さず、参照元欄にも固定のサイトURLを指定します。タグの読み込み時にはHTTPの参照元ヘッダーを付けません。広告向けの3同意項目、Googleシグナル、広告パーソナライズは無効です。独自のUser-IDを使用しません。
-- 選択結果だけを `localStorage` に保持します。拒否または撤回時はGoogleの計測停止フラグで以降の送信を止めます。Cookieは `hoshizora` という接頭辞、ホスト限定、`/hoshizora/` のパス、60日の設定を使います。撤回時はこのサイトの解析用Cookieを削除します。タグを要求済みの場合は、停止状態でページを再読み込みするため、星空は初期条件に戻ります。タグの接続に失敗した場合もアプリを使えます。
+- 初期ページビューは1文書につき1回送り、訪問とエンゲージメントはGA4標準の集計に任せます。ページURLとタイトルは固定値です。参照元は、HTTP(S)のオリジン（通信方式とホスト、必要な場合のポート）のみを渡し、不明時は省略します。パス・クエリ・フラグメント・認証情報は渡しません。自動計測の既定値にも加工前の参照元を使わせないよう、タグを読む前に `document.referrer` を安全な値へ置き換えます。置き換えができない環境では計測を開始しません。タグの読み込み時にはHTTPの参照元ヘッダーを付けません。広告向けの3同意項目、Googleシグナル、広告パーソナライズは無効です。独自のUser-IDを使用しません。
+- 選択結果だけを `localStorage` に保持します。拒否の保存に失敗した場合は、そのタブの `sessionStorage` にも拒否を保存します。拒否または撤回時はGoogleの計測停止フラグで以降の送信を止めます。Cookieは `hoshizora` という接頭辞、ホスト限定、`/hoshizora/` のパス、60日の設定を使います。撤回時はこのサイトの解析用Cookieを削除します。タグを要求済みの場合は、停止状態でページを再読み込みするため、星空は初期条件に戻ります。タグの接続に失敗した場合もアプリを使えます。
 - 次の7イベントに観測値や対象を示す独自パラメータは付きません。標準のページ情報は前述の固定値です。未反映のフォーム編集、自動再生、連続ドラッグ、値が変わらない再操作は計測しません。
 
 | イベント名 | 計測する操作 |
@@ -65,8 +65,12 @@
 
 1. Chromeのシークレットウィンドウで本番URLを開き、開発者ツールの **Network** を表示します。ログの保持をONにして、`gtag/js`・`collect` を確認します。選択前と「拒否する」の後は、どちらも記録されません。拒否後の再読み込みでも案内は再表示されません。
 2. フッターの「アクセス解析の設定」で「同意する」を押します。Googleタグの読み込みと `page_view` が1回ずつ見え、GA4の **リアルタイム** に反映されることを確認します。速度などを変更し、期待したイベント名だけが出ることを確認します。
-3. `collect` のクエリまたはリクエスト本文で、`en`（イベント名）、`dl`（ページURL）、`dr`（参照元）、`dt`（ページタイトル）を確認します。入力した日時・都市などが含まれず、ページ情報が固定値であることを確認します。テスト用のクエリやフラグメントが付いたURLは計測を止めるため、確認時は素の本番URLを使います。
+3. `collect` のクエリまたはリクエスト本文で、`en`（イベント名）、`dl`（ページURL）、`dr`（参照元）、`dt`（ページタイトル）を確認します。入力した日時・都市が含まれず、参照元は直接アクセスなら空または省略、リンクから訪問した場合は取得できたオリジンのみであることを確認します。`session_start` や `user_engagement` も対象です。流入元はGA4の **トラフィック獲得** でも確認します。テスト用のクエリやフラグメントは本番ページのURLに付けず、素のURLを使います。
 4. 同じ設定から拒否します。再読み込みの後、新しいGoogleタグや `collect` が発生せず、**Application → Cookies** からこのアプリの `hoshizora_ga` とストリーム用Cookieが消えたことを確認します。開発者ツールが記録した古い送信と、撤回後の新しい送信は時刻で区別できます。
+
+### セキュリティ対策
+
+CSPを星空ページとプライバシーポリシーに追加しています。観測条件の入力欄はHTMLのフォームを使わず、反映ボタンまたは日時欄のEnterキーでJavaScriptが処理します。プライバシーポリシーには、流入元のオリジン、GitHub PagesのIPアドレス記録、問い合わせ情報の利用目的と開示・削除の窓口を記載しています。制限の範囲、ライブラリの検証、脆弱性を見つけた場合の連絡方法は `SECURITY.md` を参照してください。 [GoogleのCSPガイド](https://developers.google.com/tag-platform/security/guides/csp) · [GitHub PagesのIPアドレス記録](https://docs.github.com/ja/pages/getting-started-with-github-pages/what-is-github-pages)
 
 ## 観測条件と星空のガイド
 
@@ -124,7 +128,7 @@
 | `docs/assets/atmosphere.js` | 昼夜・薄明の空の色、天体やガイドの見え方 |
 | `docs/assets/app.js` | Canvasの描画、操作と許可された操作イベント |
 | `docs/assets/analytics.js` | 同意UI、Googleタグの条件付き読み込み、撤回、送信項目の制限 |
-| `docs/privacy.html` | 日本語のプライバシーポリシー公開準備版 |
+| `docs/privacy.html` | 日本語のプライバシーポリシー |
 | `docs/assets/sky.js` | 恒星の位置・明るさの計算 |
 | `docs/assets/observation.js` | 都市、日時の範囲、時刻変換 |
 | `docs/assets/view.js` | 画面への投影、視点の移動、地平線と星座線の切り取り |
@@ -140,9 +144,10 @@
 
 ## Ver.1.0のテスト
 
-- `node tools/verify_analytics.cjs` で、同意前・拒否時のタグ要求0件、保存できた同意後の開始、初期ページビューの重複防止、再訪・別タブ、撤回とCookieの削除、許可された7イベントと固定値、開発環境の除外、保存失敗とタグ読み込み失敗を確認します。このテストではブラウザの通信を模擬します。
+- `node tools/verify_analytics.cjs` で、同意前・拒否時のタグ要求0件、保存できた同意後の開始、初期ページビューの重複防止、再訪・別タブ、撤回とCookie削除、許可された7イベント、参照元のオリジン化と空値の省略、タグ開始前のDOM処理、保存失敗とタグ読み込み失敗を確認します。このテストではブラウザの通信を模擬します。
+- `node tools/verify_security.cjs` で、CSPの許可先、Referrer Policy、通常のフォーム送信が存在しないこと、DOMへの安全な書き込み、同梱ファイルのハッシュを検査します。
 - `node tools/verify_app.cjs` でV4の操作・描画に加え、対象操作からイベント名だけが1回送られること、同じ選択の再操作・未反映の操作・自動再生・ドラッグが送られないことを確認します。
-- `tools/verify_analytics_browser.cjs` はChromiumを使う任意テストです。全URLをテスト内で捕捉し、GitHubやGoogleへ実際の通信を送りません。PC幅とスマートフォン幅を確認します。実行する場合は `npm install --prefix /tmp/hoshizora-browser playwright-core@1.58.2` でテスト用依存だけを用意し、サンドボックス付きで起動できるChrome/Chromiumの実行ファイルを指定して `NODE_PATH=/tmp/hoshizora-browser/node_modules CHROMIUM_PATH="/path/to/chromium" node tools/verify_analytics_browser.cjs` を実行します。クラウドのプレビュー接続とChromiumのサンドボックス起動に失敗したため、この環境では実行できませんでした。
+- `tools/verify_analytics_browser.cjs` はChromiumを使う任意テストです。全URLをテスト内で捕捉し、GitHubやGoogleへ実際の通信を送りません。PC・スマートフォン・タブレットの幅、CSPの遮断、アプリのJavaScript失敗時のフォーム送信、ファイル直接起動を確認するテストです。実行する場合は `npm install --prefix /tmp/hoshizora-browser playwright-core@1.58.2` でテスト用依存だけを用意し、サンドボックス付きで起動できるChrome/Chromiumの実行ファイルを指定して `NODE_PATH=/tmp/hoshizora-browser/node_modules CHROMIUM_PATH="/path/to/chromium" node tools/verify_analytics_browser.cjs` を実行します。クラウドのプレビュー接続とChromiumのサンドボックス起動に失敗したため、この環境では実行できませんでした。
 - Googleの実タグが送る通信とGA4管理画面への反映は、公開後の確認手順で確認できます。
 
 ## テスト結果

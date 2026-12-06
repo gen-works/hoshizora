@@ -8,7 +8,7 @@ const vm = require("node:vm");
 
 const docs = path.join(__dirname, "../docs");
 const html = fs.readFileSync(path.join(docs, "index.html"), "utf8");
-assert(html.indexOf('id="observation-form"') > html.indexOf('id="sky"'));
+assert(html.indexOf('id="observation-group"') > html.indexOf('id="sky"'));
 const scriptFiles = Array.from(html.matchAll(/<script defer src="([^"]+)"/g), (match) => match[1]);
 
 function startApp({ missingScript, mobile = false, fullscreen = false, reducedMotion = false, inspectEvents = false } = {}) {
@@ -181,7 +181,7 @@ const submit = (location, date, clock) => {
   city.value = location;
   dateInput.value = date;
   localTime.value = clock;
-  element("observation-form").submit({ preventDefault() {} });
+  element("apply-observation").click();
 };
 const toggle = (id) => {
   const input = element(id);
@@ -427,7 +427,7 @@ for (const { label, mobile, local } of [
   }
   simulation.element("date").value = "2026-12-21";
   simulation.element("local-time").value = local;
-  simulation.element("observation-form").submit({ preventDefault() {} });
+  simulation.element("apply-observation").click();
   const rate = simulation.element("speed");
   rate.value = "120";
   rate.change();
@@ -508,15 +508,18 @@ canvasEvents.pointermove({ clientX: 260, clientY: 180, pointerId: 1 });
 canvasEvents.pointerup({ pointerId: 1 });
 telemetry.advance(100);
 assert.deepEqual(telemetry.events, []);
-const apply = () => controls("observation-form").submit({ preventDefault() {} });
+const apply = () => controls("apply-observation").click();
 apply();
 controls("date").value = "1800-02-17";
+apply();
+controls("city").value = "__proto__";
+controls("date").value = "2026-11-28";
 apply();
 assert.deepEqual(telemetry.events, []);
 controls("city").value = "sapporo";
 controls("date").value = "2003-05-26";
 controls("local-time").value = "04:37";
-apply();
+controls("local-time").keydown({ key: "Enter", preventDefault() {} });
 apply();
 controls("local-time").value = "04:37:00";
 apply();

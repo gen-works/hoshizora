@@ -4,6 +4,7 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const { pathToFileURL } = require("node:url");
 const { chromium } = require("playwright-core");
 
 const live = "https://gen-works.github.io/hoshizora/";
@@ -12,12 +13,22 @@ const measurement = "G-MS0MQBBWB9";
 const tagURL = `https://www.googletagmanager.com/gtag/js?id=${measurement}`;
 const collector = "https://www.google-analytics.com/g/collect";
 const docs = path.join(__dirname, "../docs");
+const testReferrer = "https://example.invalid:8443/private/source?token=not-for-analytics#secret";
+const safeOrigin = "https://example.invalid:8443";
 const fakeTag = `
 (() => {
   const id = "${measurement}";
   const layer = window.dataLayer;
   let options = {};
   let granted = false;
+  function send(name, fields = {}) {
+    const safe = { ...options, ...fields };
+    const query = new URLSearchParams({ en: name, dl: safe.page_location ?? location.href,
+      dt: safe.page_title ?? document.title });
+    const referrer = safe.page_referrer ?? document.referrer;
+    if (referrer) query.set("dr", referrer);
+    fetch("${collector}?" + query).catch(() => {});
+  }
   function handle([command, name, params]) {
     if (command === "set") options = { ...options, ...name };
     if (command === "consent") {
@@ -32,13 +43,10 @@ const fakeTag = `
         document.cookie = options.cookie_prefix + name + "=fixture; Path=" + options.cookie_path + "; Secure";
       }
       if (options.send_page_view !== false) throw new Error("Automatic page view");
+      // Exercise the DOM default that an automatically collected event can use.
+      send("user_engagement", { page_referrer: document.referrer });
     }
-    if (command === "event") {
-      const safe = { ...options, ...params };
-      const query = new URLSearchParams({ en: name, dl: safe.page_location ?? location.href,
-        dr: safe.page_referrer ?? document.referrer, dt: safe.page_title ?? document.title });
-      fetch("${collector}?" + query).catch(() => {});
-    }
+    if (command === "event") send(name, params);
   }
   for (const entry of layer) handle(entry);
   layer.push = (...entries) => {
@@ -61,7 +69,9 @@ async function test(browser, viewport, mobile) {
       messages.push({ kind: "hit", ...Object.fromEntries(url.searchParams) });
       return route.fulfill({ status: 204, headers: { "access-control-allow-origin": "*" } });
     }
-    if (![new URL(live).origin, new URL(development).origin].includes(url.origin) || !url.pathname.startsWith("/hoshizora/")) {
+    const localOrigin = [new URL(live).origin, new URL(development).origin].includes(url.origin);
+    if (localOrigin && url.pathname === "/favicon.ico") return route.fulfill({ status: 204 });
+    if (!localOrigin || !url.pathname.startsWith("/hoshizora/")) {
       messages.push({ kind: "unexpected", url: url.href });
       return route.abort();
     }
@@ -82,9 +92,33 @@ async function test(browser, viewport, mobile) {
       await page.goto(url, { referer: referrer, waitUntil: "load" });
       await page.locator("#toggle-play:enabled").waitFor({ state: "attached" });
     };
-    await load(live, "https://example.invalid/private/source?token=not-for-analytics#secret");
+    await page.addInitScript((raw) => {
+      Object.defineProperty(document, "referrer", { value: raw, configurable: true });
+    }, testReferrer);
+    await load(live);
+    assert.equal(await page.evaluate(() => document.referrer), testReferrer);
     const panel = page.locator("#analytics-consent");
     assert(await panel.isVisible());
+    assert.deepEqual(messages, []);
+    const csp = await page.evaluate(async () => {
+      const denied = [];
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error("Missing CSP violation events")), 3000);
+        document.addEventListener("securitypolicyviolation", (event) => {
+          denied.push(event.effectiveDirective);
+          if (denied.includes("script-src-elem") && denied.includes("connect-src")) {
+            clearTimeout(timer);
+            resolve();
+          }
+        });
+        const resource = document.createElement("script");
+        resource.src = "https://csp-probe.invalid/script.js";
+        document.head.append(resource);
+        fetch("https://csp-probe.invalid/connection").catch(() => {});
+      });
+      return denied;
+    });
+    assert(csp.includes("script-src-elem") && csp.includes("connect-src"));
     assert.deepEqual(messages, []);
     const agree = page.locator("#analytics-accept");
     const reject = page.locator("#analytics-reject");
@@ -97,7 +131,8 @@ async function test(browser, viewport, mobile) {
     assert(!(await panel.isVisible()));
     assert.deepEqual(messages, []);
     await page.locator("#analytics-settings").click();
-    await Promise.all([hit("page_view"), agree.click()]);
+    await Promise.all([hit("page_view"), hit("user_engagement"), agree.click()]);
+    assert.equal(await page.evaluate(() => document.referrer), safeOrigin);
     await Promise.all([hit("speed_change"), page.locator("#speed").selectOption("120")]);
     await page.locator("#speed").selectOption("120");
     await page.locator("#date").fill("2030-03-20");
@@ -110,14 +145,14 @@ async function test(browser, viewport, mobile) {
     assert(!messages.find(({ kind }) => kind === "tag").headers.referer);
     const hits = messages.filter(({ kind }) => kind === "hit");
     assert.deepEqual(hits.map(({ en }) => en).sort(), [
-      "page_view", "speed_change", "date_change", "time_change", "location_change",
+      "page_view", "user_engagement", "speed_change", "date_change", "time_change", "location_change",
     ].sort());
-    assert(hits.every(({ dl, dr, dt }) => dl === live && dr === live && dt === "あの日の星空"));
+    assert(hits.every(({ dl, dr, dt }) => dl === live && dr === safeOrigin && dt === "あの日の星空"));
     assert(messages.every(({ kind }) => kind !== "unexpected"));
     assert((await context.cookies(live)).some(({ name }) => name === "hoshizora_ga"));
 
     // A revisit with a saved grant produces one page view for the new document.
-    await Promise.all([hit("page_view"), load(live)]);
+    await Promise.all([hit("page_view"), hit("user_engagement"), load(live)]);
     assert.equal(messages.filter(({ kind, en }) => kind === "hit" && en === "page_view").length, 2);
     await page.locator("#analytics-settings").click();
     await Promise.all([page.waitForNavigation({ waitUntil: "load" }), reject.click()]);
@@ -129,6 +164,22 @@ async function test(browser, viewport, mobile) {
     assert(!(await page.locator("#analytics-settings").isVisible()));
     assert.equal(messages.length, after);
     assert.deepEqual(errors, []);
+
+    const failed = await context.newPage();
+    await failed.route("**/assets/app.js", (route) => route.abort());
+    await failed.goto(development);
+    await failed.evaluate(() => {
+      document.querySelector("#observation-fields").disabled = false;
+    });
+    await failed.locator("#city").selectOption("sapporo");
+    await failed.locator("#date").fill("2030-03-20");
+    await failed.locator("#local-time").fill("07:35");
+    await failed.locator(".apply").click();
+    await failed.locator("#date").press("Enter");
+    assert.equal(failed.url(), development);
+    assert.equal(await failed.locator("form").count(), 0);
+    assert.equal(messages.length, after);
+    await failed.close();
   } finally {
     await context.close();
   }
@@ -141,7 +192,19 @@ async function test(browser, viewport, mobile) {
   try {
     await test(browser, { width: 1280, height: 850 }, false);
     await test(browser, { width: 390, height: 844 }, true);
-    console.log("PASS: Chromium desktop/mobile and intercepted Google-tag transport. No external network was used by the test.");
+    await test(browser, { width: 768, height: 1024 }, true);
+
+    const local = await browser.newContext({ serviceWorkers: "block" });
+    try {
+      await local.route(/^https?:/, (route) => route.abort());
+      const page = await local.newPage();
+      await page.goto(pathToFileURL(path.join(docs, "index.html")).href);
+      await page.locator("#toggle-play:enabled").waitFor({ state: "attached" });
+      assert(!(await page.locator("#analytics-settings").isVisible()));
+    } finally {
+      await local.close();
+    }
+    console.log("PASS: Chromium desktop/mobile/tablet, local file, CSP and intercepted Google-tag transport.");
   } finally {
     await browser.close();
   }

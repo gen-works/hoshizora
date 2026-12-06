@@ -35,7 +35,7 @@
   const clockFigures = element("clock-figures");
   const timezone = element("timezone");
   const starCount = element("star-count");
-  const form = element("observation-form");
+  const applyObservation = element("apply-observation");
   const cityInput = element("city");
   const dateInput = element("date");
   const timeInput = element("local-time");
@@ -601,10 +601,9 @@
     record("speed_change");
   });
 
-  form.addEventListener("submit", (event) => {
-    event.preventDefault();
+  function updateObservation() {
+    if (!Object.hasOwn(observation.cities, cityInput.value)) return;
     const chosenCity = observation.cities[cityInput.value];
-    if (!chosenCity) return;
     const result = observation.parseLocal(dateInput.value, timeInput.value, chosenCity.timeZone);
     if (result.error) {
       showNotice(result.error, true);
@@ -628,7 +627,16 @@
     if (changedDate) record("date_change");
     if (changedTime) record("time_change");
     if (changedLocation) record("location_change");
-  });
+  }
+
+  applyObservation.addEventListener("click", updateObservation);
+  for (const field of [dateInput, timeInput]) {
+    field.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" || event.isComposing) return;
+      event.preventDefault();
+      updateObservation();
+    });
+  }
 
   for (const input of [linesInput, constellationsInput, starsInput, bodiesInput]) {
     let checked = input.checked;

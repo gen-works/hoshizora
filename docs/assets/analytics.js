@@ -12,12 +12,7 @@
     analytics_storage: "denied", ad_storage: "denied",
     ad_user_data: "denied", ad_personalization: "denied",
   });
-  const safePage = Object.freeze({
-    page_location: canonical,
-    page_referrer: canonical,
-    page_title: "あの日の星空",
-    ignore_referrer: true,
-  });
+  let safePage;
   const eventNames = new Set([
     "date_change", "time_change", "location_change", "direction_change",
     "speed_change", "immersive_mode_enter", "guide_toggle",
@@ -44,7 +39,16 @@
     return value === "granted" || value === "denied";
   }
 
+  function deniedInTab() {
+    try {
+      return window.sessionStorage.getItem(preferenceKey) === "denied";
+    } catch {
+      return false;
+    }
+  }
+
   function readChoice() {
+    if (deniedInTab()) return "denied";
     try {
       const value = localStorage.getItem(preferenceKey);
       return validChoice(value) ? value : null;
@@ -56,10 +60,44 @@
   function saveChoice(value) {
     try {
       localStorage.setItem(preferenceKey, value);
-      return localStorage.getItem(preferenceKey) === value;
+      if (localStorage.getItem(preferenceKey) !== value) return false;
+      if (value === "granted" && deniedInTab()) {
+        window.sessionStorage.removeItem(preferenceKey);
+        if (deniedInTab()) return false;
+      }
+      return true;
     } catch {
       return false;
     }
+  }
+
+  function pageForAnalytics() {
+    const raw = document.referrer;
+    let origin = "";
+    if (raw) {
+      try {
+        const referrer = new URL(raw);
+        if (referrer.protocol === "https:" || referrer.protocol === "http:") {
+          origin = referrer.origin;
+        }
+      } catch {
+        // An absent or invalid HTTP(S) referrer remains empty.
+      }
+    }
+
+    // Google can fall back to document.referrer for automatic events and empty fields.
+    // Replace the ordinary DOM property before third-party code starts. A failed write
+    // prevents the tag from starting, rather than letting it see the original URL.
+    Object.defineProperty(document, "referrer", {
+      value: origin, writable: false, configurable: false,
+    });
+    if (document.referrer !== origin) throw new Error("Cannot limit the document referrer");
+
+    return Object.freeze({
+      page_location: canonical,
+      page_title: "あの日の星空",
+      ...(origin ? { page_referrer: origin } : {}),
+    });
   }
 
   function gtag() {
@@ -93,6 +131,7 @@
     if (tagAttempted || !onProduction() || choice !== "granted" || readChoice() !== "granted") return;
     tagAttempted = true;
     try {
+      safePage = pageForAnalytics();
       window.dataLayer ??= [];
       window[disableKey] = false;
       gtag("consent", "default", { ...denied });
@@ -182,7 +221,8 @@
     } else {
       if (value === "granted") stop();
       if (value === "denied") {
-        try { localStorage.removeItem(preferenceKey); } catch { /* Keep the tag disabled. */ }
+        try { localStorage.removeItem(preferenceKey); } catch { /* Preserve the refusal below. */ }
+        try { window.sessionStorage.setItem(preferenceKey, "denied"); } catch { /* Keep this document disabled. */ }
       }
       notice.textContent = "設定を保存できないため、この画面のアクセス解析を停止しました。";
     }
@@ -203,7 +243,7 @@
   if (!onProduction()) return;
   settings.hidden = false;
   choice = readChoice();
-  if (choice && !saveChoice(choice)) choice = null;
+  if (choice === "granted" && !saveChoice(choice)) choice = null;
   if (choice !== "granted") clearAnalyticsCookies();
   if (choice === "granted") loadTag();
   if (!choice) showPanel(true);

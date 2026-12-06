@@ -423,7 +423,6 @@ body.is-immersive { overflow: hidden; }
 .policy a { color: var(--accent); }
 .policy dt { color: var(--text); font-weight: 650; }
 .policy dd { margin: 2px 0 12px; }
-.policy-note { padding: 12px; border: 1px solid var(--stroke); border-radius: 7px; background: var(--panel); }
 
 @media (max-width: 620px) {
   .analytics-consent { display: grid; padding: 11px 12px; }

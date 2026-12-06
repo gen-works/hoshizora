@@ -2,6 +2,7 @@
 <html lang="ja">
 <head>
   <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file: https://www.googletagmanager.com/gtag/; style-src 'self' file:; img-src 'self' https://www.googletagmanager.com https://*.google-analytics.com; connect-src https://www.googletagmanager.com https://*.google-analytics.com https://analytics.google.com https://*.analytics.google.com; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; worker-src 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="dark">
   <meta name="referrer" content="no-referrer">
@@ -101,11 +102,11 @@
           <h2 id="settings-title">観測条件</h2>
           <p id="settings-hint">選んだ都市の現地時刻で表示します。</p>
         </div>
-        <form id="observation-form" novalidate aria-describedby="settings-hint">
+        <div id="observation-group" role="group" aria-labelledby="settings-title" aria-describedby="settings-hint">
           <fieldset id="observation-fields" class="settings-fields" disabled aria-label="都市と日時">
             <label class="setting-field" for="city">
               <span>都市</span>
-              <select id="city" name="city">
+              <select id="city">
                 <option value="naha">那覇</option>
                 <option value="tokyo">東京</option>
                 <option value="sapporo">札幌</option>
@@ -115,16 +116,16 @@
             </label>
             <label class="setting-field" for="date">
               <span>日付 <small>1900〜2100年</small></span>
-              <input id="date" name="date" type="date" min="1900-01-01" max="2100-12-31" value="2026-11-28" required>
+              <input id="date" type="date" min="1900-01-01" max="2100-12-31" value="2026-11-28" required>
             </label>
             <label class="setting-field" for="local-time">
               <span>現地時刻</span>
-              <input id="local-time" name="time" type="time" value="21:00" required>
+              <input id="local-time" type="time" value="21:00" required>
             </label>
-            <button class="apply" type="submit">星空に反映</button>
+            <button class="apply" id="apply-observation" type="button">星空に反映</button>
           </fieldset>
           <p id="observation-notice" class="settings-notice" role="status" hidden></p>
-        </form>
+        </div>
         <fieldset id="guide-fields" class="guide-settings" disabled>
           <legend>ガイド表示</legend>
           <div class="guide-options">

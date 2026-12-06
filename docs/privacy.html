@@ -2,6 +2,7 @@
 <html lang="ja">
 <head>
   <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'none'; style-src 'self' file:; img-src 'none'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; worker-src 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="dark">
   <meta name="referrer" content="no-referrer">
@@ -12,37 +13,44 @@
   <main class="layout policy">
     <a href="index.html">あの日の星空に戻る</a>
     <h1>プライバシーポリシー</h1>
-    <p class="policy-note">公開準備版です。運営者、問い合わせ方法、データ保持期間、制定日・更新日を公開前に確定します。</p>
 
     <h2>サービス運営者と問い合わせ</h2>
     <dl>
-      <dt>運営者</dt><dd>公開前に正式名称を記載します。</dd>
-      <dt>問い合わせ方法</dt><dd>公開前に連絡先または問い合わせ窓口を記載します。</dd>
+      <dt>運営者</dt><dd>gen-works（個人運営）</dd>
+      <dt>問い合わせ先</dt><dd><a href="mailto:gen_works@icloud.com">gen_works@icloud.com</a></dd>
     </dl>
+    <p>お問い合わせで取得したメールアドレスと内容は、ご本人からの連絡に回答し、その対応に必要な確認や記録を行うために利用します。</p>
 
     <h2>アクセス解析の目的と利用するサービス</h2>
     <p>「あの日の星空」は、利用状況を把握してサービスを改善するため、ご同意いただいた場合にGoogle LLCのGoogle Analytics 4を利用します。解析への同意は、サービスの利用条件ではありません。</p>
 
     <h2>取得するデータとGoogleへの送信</h2>
     <p>同意が保存された場合に限り、ページの閲覧、訪問、利用時間、対象操作が行われたことをGoogleに送信します。Google Analyticsは利用日時、ブラウザ・端末に関する情報、Cookieによる識別子なども扱います。通信時にGoogleに届くIPアドレスは大まかな地域の推定などに使われます。Googleの説明によると、GA4は個別のIPアドレスを記録・保存しません。 <a href="https://support.google.com/analytics/answer/12017362?hl=ja" rel="noreferrer">Google Analyticsのデータ収集</a></p>
-    <p>入力された観測日付・時刻・都市・座標は、ブラウザ内で星空を計算するために使います。解析には送信しません。操作の計測には操作の種類だけを用い、入力値、ページURLのクエリやフラグメント、実際の参照元URLは解析に渡しません。広告、リマーケティング、広告パーソナライズ、独自のUser-IDは利用しません。</p>
+    <p>入力された観測日付・時刻・都市・座標は、ブラウザ内で星空を計算するために使います。解析には送信しません。操作の計測には操作の種類だけを用い、入力値と現在のページURLのクエリやフラグメントは解析に渡しません。広告、リマーケティング、広告パーソナライズ、独自のUser-IDは利用しません。</p>
+    <p>どのサイトから訪れたかを把握するため、HTTPまたはHTTPSの参照元が取得できる場合は、流入元ドメインを含むオリジンをGoogle Analyticsに送信します。オリジンは通信方式（HTTPまたはHTTPS）、ホスト名、必要な場合のポート番号です。参照元のパス、クエリ、フラグメント、URL内の認証情報は送信せず、参照元を取得できない場合は省略します。</p>
+
+    <h2>GitHub Pagesによる記録</h2>
+    <p>このサイトの配信にはGitHub Pagesを利用しています。GitHubは、GitHubへのサインインやアクセス解析への同意にかかわらず、サイトの閲覧時にセキュリティ目的で訪問者のIPアドレスを記録・保存します。 <a href="https://docs.github.com/ja/pages/getting-started-with-github-pages/what-is-github-pages" rel="noreferrer">GitHub Pagesの説明</a></p>
 
     <h2>Cookieとブラウザへの保存</h2>
-    <p>同意後、Google Analyticsは閲覧と訪問を区別するため、このサイトのパスに限定したファーストパーティCookieを利用します。このサイトではCookieを60日で失効するよう指定し、訪問ごとの有効期限延長を無効にしています。同意・拒否の選択だけをブラウザのローカルストレージに保存します。</p>
+    <p>同意後、Google Analyticsは閲覧と訪問を区別するため、このサイトのパスに限定したファーストパーティCookieを利用します。このサイトではCookieを60日で失効するよう指定し、訪問ごとの有効期限延長を無効にしています。同意・拒否の選択はブラウザのローカルストレージに保存します。拒否を保存できない場合は、そのタブで拒否を保持するためセッションストレージへの保存を試みます。</p>
 
     <h2>同意・拒否・撤回</h2>
-    <p>最初の案内で「同意する」または「拒否する」を選べます。星空のページ下部の「アクセス解析の設定」から、後で選択を変更できます。「拒否する」を選ぶと計測を停止し、このサイトの解析用Cookieを削除します。Googleタグが読み込まれていた場合、以降の通信を止めるためページを再読み込みすることがあります。設定を保存できない場合は計測を開始しません。</p>
+    <p>最初の案内で「同意する」または「拒否する」を選べます。星空のページ下部の「アクセス解析の設定」から、後で選択を変更できます。「拒否する」を選ぶと計測を停止し、このサイトの解析用Cookieを削除します。Googleタグが読み込まれていた場合、以降の通信を止めるためページを再読み込みすることがあります。選択を保存できない場合は計測を停止した状態にします。</p>
 
     <h2>データ保持期間</h2>
-    <p>Google Analyticsにおけるユーザーレベル・イベントレベルのデータ保持期間は、公開前に管理画面で確認し、ここに記載します。 <a href="https://support.google.com/analytics/answer/7667196?hl=ja" rel="noreferrer">Googleのデータ保持に関する説明</a></p>
+    <p>Google Analyticsのユーザーレベル・イベントレベルのデータ保持期間は2か月です。Cookieの有効期限や集計済みレポートの扱いは、この保持期間とは別です。 <a href="https://support.google.com/analytics/answer/7667196?hl=ja" rel="noreferrer">Googleのデータ保持に関する説明</a></p>
 
     <h2>Googleのプライバシーポリシー</h2>
     <p>Googleによるデータの取り扱いは、Googleのポリシーをご確認ください。 <a href="https://policies.google.com/privacy?hl=ja" rel="noreferrer">Googleのプライバシーポリシー</a></p>
 
+    <h2>開示・削除などのご相談</h2>
+    <p>アクセス解析データの開示・削除などに関するご相談は、<a href="mailto:gen_works@icloud.com">gen_works@icloud.com</a> にご連絡ください。サイトでは独自の利用者IDやメールアドレスとアクセス解析データを結び付けていないため、ご本人に対応する解析データを特定できない場合があります。</p>
+
     <h2>制定日と更新日</h2>
     <dl>
-      <dt>制定日</dt><dd>公開前に確定します。</dd>
-      <dt>更新日</dt><dd>公開前に確定します。</dd>
+      <dt>制定日</dt><dd><time datetime="2026-12-06">2026年12月6日</time></dd>
+      <dt>更新日</dt><dd><time datetime="2026-12-06">2026年12月6日</time></dd>
     </dl>
   </main>
 </body>
