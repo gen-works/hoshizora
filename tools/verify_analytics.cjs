@@ -311,6 +311,28 @@ assert.equal(refuseDecorated.replacements.length, 0);
 assert.equal(refuseDecorated.attempted.length, 0);
 assert(browser({ href: dirtyURL, shared: refuseDecorated.shared }).panel().hidden);
 
+for (const [query, expected] of [
+  ["utm_source=note&utm_medium=referral&utm_campaign=launch",
+    { campaign_source: "note", campaign_medium: "referral", campaign_name: "launch" }],
+  ["utm_source=chatgpt.com", { campaign_source: "chatgpt.com" }],
+  ["utm_source=chatgpt.com.evil.invalid&utm_medium=user%40example.invalid&utm_campaign=private&email=user%40example.invalid", {}],
+  ["utm_source=note&utm_source=chatgpt.com&utm_medium=referral&utm_medium=referral&utm_campaign=launch&utm_campaign=launch", {}],
+  ["utm_source=note&utm_source=note&utm_medium=referral", { campaign_medium: "referral" }],
+]) {
+  const landing = browser({ href: live + "?" + query, referrer: originalReferrer });
+  assert(!landing.panel().hidden);
+  assert.equal(landing.attempted.length, 0);
+  assert.equal(landing.tab.size, 0);
+  landing.accept();
+  assert.deepEqual(landing.replacements, [live]);
+  const measured = afterNavigation(landing);
+  assert.equal(measured.tab.size, 0);
+  assert.deepEqual(measured.sent, [["event", "page_view", {
+    page_location: live, page_title: "あの日の星空", page_referrer: safeOrigin,
+    send_to: measurement, ...expected,
+  }]]);
+}
+
 const autoGrant = browser({
   href: live + "?utm_source=x&utm_source=github&utm_medium=EMAIL&utm_campaign=ver_1_0_1#private",
   shared: new Map([[key, "granted"]]), referrer: "",

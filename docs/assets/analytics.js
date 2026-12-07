@@ -8,7 +8,7 @@
   const handoffKey = "hoshizora.analytics-navigation.v1";
   const handoffLifetime = 30_000;
   const campaigns = [
-    ["utm_source", "campaign_source", new Set(["github", "x", "instagram", "newsletter"])],
+    ["utm_source", "campaign_source", new Set(["github", "x", "instagram", "newsletter", "note", "chatgpt.com"])],
     ["utm_medium", "campaign_medium", new Set(["social", "referral", "email"])],
     ["utm_campaign", "campaign_name", new Set(["launch", "ver_1_0_1"])],
   ];

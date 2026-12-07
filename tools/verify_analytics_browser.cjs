@@ -9,7 +9,6 @@ const { chromium, firefox } = require("playwright-core");
 const useFirefox = process.env.HOSHIZORA_BROWSER === "firefox";
 
 const live = "https://gen-works.github.io/hoshizora/";
-const decorated = live + "?utm_source=newsletter&utm_medium=email&utm_campaign=private%40example.com&email=other%40example.com#private";
 const development = "http://localhost:8000/hoshizora/";
 const measurement = "G-MS0MQBBWB9";
 const tagURL = `https://www.googletagmanager.com/gtag/js?id=${measurement}`;
@@ -64,7 +63,8 @@ const fakeTag = `
 })();
 `;
 
-async function test(browser, viewport, mobile) {
+async function test(browser, viewport, mobile, query, campaign = {}) {
+  const decorated = live + "?" + query;
   const context = await browser.newContext({
     viewport, hasTouch: mobile, serviceWorkers: "block", ...(useFirefox ? {} : { isMobile: mobile }),
   });
@@ -148,6 +148,7 @@ async function test(browser, viewport, mobile) {
     await Promise.all([hit("page_view"), hit("user_engagement"), agree.click()]);
     assert.equal(page.url(), live);
     assert.equal(await page.evaluate(() => document.referrer), safeOrigin);
+    assert.equal(await page.evaluate(() => sessionStorage.length), 0);
     await Promise.all([hit("speed_change"), page.locator("#speed").selectOption("120")]);
     await page.locator("#speed").selectOption("120");
     await Promise.all([hit("date_change"), page.locator("#date").fill("2030-03-20")]);
@@ -181,8 +182,8 @@ async function test(browser, viewport, mobile) {
     ].sort());
     assert(hits.every(({ dl, dr, dt }) => dl === live && dr === safeOrigin && dt === "あの日の星空"));
     assert(hits.every(({ actual, navigation, campaign_source, campaign_medium, campaign_name }) =>
-      actual === live && navigation === live && campaign_source === "newsletter" &&
-      campaign_medium === "email" && campaign_name === undefined));
+      actual === live && navigation === live && campaign_source === campaign.source &&
+      campaign_medium === campaign.medium && campaign_name === campaign.name));
     assert(!/private|%40|2030-03-20|07:35|sapporo/.test(JSON.stringify(hits)));
     assert(messages.every(({ kind }) => kind !== "unexpected"));
     assert((await context.cookies(live)).some(({ name }) => name === "hoshizora_ga"));
@@ -244,10 +245,13 @@ async function checkIcons(page) {
     executablePath: process.env.CHROMIUM_PATH || undefined, headless: true, chromiumSandbox: true,
   });
   try {
-    await test(browser, { width: 1280, height: 850 }, false);
-    await test(browser, { width: 320, height: 420 }, true);
-    await test(browser, { width: 568, height: 320 }, true);
-    await test(browser, { width: 768, height: 1024 }, true);
+    await test(browser, { width: 1280, height: 850 }, false,
+      "utm_source=note&utm_medium=referral&utm_campaign=launch", { source: "note", medium: "referral", name: "launch" });
+    await test(browser, { width: 320, height: 420 }, true, "utm_source=chatgpt.com", { source: "chatgpt.com" });
+    await test(browser, { width: 568, height: 320 }, true,
+      "utm_source=not-allowed&utm_medium=private&utm_campaign=private%40example.com&email=other%40example.com#private");
+    await test(browser, { width: 768, height: 1024 }, true,
+      "utm_source=note&utm_source=chatgpt.com&utm_medium=referral", { medium: "referral" });
     console.log("PASS: desktop, 320×420 portrait, 568×320 landscape and tablet viewports, CSP, icons and intercepted transport.");
 
     const local = await browser.newContext({ serviceWorkers: "block" });
