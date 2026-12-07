@@ -1,15 +1,16 @@
-# あの日の星空 Ver.1.0
+# あの日の星空 Ver.1.0.1
 
-指定した日時に、日本の都市から見える昼夜の空を再現するWebアプリです。初期設定は **沖縄県那覇市、2026年11月28日21:00（日本標準時）、南向き、仰角24°、60倍速**です。
+指定した日時に、日本の都市から見える昼夜の空を再現するWebアプリです。初期設定は **沖縄県那覇市、アクセス当日の21:00（那覇の現地時刻）、南向き、仰角24°、60倍速**です。
 
 ## 開き方と操作
 
-1. Ver.1.0のZIPを展開し、`hoshizora/docs/index.html` をChromeやFirefoxなどで開きます。インターネット接続なしで表示できます。
+1. Ver.1.0.1のZIPを展開し、`hoshizora/docs/index.html` をChromeやFirefoxなどで開きます。インターネット接続なしで表示できます。
 2. 星空の下の「北・東・南・西」を押すと、その方角の空に移動します。ボタンは仰角24°に戻るので、天頂を見ているときにも地平線の方を向けます。
 3. 星空を左右にドラッグすると、360°見回せます。下へ引くと空の高い方を見上げ、上へ引くと地平線の方を向きます。視点の高さは地平線の0°から天頂の90°までです。PCでは星空にフォーカスして矢印キーでも操作できます。
-4. 「没入モード」を押すと星空が画面いっぱいに広がります。日時と都市は小さく表示され、再生・速度・ガイドは引き続き操作できます。「通常に戻る」か、PCでEscを押すと通常モードに戻ります。端末がブラウザの全画面表示に対応していない場合は、ブラウザの表示領域全体に広がります。
-5. 再生速度は1倍・10倍・30倍・60倍・120倍から選べます。再生中は切り替えた瞬間の時刻から新しい速度で進みます。「日時リセット」は、最後に「星空に反映」で確定した日時に戻って停止します。
-6. 星空の下の「観測条件」で都市・日付・現地時刻を選び、「星空に反映」を押すと星の位置を計算し直します。「ガイド表示」で、星座線・星座名・恒星名・天体名を個別に切り替えられます。「天体名」は太陽・月・惑星の名前をまとめて切り替えます。
+4. 「没入モード」を押すと星空が画面いっぱいに広がります。日時は分まで、都市は小さく表示され、再生・速度・ガイドは引き続き操作できます。「通常に戻る」か、PCでEscを押すと通常モードに戻ります。端末がブラウザの全画面表示に対応していない場合は、ブラウザの表示領域全体に広がります。
+5. 再生速度は1倍・10倍・30倍・60倍・120倍から選べます。再生中は切り替えた瞬間の時刻から新しい速度で進みます。「日時リセット」は、ページを開いた日の21:00に戻って一時停止します。変更済みの都市・速度・視点・ガイドは維持します。
+6. 星空の下の「観測条件」で都市・日付・現地時刻を選ぶと、確定した有効な値が自動で反映されます。「ガイド表示」で、星座線・星座名・恒星名・天体名を個別に切り替えられます。「天体名」は太陽・月・惑星の名前をまとめて切り替えます。
+7. 「今の空」は選択中の都市で端末の実時刻に合わせ、1倍で再生します。別のアプリやタブから戻ると端末の時計に追いつきます。一時停止、日時指定、速度変更を行うと通常の再生に戻ります。「今夜の空」は、その都市の当日21:00に移動して60倍に設定し、再生中か一時停止中かは維持します。
 
 方角・ドラッグ・没入モードの操作中も、観測日時の進み方、都市、再生状態、速度、ガイドの設定を保ちます。
 
@@ -29,48 +30,50 @@
 
 ## GitHub Pagesの公開と更新
 
-公開先は `https://gen-works.github.io/hoshizora/` です。Ver.1.0の公開前最終版は、`gen-works/hoshizora` の `main` を基点にしたPR用の差分を同梱しています。ZIPの `apply-to-main.patch` は、初回Ver.1.0と最終修正の両方を含みます。
+公開先は `https://gen-works.github.io/hoshizora/` です。Ver.1.0.1の差分は `feature/ver-1.0.1` にまとめています。変更内容は [CHANGELOG.md](CHANGELOG.md) に記録しています。
 
-1. GitHubから `gen-works/hoshizora` をクローンし、最新の `main` から `release/ver-1.0-pre-publication` ブランチを作ります。
-2. そのブランチで `git am /path/to/apply-to-main.patch` を実行します。`/path/to/` は展開先に置き換えます。ファイル一式から反映する場合は、`docs/`、`tools/`、`README.md`、`SECURITY.md` を同じ構成でコピーし、隠しファイル `docs/.nojekyll` も含めます。
-3. 下の「公開前の確認」を終え、`main` 宛てのPull Requestを作成します。差分とテスト結果をレビューしてから取り込みます。
-4. 公開するときはGitHubの **Settings → Pages** で **Deploy from a branch**、ブランチ **main**、フォルダ **/docs** を指定し、**Enforce HTTPS** が有効であることを確認します。
-5. 公開後の更新も、ブランチで `docs/` を変更し、テストしてから `main` 宛てのPull Requestで反映します。GitHub Pagesの公開対象は `docs/` です。 [GitHub Pagesの公開元を設定する](https://docs.github.com/ja/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
+1. 受け入れ検証ではZIPを展開し、`docs/index.html` で動作を確認します。GitHubへ反映するファイルは `docs/`、`tools/`、`README.md`、`SECURITY.md`、`CHANGELOG.md` です。`docs/.nojekyll` も含めます。
+2. 検証後、作業ブランチをGitHubに送り、`main` 宛てのPull Requestを作成します。差分とテスト結果を確認してから取り込みます。
+3. GitHub Pagesの公開元は **Settings → Pages** の **Deploy from a branch**、**main /docs** です。**Enforce HTTPS** を有効にします。以後の更新も作業ブランチからPull Requestで反映します。 [GitHub Pagesの公開元を設定する](https://docs.github.com/ja/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
 
 ### 公開前の確認
 
-- `docs/privacy.html` に、運営者gen-works、問い合わせメール、保持期間2か月、制定日と更新日2026年12月6日を掲載しています。公開予定日が変わる場合は、表示の年月日と `time` 要素の `datetime` を合わせて更新します。
+- `docs/privacy.html` に、運営者gen-works、問い合わせメール、保持期間2か月、制定日2026年12月6日、更新日2026年12月7日を掲載しています。
 - GA4の測定IDが `G-MS0MQBBWB9` で本番サイトのウェブストリームに対応していること、拡張計測がOFFであることを確認します。Googleシグナルや広告のパーソナライズ、Google Adsとの連携など、広告目的の設定が有効になっていないことも確認します。
 - GA4管理画面の **データの収集と修正 → データ保持** が2か月であることを確認します。サイトのCookie有効期限60日とは別の設定です。 [Google Analyticsのデータ保持](https://support.google.com/analytics/answer/7667196?hl=ja)
 
 ### GA4の計測仕様
 
-- 許可するページは `https://gen-works.github.io/hoshizora/` と `https://gen-works.github.io/hoshizora/index.html` のみです。本番でもクエリやフラグメントが付くURLでは計測を開始しません。ローカル起動、LAN、プレビュー、開発・テスト先、ポリシーページでGoogleタグは読み込まれません。
+- 許可するページは `https://gen-works.github.io/hoshizora/` と `https://gen-works.github.io/hoshizora/index.html` のみです。本番判定はHTTPSのオリジンと上記のパスで行い、クエリやフラグメント付きでも同意案内を表示します。ローカル起動、LAN、プレビュー、開発・テスト先、ポリシーページでGoogleタグは読み込まれません。
 - Basic Consent Mode v2を採用します。最初は4項目すべてを拒否として扱い、明示した同意を保存・読み戻しできた場合にだけ `gtag.js` を要求します。タグに4項目のデフォルト拒否を渡した後、`analytics_storage` のみ許可します。Google Tag Managerは使いません。同意前やタグ読み込み中の操作は保存しません。 [Googleの同意モード実装ガイド](https://developers.google.com/tag-platform/security/guides/consent)
 - 初期ページビューは1文書につき1回送り、訪問とエンゲージメントはGA4標準の集計に任せます。ページURLとタイトルは固定値です。参照元は、HTTP(S)のオリジン（通信方式とホスト、必要な場合のポート）のみを渡し、不明時は省略します。パス・クエリ・フラグメント・認証情報は渡しません。自動計測の既定値にも加工前の参照元を使わせないよう、タグを読む前に `document.referrer` を安全な値へ置き換えます。置き換えができない環境では計測を開始しません。タグの読み込み時にはHTTPの参照元ヘッダーを付けません。広告向けの3同意項目、Googleシグナル、広告パーソナライズは無効です。独自のUser-IDを使用しません。
 - 選択結果だけを `localStorage` に保持します。拒否の保存に失敗した場合は、そのタブの `sessionStorage` にも拒否を保存します。拒否または撤回時はGoogleの計測停止フラグで以降の送信を止めます。Cookieは `hoshizora` という接頭辞、ホスト限定、`/hoshizora/` のパス、60日の設定を使います。撤回時はこのサイトの解析用Cookieを削除します。タグを要求済みの場合は、停止状態でページを再読み込みするため、星空は初期条件に戻ります。タグの接続に失敗した場合もアプリを使えます。
-- 次の7イベントに観測値や対象を示す独自パラメータは付きません。標準のページ情報は前述の固定値です。未反映のフォーム編集、自動再生、連続ドラッグ、値が変わらない再操作は計測しません。
+- クエリ・フラグメント付きのページや、詳細な参照元を持つページでは、同意後に安全なURLの文書へ移動してからタグを読みます。観測画面は初期状態に戻ります。ページURLは常に `https://gen-works.github.io/hoshizora/` をGA4に渡します。移動先へ引き継ぐ許可済みUTMと参照元オリジンは、同意後にそのタブへ一時保存し、一度読み取って削除します。有効期間は30秒です。URL、保存状態、ナビゲーション情報の安全性を確認できない場合、計測を停止します。 [Googleタグのキャンペーン項目](https://developers.google.com/analytics/devguides/collection/ga4/reference/config)
+- 許可するUTMは、`utm_source` の `github`、`x`、`instagram`、`newsletter`、`note`、`chatgpt.com`、`utm_medium` の `social`、`referral`、`email`、`utm_campaign` の `launch`、`ver_1_0_1` です。大文字小文字を区別し、同じ項目が複数ある場合は除外します。その他の項目と値は送信しません。許可値はGA4の `campaign_source`、`campaign_medium`、`campaign_name` として渡します。
+- 次の9イベントに、観測値や操作対象を示す独自パラメータは付きません。入力途中・無効な入力、自動再生、連続ドラッグ、値が変わらない再操作は計測しません。ショートカットから付随する日時・速度変更を重複して計測しません。
 
 | イベント名 | 計測する操作 |
 | --- | --- |
-| `date_change` | 「星空に反映」で日付が変わった |
-| `time_change` | 「星空に反映」で入力時刻が変わった |
-| `location_change` | 「星空に反映」で都市が変わった |
+| `date_change` | 有効な日付変更が確定した |
+| `time_change` | 有効な現地時刻変更が確定した |
+| `location_change` | 観測都市が変わった |
 | `direction_change` | 東西南北のボタンで別の方角を指定した |
 | `speed_change` | 再生速度が変わった |
 | `immersive_mode_enter` | 没入モードに入った |
 | `guide_toggle` | ガイドのON/OFFが変わった |
+| `now_sky_select` | 「今の空」を選んだ |
+| `tonight_sky_select` | 「今夜の空」を選んだ |
 
 ### 公開後にGA4を確認する
 
-1. Chromeのシークレットウィンドウで本番URLを開き、開発者ツールの **Network** を表示します。ログの保持をONにして、`gtag/js`・`collect` を確認します。選択前と「拒否する」の後は、どちらも記録されません。拒否後の再読み込みでも案内は再表示されません。
-2. フッターの「アクセス解析の設定」で「同意する」を押します。Googleタグの読み込みと `page_view` が1回ずつ見え、GA4の **リアルタイム** に反映されることを確認します。速度などを変更し、期待したイベント名だけが出ることを確認します。
-3. `collect` のクエリまたはリクエスト本文で、`en`（イベント名）、`dl`（ページURL）、`dr`（参照元）、`dt`（ページタイトル）を確認します。入力した日時・都市が含まれず、参照元は直接アクセスなら空または省略、リンクから訪問した場合は取得できたオリジンのみであることを確認します。`session_start` や `user_engagement` も対象です。流入元はGA4の **トラフィック獲得** でも確認します。テスト用のクエリやフラグメントは本番ページのURLに付けず、素のURLを使います。
+1. Chromeのシークレットウィンドウで本番URLを開き、開発者ツールの **Network** を表示します。ログの保持をONにして、`gtag/js`・`collect` を確認します。選択前と「アクセス解析を許可しない」の後は、どちらも記録されません。拒否後の再読み込みでも案内は再表示されません。
+2. フッターの「アクセス解析の設定」で「アクセス解析を許可する」を押します。Googleタグの読み込みと `page_view` が1回ずつ見え、GA4の **リアルタイム** に反映されることを確認します。速度などを変更し、期待したイベント名だけが出ることを確認します。
+3. `collect` のクエリまたはリクエスト本文で、`en`（イベント名）、`dl`（ページURL）、`dr`（参照元）、`dt`（ページタイトル）を確認します。入力した日時・都市が含まれず、参照元は直接アクセスなら空または省略、リンクから訪問した場合は取得できたオリジンのみであることを確認します。`session_start` や `user_engagement` も対象です。流入元はGA4の **トラフィック獲得** でも確認します。`?utm_source=note&utm_medium=referral&utm_campaign=launch&extra=example#test` 付きでも別のシークレットセッションで確認します。許可後の `dl` とブラウザのURLが正規URLになり、許可した分類だけが流入元に反映されることを確認します。
 4. 同じ設定から拒否します。再読み込みの後、新しいGoogleタグや `collect` が発生せず、**Application → Cookies** からこのアプリの `hoshizora_ga` とストリーム用Cookieが消えたことを確認します。開発者ツールが記録した古い送信と、撤回後の新しい送信は時刻で区別できます。
 
 ### セキュリティ対策
 
-CSPを星空ページとプライバシーポリシーに追加しています。観測条件の入力欄はHTMLのフォームを使わず、反映ボタンまたは日時欄のEnterキーでJavaScriptが処理します。プライバシーポリシーには、流入元のオリジン、GitHub PagesのIPアドレス記録、問い合わせ情報の利用目的と開示・削除の窓口を記載しています。制限の範囲、ライブラリの検証、脆弱性を見つけた場合の連絡方法は `SECURITY.md` を参照してください。 [GoogleのCSPガイド](https://developers.google.com/tag-platform/security/guides/csp) · [GitHub PagesのIPアドレス記録](https://docs.github.com/ja/pages/getting-started-with-github-pages/what-is-github-pages)
+CSPを星空ページとプライバシーポリシーに追加しています。観測条件の入力欄はHTMLのフォームを使わず、JavaScriptが確定済みの値を検証して反映します。プライバシーポリシーには、流入元のオリジン、GitHub PagesのIPアドレス記録、問い合わせ情報の利用目的と開示・削除の窓口を記載しています。制限の範囲、ライブラリの検証、脆弱性を見つけた場合の連絡方法は `SECURITY.md` を参照してください。 [GoogleのCSPガイド](https://developers.google.com/tag-platform/security/guides/csp) · [GitHub PagesのIPアドレス記録](https://docs.github.com/ja/pages/getting-started-with-github-pages/what-is-github-pages)
 
 ## 観測条件と星空のガイド
 
@@ -105,7 +108,7 @@ CSPを星空ページとプライバシーポリシーに追加しています�
 - **視点と星座線**。恒星の方位・高度の計算を引き継ぎ、描画では星への方向を三次元で回転して平面に投影します。遠近法により、向きを変えても星座線を星と一緒に動かせます。星座線を地平線と画面の境界で切り取るので、北の0°付近でも線が途切れたり画面の反対側に飛んだりしません。
 - **地平線と方角**。視野に入るときは地平線と方角の目盛りを表示します。高い空を見上げて地平線が視野から外れても、方角と仰角は左上の表示で確認できます。画面の縦横比によって視野の広さが変わります。
 - **再生と描画**。シミュレーション時刻の30秒ごとに天体の位置を計算し、間の位置は補間します。画面はブラウザが描けるタイミングに合わせ、PCでは最大60回程度、タッチ端末や狭い画面では最大30回程度を1秒あたりの目安にしています。描画にかかる時間にかかわらず、時刻は実際の経過時間に倍率を掛けて進みます。端末の負荷を抑えるため、Canvasの画素数にも上限を設けました。
-- **没入モード**。同じ画面と操作部を使い、対応端末ではブラウザの全画面表示を試みます。利用できない場合もCSSで表示領域を埋めるので、視点や再生の設定を引き継いだまま鑑賞できます。この場合、アドレスバーなどブラウザの枠が残ることがあります。
+- **没入モード**。同じ画面と操作部を使い、対応端末ではブラウザの全画面表示を試みます。利用できない場合もCSSで表示領域を埋めるので、視点や再生の設定を引き継いだまま鑑賞できます。この場合、アドレスバーが残る場合も、利用可能な高さとセーフエリアに合わせて星空と操作欄を表示します。
 
 ## V4で追加した太陽・月・惑星
 
@@ -128,6 +131,7 @@ CSPを星空ページとプライバシーポリシーに追加しています�
 | `docs/assets/atmosphere.js` | 昼夜・薄明の空の色、天体やガイドの見え方 |
 | `docs/assets/app.js` | Canvasの描画、操作と許可された操作イベント |
 | `docs/assets/analytics.js` | 同意UI、Googleタグの条件付き読み込み、撤回、送信項目の制限 |
+| `docs/assets/favicon.svg`、`favicon.png` | サイトの星のアイコンと互換用画像 |
 | `docs/privacy.html` | 日本語のプライバシーポリシー |
 | `docs/assets/sky.js` | 恒星の位置・明るさの計算 |
 | `docs/assets/observation.js` | 都市、日時の範囲、時刻変換 |
@@ -142,15 +146,17 @@ CSPを星空ページとプライバシーポリシーに追加しています�
 
 公開ファイルは `docs` にまとめています。アプリは相対パスで同梱ファイルを読み込むため、GitHub Pagesの `/hoshizora/` でもファイルの直接起動でも開けます。天体計算にサーバーや外部APIは不要です。本番でアクセス解析に同意して選択を保存できた場合のみ、Googleタグを読み込みます。
 
-## Ver.1.0のテスト
+## Ver.1.0.1のテスト
 
-- `node tools/verify_analytics.cjs` で、同意前・拒否時のタグ要求0件、保存できた同意後の開始、初期ページビューの重複防止、再訪・別タブ、撤回とCookie削除、許可された7イベント、参照元のオリジン化と空値の省略、タグ開始前のDOM処理、保存失敗とタグ読み込み失敗を確認します。このテストではブラウザの通信を模擬します。
-- `node tools/verify_security.cjs` で、CSPの許可先、Referrer Policy、通常のフォーム送信が存在しないこと、DOMへの安全な書き込み、同梱ファイルのハッシュを検査します。
-- `node tools/verify_app.cjs` でV4の操作・描画に加え、対象操作からイベント名だけが1回送られること、同じ選択の再操作・未反映の操作・自動再生・ドラッグが送られないことを確認します。
-- `tools/verify_analytics_browser.cjs` はChromiumを使う任意テストです。全URLをテスト内で捕捉し、GitHubやGoogleへ実際の通信を送りません。PC・スマートフォン・タブレットの幅、CSPの遮断、アプリのJavaScript失敗時のフォーム送信、ファイル直接起動を確認するテストです。実行する場合は `npm install --prefix /tmp/hoshizora-browser playwright-core@1.58.2` でテスト用依存だけを用意し、サンドボックス付きで起動できるChrome/Chromiumの実行ファイルを指定して `NODE_PATH=/tmp/hoshizora-browser/node_modules CHROMIUM_PATH="/path/to/chromium" node tools/verify_analytics_browser.cjs` を実行します。クラウドのプレビュー接続とChromiumのサンドボックス起動に失敗したため、この環境では実行できませんでした。
-- Googleの実タグが送る通信とGA4管理画面への反映は、公開後の確認手順で確認できます。
+- `node tools/verify_app.cjs` はページを開いた日での初期化・リセット、都市の現地時刻での日付またぎ、現在時刻への復帰、無効入力、9イベントの重複防止と既存の描画・操作を検証します。
+- `node tools/verify_analytics.cjs` は同意前と拒否時のタグ要求0件、同意後の正規URL遷移、任意の値と重複UTMの除外、安全に準備できないときの停止、再訪・別タブ、撤回とCookie削除を検証します。
+- `node tools/verify_security.cjs` はCSP、Referrer Policy、通常のフォーム送信が存在しないこと、DOM書き込み、ファビコン、同梱ライブラリのハッシュを検証します。
+- `tools/verify_analytics_browser.cjs` はブラウザでの任意テストです。全URLをテストで捕捉して応答し、本番へ送信しません。小型端末を想定した縦・横画面、CSPの遮断、直接起動、ファビコン、ページ移動、Googleタグの代役によるネットワーク通信を調べます。Chromiumで試すには `npm install --prefix /tmp/hoshizora-browser playwright-core@1.58.2` を実行し、`NODE_PATH=/tmp/hoshizora-browser/node_modules CHROMIUM_PATH=/path/to/chromium node tools/verify_analytics_browser.cjs` を実行します。Firefoxでは同じPlaywrightを使ってFirefoxをインストールし、`HOSHIZORA_BROWSER=firefox` を指定します。
+- Googleの実タグの通信とGA4管理画面への反映、小型iPhoneのSafariでアドレスバーが出ている状態は、公開環境や実機での確認項目です。
 
 ## テスト結果
+
+Node.jsの操作・解析・セキュリティ・視点・大気描画テストと、Pythonの独立した天体計算との比較は通過しました。ChromiumとFirefoxでPC、320×420の縦画面、568×320の横画面、タブレット相当の表示、CSP、ファビコンと模擬計測を確認しました。HTMLの直接起動はFirefoxで通過しました。この開発環境のChromiumは管理設定により `file://` がブロックされました。小型iPhoneのアドレスバーやセーフエリアは実機での確認が必要です。
 
 ### 天体の位置と月相
 
@@ -177,7 +183,7 @@ JPL DE440sをAstropy 8.0.3・Skyfield 1.55から読み、5都市・20条件の7�
 
 120倍速で60 Hz相当の描画要求を2秒分与えたところ、PC想定では120回、スマートフォン幅390×844の想定では夜・薄明・昼の各ケースで60回描画しました。Node.jsでCanvasへの命令を模擬した1回あたりの処理時間は、同一の測定で夜が約3.3 ms、スマートフォン想定の薄明が約7.9 ms、昼が約5.0 msでした。実際のブラウザの描画時間を含みません。
 
-クラウドのブラウザプレビューは接続がタイムアウトしました。開発時の実機フレームレートは未測定です。PCとスマートフォンでの確認方法はこのREADMEの冒頭に記載しています。
+開発時の実機フレームレートは未測定です。PCとスマートフォンでの確認方法はこのREADMEの冒頭に記載しています。
 
 ### テストの再実行
 
@@ -185,6 +191,8 @@ JPL DE440sをAstropy 8.0.3・Skyfield 1.55から読み、5都市・20条件の7�
 
 ```sh
 node tools/verify_app.cjs
+node tools/verify_analytics.cjs
+node tools/verify_security.cjs
 node tools/verify_view.cjs
 node tools/verify_atmosphere.cjs
 python3 tools/verify_sky.py /path/to/hygdata_v41.csv

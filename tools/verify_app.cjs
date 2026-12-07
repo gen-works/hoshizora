@@ -11,7 +11,8 @@ const html = fs.readFileSync(path.join(docs, "index.html"), "utf8");
 assert(html.indexOf('id="observation-group"') > html.indexOf('id="sky"'));
 const scriptFiles = Array.from(html.matchAll(/<script defer src="([^"]+)"/g), (match) => match[1]);
 
-function startApp({ missingScript, mobile = false, fullscreen = false, reducedMotion = false, inspectEvents = false } = {}) {
+function startApp({ missingScript, mobile = false, fullscreen = false, reducedMotion = false, inspectEvents = false,
+  openedAt = Date.parse("2026-11-27T16:00:00Z"), wallTime = openedAt } = {}) {
   const elements = new Map();
   const events = [];
   let now = 0;
@@ -121,12 +122,16 @@ function startApp({ missingScript, mobile = false, fullscreen = false, reducedMo
   }
   const context = vm.createContext({
     console,
+    URL,
     document,
     location: { href: "http://localhost:8000/hoshizora/" },
     matchMedia: (query) => ({ matches: query.includes("coarse") ? mobile : reducedMotion }),
     devicePixelRatio: 2,
-    addEventListener(type, action) { resize = action; },
-    performance: { now: () => now },
+    addEventListener(type, action) { if (type === "resize") resize = action; },
+    Date: class extends Date {
+      static now() { return wallTime; }
+    },
+    performance: { timeOrigin: openedAt, now: () => now },
     requestAnimationFrame(callback) { nextFrame = callback; return 1; },
     cancelAnimationFrame() { nextFrame = null; },
   });
@@ -149,6 +154,7 @@ function startApp({ missingScript, mobile = false, fullscreen = false, reducedMo
     bitmaps: () => bitmaps,
     background: () => imageContext.image,
     draws: () => draws,
+    setWallTime(value) { wallTime = Date.parse(value); },
     advance(milliseconds) {
       now += milliseconds;
       const frame = nextFrame;
@@ -167,6 +173,7 @@ const app = startApp();
 const { context, element, advance, resize, points, labels, segments } = app;
 const sky = context.NightSky;
 const time = () => element("clock-time").dateTime;
+const clockText = () => element("clock-minutes").textContent + element("clock-seconds").textContent;
 const play = element("toggle-play");
 const reset = element("reset-time");
 const speed = element("speed");
@@ -181,7 +188,7 @@ const submit = (location, date, clock) => {
   city.value = location;
   dateInput.value = date;
   localTime.value = clock;
-  element("apply-observation").click();
+  element("local-time").change();
 };
 const toggle = (id) => {
   const input = element(id);
@@ -199,7 +206,7 @@ assert.equal(new Set(paths.flat()).size, 710);
 assert.equal(paths.reduce((sum, line) => sum + line.length - 1, 0), 695);
 assert.equal(time(), "2026-11-28T12:00:00.000Z");
 assert.equal(element("clock-date").textContent, "2026年11月28日");
-assert.equal(element("clock-figures").textContent, "21:00:00");
+assert.equal(clockText(), "21:00:00");
 assert.equal(element("timezone").textContent, "JST");
 assert.equal(playLabel(), "一時停止");
 assert.equal(play.disabled, false);
@@ -263,7 +270,7 @@ assert.deepEqual(points(), initialPoints);
 play.click();
 advance(480000);
 assert.equal(element("clock-date").textContent, "2026年11月29日");
-assert.equal(element("clock-figures").textContent, "01:00:00");
+assert.equal(clockText(), "01:00:00");
 // At this instant all four stars labelled in the first release have left the view.
 assert(starLabels().some(({ text }) => ["リゲル", "シリウス", "カノープス"].includes(text)));
 
@@ -288,13 +295,16 @@ assert.equal(element("location").textContent, "福岡県福岡市");
 play.click();
 advance(1000);
 reset.click();
-assert.equal(time(), "1950-07-01T11:00:00.000Z");
+assert.equal(time(), "2026-11-28T12:00:00.000Z");
+assert.equal(element("location").textContent, "福岡県福岡市");
+assert.equal(dateInput.value, "2026-11-28");
+assert.equal(localTime.value, "21:00");
 assert.equal(playLabel(), "再生");
 
 for (const date of ["1899-12-31", "2101-01-01", "1900-02-29", ""]) {
   submit("naha", date, "22:10");
   assert.equal(element("observation-notice").dataset.error, "true");
-  assert.equal(time(), "1950-07-01T11:00:00.000Z");
+  assert.equal(time(), "2026-11-28T12:00:00.000Z");
 }
 const parse = (date, clock) => context.Observation.parseLocal(date, clock, "Asia/Tokyo");
 assert.equal(parse("1949-04-03", "00:30").instant, undefined);
@@ -307,7 +317,7 @@ speed.change();
 play.click();
 advance(1000);
 assert.equal(element("clock-date").textContent, "2100年12月31日");
-assert.equal(element("clock-figures").textContent, "23:59:59");
+assert.equal(clockText(), "23:59:59");
 assert.equal(playLabel(), "再生");
 
 submit("naha", "2026-11-28", "21:00");
@@ -427,7 +437,7 @@ for (const { label, mobile, local } of [
   }
   simulation.element("date").value = "2026-12-21";
   simulation.element("local-time").value = local;
-  simulation.element("apply-observation").click();
+  simulation.element("local-time").change();
   const rate = simulation.element("speed");
   rate.value = "120";
   rate.change();
@@ -508,7 +518,7 @@ canvasEvents.pointermove({ clientX: 260, clientY: 180, pointerId: 1 });
 canvasEvents.pointerup({ pointerId: 1 });
 telemetry.advance(100);
 assert.deepEqual(telemetry.events, []);
-const apply = () => controls("apply-observation").click();
+const apply = () => controls("date").change();
 apply();
 controls("date").value = "1800-02-17";
 apply();
@@ -519,7 +529,10 @@ assert.deepEqual(telemetry.events, []);
 controls("city").value = "sapporo";
 controls("date").value = "2003-05-26";
 controls("local-time").value = "04:37";
-controls("local-time").keydown({ key: "Enter", preventDefault() {} });
+assert.equal(controls("date").input, undefined);
+assert.deepEqual(telemetry.events, []);
+controls("local-time").change();
+controls("city").change();
 apply();
 controls("local-time").value = "04:37:00";
 apply();
@@ -534,11 +547,58 @@ controls("show-lines").checked = false;
 controls("show-lines").change();
 controls("show-lines").change();
 controls("reset-time").click();
+controls("now-sky").click();
+controls("tonight-sky").click();
 assert.deepEqual(telemetry.events, [
   ["date_change"], ["time_change"], ["location_change"], ["direction_change"],
-  ["speed_change"], ["immersive_mode_enter"], ["guide_toggle"],
+  ["speed_change"], ["immersive_mode_enter"], ["guide_toggle"], ["now_sky_select"], ["tonight_sky_select"],
 ]);
-console.log("PASS: the normal UI records only the seven value-free events, once per committed operation.");
+console.log("PASS: the normal UI records only the nine value-free events, once per committed operation.");
+
+const real = startApp({
+  openedAt: Date.parse("2026-12-06T14:59:55Z"),
+  wallTime: Date.parse("2026-12-06T15:00:10Z"),
+});
+const liveTime = () => real.element("clock-time").dateTime;
+assert.equal(liveTime(), "2026-12-06T12:00:00.000Z");
+real.element("city").value = "tokyo";
+real.element("city").change();
+real.element("now-sky").click();
+assert.equal(real.element("location").textContent, "東京都新宿区");
+assert.equal(liveTime(), "2026-12-06T15:00:10.000Z");
+assert.equal(real.element("date").value, "2026-12-07");
+assert.equal(real.element("local-time").value, "00:00");
+assert.equal(real.element("speed").value, "1");
+assert.equal(real.element("play-label").textContent, "一時停止");
+real.document.hidden = true;
+real.setWallTime("2026-12-07T15:08:13Z");
+real.document.hidden = false;
+real.document.visibilitychange();
+real.advance(34);
+assert.equal(liveTime(), "2026-12-07T15:08:13.000Z");
+real.element("city").value = "fukuoka";
+real.element("city").change();
+real.setWallTime("2026-12-07T15:08:14Z");
+real.advance(34);
+assert.equal(liveTime(), "2026-12-07T15:08:14.000Z");
+real.element("speed").value = "10";
+real.element("speed").change();
+assert.equal(liveTime(), "2026-12-07T15:08:14.000Z");
+real.setWallTime("2026-12-07T15:09:00Z");
+real.advance(1000);
+assert.equal(liveTime(), "2026-12-07T15:08:24.000Z");
+real.element("toggle-play").click();
+real.element("tonight-sky").click();
+assert.equal(liveTime(), "2026-12-08T12:00:00.000Z");
+assert.equal(real.element("speed").value, "60");
+assert.equal(real.element("play-label").textContent, "再生");
+real.element("now-sky").click();
+real.element("tonight-sky").click();
+real.advance(1000);
+assert.equal(liveTime(), "2026-12-08T12:01:00.000Z");
+real.element("reset-time").click();
+assert.equal(liveTime(), "2026-12-06T12:00:00.000Z");
+console.log("PASS: navigation-day start, city-local midnight, live clock resync, speed continuity, tonight shortcut and opening-day reset.");
 
 for (const file of ["assets/hyg-v4.1-stars.js", "assets/guide-data.js", "assets/solar-system.js"]) {
   const missing = startApp({ missingScript: file });

@@ -36,7 +36,8 @@ button { font: inherit; }
   line-height: 1;
 }
 h1 { margin: 0; font-size: clamp(1.5rem, 3vw, 2.05rem); line-height: 1.25; letter-spacing: .08em; }
-.location { margin: 6px 0 0; color: var(--muted); font-size: .86rem; letter-spacing: .11em; }
+.tagline { margin: 4px 0 0; color: var(--muted); font-size: .8rem; }
+.location { margin: 4px 0 0; color: var(--muted); font-size: .86rem; letter-spacing: .11em; }
 .site-position { display: grid; gap: 5px; text-align: right; color: var(--muted); font-size: .75rem; }
 .coordinates { color: var(--text); font-size: .84rem; font-variant-numeric: tabular-nums; }
 
@@ -47,6 +48,7 @@ h1 { margin: 0; font-size: clamp(1.5rem, 3vw, 2.05rem); line-height: 1.25; lette
   border-radius: 16px;
 }
 .plot {
+  height: clamp(360px, calc(100vh - 321px), 640px);
   height: clamp(360px, calc(100svh - 321px), 640px);
   position: relative;
   overflow: hidden;
@@ -62,10 +64,7 @@ h1 { margin: 0; font-size: clamp(1.5rem, 3vw, 2.05rem); line-height: 1.25; lette
   display: flex;
   align-items: center;
   gap: 9px;
-  padding: 6px 10px;
-  border: 1px solid #2f4059;
-  border-radius: 6px;
-  background: #101c30;
+  text-shadow: 0 1px 3px #000, 0 0 5px #050c18, 0 0 9px #050c18;
   color: #e7effa;
   font-size: .82rem;
   font-weight: 650;
@@ -126,7 +125,7 @@ h1 { margin: 0; font-size: clamp(1.5rem, 3vw, 2.05rem); line-height: 1.25; lette
 .timezone { margin-left: 5px; color: var(--accent); font-size: .65rem; }
 .clock time { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 13px; }
 .clock-date { font-size: .9rem; white-space: nowrap; }
-.clock-figures { font-size: 1.6rem; line-height: 1.15; font-weight: 660; letter-spacing: .035em; font-variant-numeric: tabular-nums; }
+.clock-figures { font-size: 1.2rem; line-height: 1.15; font-weight: 660; letter-spacing: .035em; font-variant-numeric: tabular-nums; }
 .actions { gap: 9px; }
 button {
   display: inline-flex;
@@ -176,7 +175,7 @@ button:disabled { opacity: .55; cursor: default; }
   .page-header { margin-bottom: 17px; }
   .title-group { gap: 11px; }
   .observatory-mark { width: 40px; height: 40px; font-size: 20px; }
-  .plot { height: clamp(320px, 51svh, 560px); }
+  .plot { height: clamp(320px, 51vh, 560px); height: clamp(320px, 51svh, 560px); }
   .view-title { left: 10px; top: 10px; }
   .controls { flex-wrap: wrap; }
 }
@@ -224,12 +223,12 @@ select:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 .settings-heading h2 { margin: 0; font-size: 1rem; }
 .settings-heading p { margin: 0; color: var(--muted); font-size: .75rem; }
 .settings fieldset { min-inline-size: 0; padding: 0; margin: 0; border: 0; }
-.settings-fields { display: grid; grid-template-columns: 1fr 1.2fr 1fr auto; gap: 10px; align-items: end; }
+.settings-fields { display: grid; grid-template-columns: 1fr 1.2fr 1fr; gap: 10px; align-items: end; }
 .setting-field { display: grid; gap: 4px; min-width: 0; }
 .setting-field > span, .guide-settings legend { color: var(--muted); font-size: .75rem; }
 .setting-field small { color: #8fa7c4; font-size: .65rem; white-space: nowrap; }
 .setting-field select, .setting-field input { width: 100%; font-size: 1rem; }
-.apply { color: #e2f0ff; }
+.time-shortcuts { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 11px; }
 .settings-notice { margin: 9px 0 0; font-size: .78rem; color: var(--accent); }
 .settings-notice[data-error="true"] { color: #ffb7b0; }
 .settings .guide-settings { margin-top: 13px; }
@@ -257,7 +256,6 @@ select:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 
 @media (max-width: 620px) {
   .settings-fields { grid-template-columns: 1fr 1fr; }
-  .settings-fields .apply { width: 100%; }
 }
 @media (max-width: 510px) {
   .settings { padding: 12px; }
@@ -283,7 +281,9 @@ body.is-immersive { overflow: hidden; }
   position: fixed;
   inset: 0;
   width: 100%;
-  height: 100%;
+  height: 100vh;
+  height: 100dvh;
+  container: immersive-screen / size;
   max-width: none;
   margin: 0;
   padding: 0;
@@ -292,7 +292,9 @@ body.is-immersive { overflow: hidden; }
 .is-immersive .page-header,
 .is-immersive .footer,
 .is-immersive .settings-heading,
+.is-immersive .time-shortcuts,
 .is-immersive .settings-fields,
+.is-immersive #clock-seconds,
 .is-immersive .normal-clock-title,
 .is-immersive #reset-time,
 .is-immersive .view-instructions { display: none; }
@@ -307,14 +309,13 @@ body.is-immersive { overflow: hidden; }
 .is-immersive .view-title {
   top: max(12px, env(safe-area-inset-top));
   left: max(12px, env(safe-area-inset-left));
-  background: rgba(10, 20, 36, .83);
 }
 .is-immersive .view-controls {
   position: absolute;
   top: max(12px, env(safe-area-inset-top));
   right: max(12px, env(safe-area-inset-right));
   z-index: 1;
-  max-width: calc(100% - 170px);
+  max-width: calc(100% - 120px);
   justify-content: flex-end;
   padding: 0;
   border: 0;
@@ -332,7 +333,7 @@ body.is-immersive { overflow: hidden; }
   left: max(12px, env(safe-area-inset-left));
   width: min(100% - max(24px, calc(env(safe-area-inset-left) + env(safe-area-inset-right))), 710px);
   margin-inline: auto;
-  padding: 7px 12px;
+  padding: 5px 9px;
   border: 1px solid rgba(111, 150, 188, .36);
   border-radius: 12px;
   background: rgba(9, 19, 34, .88);
@@ -348,28 +349,48 @@ body.is-immersive { overflow: hidden; }
 .is-immersive .immersive-location { display: inline; }
 .is-immersive .clock time { gap: 0 8px; }
 .is-immersive .clock-date { font-size: .74rem; }
-.is-immersive .clock-figures { font-size: 1.1rem; }
+.is-immersive .clock { min-width: 0; }
+.is-immersive .clock-figures { font-size: .95rem; }
+.is-immersive .clock-label { margin: 0; letter-spacing: 0; }
+.is-immersive .speed-control select { min-height: 44px; }
 .is-immersive .actions { width: auto; flex-wrap: wrap; }
 .is-immersive .guide-settings { margin-top: 7px; }
 .is-immersive .guide-settings legend { font-size: .68rem; }
 .is-immersive .guide-options { margin-top: 2px; }
-.is-immersive .guide-options label { min-height: 38px; }
+.is-immersive .guide-options label { min-height: 40px; }
 .is-immersive .settings-notice:not([data-playback="true"]) { display: none; }
 
 @media (max-width: 510px) {
-  .is-immersive .view-controls { flex-direction: column-reverse; align-items: flex-end; }
-  .is-immersive .direction-buttons button { min-width: 32px; padding-inline: 6px; }
+  .is-immersive .view-controls { flex-direction: column-reverse; align-items: flex-end; gap: 3px; }
+  .is-immersive .direction-buttons { gap: 3px; }
+  .is-immersive .direction-buttons button { min-width: 38px; min-height: 44px; padding-inline: 5px; }
+  .is-immersive .controls { flex-wrap: nowrap; justify-content: space-between; }
+  .is-immersive .clock time { column-gap: 4px; }
+  .is-immersive .timezone { margin: 0; }
+  .is-immersive .guide-options { gap: 2px; }
   .is-immersive .controls .actions { gap: 5px; flex-wrap: nowrap; }
   .is-immersive .guide-options label { gap: 5px; padding-inline: 6px; }
   .is-immersive .guide-key { display: none; }
   .is-immersive #toggle-play { min-width: 0; padding-inline: 8px; }
   .is-immersive .speed-control > span { display: none; }
 }
-@media (orientation: landscape) and (max-height: 500px) {
-  .is-immersive .command-deck { width: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
-  .is-immersive .controls { flex: 1; }
+@container immersive-screen (max-height: 460px) {
+  .is-immersive .command-deck { padding-block: 3px; }
   .is-immersive .guide-settings { margin: 0; }
   .is-immersive .guide-settings legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .is-immersive .view-controls { flex-direction: row; align-items: center; }
+  .is-immersive .command-deck { width: auto; display: grid; gap: 2px 12px; }
+  .is-immersive .controls { flex-wrap: nowrap; }
+  .is-immersive .speed-control > span { display: none; }
+  .is-immersive .guide-options { justify-content: flex-end; gap: 2px; margin-top: 0; }
+  .is-immersive .guide-settings { margin: 0; }
+  .is-immersive .guide-settings legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+
+@media (min-width: 740px) and (orientation: landscape) and (max-height: 500px) {
+  .is-immersive .command-deck { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
 }
 
 .privacy-links {
@@ -398,6 +419,7 @@ body.is-immersive { overflow: hidden; }
   inset-inline: max(12px, env(safe-area-inset-left)) max(12px, env(safe-area-inset-right));
   bottom: max(12px, env(safe-area-inset-bottom));
   width: min(820px, 100% - 24px);
+  max-height: 60vh;
   max-height: 60dvh;
   margin-inline: auto;
   overflow: auto;
@@ -414,8 +436,8 @@ body.is-immersive { overflow: hidden; }
 .analytics-explanation h2 { margin: 0 0 4px; font-size: .92rem; }
 .analytics-explanation p { margin: 0 0 4px; color: var(--text); font-size: .78rem; }
 .analytics-explanation a { color: var(--accent); font-size: .75rem; }
-.analytics-choices { display: grid; grid-template-columns: repeat(2, 1fr); gap: 7px; }
-.analytics-choices button { min-width: 84px; }
+.analytics-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+.analytics-choices button { min-width: 0; white-space: normal; line-height: 1.3; padding-inline: 8px; }
 .policy { max-width: 760px; }
 .policy h1 { margin-block: 14px 22px; }
 .policy h2 { margin-block: 24px 6px; font-size: 1.08rem; }

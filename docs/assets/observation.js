@@ -9,7 +9,7 @@ globalThis.Observation = (() => {
     osaka: { name: "大阪府大阪市", latitude: 34.68639, longitude: 135.52000, timeZone: "Asia/Tokyo" },
     fukuoka: { name: "福岡県福岡市", latitude: 33.60639, longitude: 130.41806, timeZone: "Asia/Tokyo" },
   });
-  const initial = Object.freeze({ city: "naha", date: "2026-11-28", time: "21:00" });
+  const initial = Object.freeze({ city: "naha", time: "21:00", speed: 60 });
   const bounds = Object.freeze({ first: "1900-01-01", last: "2100-12-31" });
   const speeds = Object.freeze([1, 10, 30, 60, 120]);
   const day = 24 * 60 * 60 * 1000;
@@ -29,6 +29,11 @@ globalThis.Observation = (() => {
 
   function partsAsUtc({ year, month, day, hour, minute, second }) {
     return Date.UTC(year, month - 1, day, hour, minute, second);
+  }
+
+  function fieldValues(instant, timeZone) {
+    const { year, month, day, hour, minute } = localParts(instant, timeZone);
+    return { date: `${year}-${month}-${day}`, time: `${hour}:${minute}` };
   }
 
   function clockParts(instant, timeZone) {
@@ -61,5 +66,5 @@ globalThis.Observation = (() => {
       : { error: "この時刻は当時の夏時間の切り替えで存在しません。別の時刻を指定してください。" };
   }
 
-  return { cities, initial, bounds, speeds, clockParts, parseLocal };
+  return { cities, initial, bounds, speeds, fieldValues, clockParts, parseLocal };
 })();

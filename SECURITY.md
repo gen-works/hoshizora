@@ -22,11 +22,11 @@
 
 ### CSPの範囲と制約
 
-星空ページは `default-src 'none'` を基本とし、ローカルのJavaScriptとCSS、Googleタグの `www.googletagmanager.com/gtag/`、GA4のHTTPS計測先を個別に許可しています。Google公式例にある広い `*.google.com`、広告配信先、フレームは追加していません。Googleタグ側の配信経路が変わった場合は、公開URLでNetworkとCSP違反を確認し、必要性を確認できた接続先だけを追加します。ポリシーページではJavaScript・画像・計測通信を許可しません。
+星空ページは `default-src 'none'` を基本とし、ローカルのJavaScriptとCSS、Googleタグの `www.googletagmanager.com/gtag/`、GA4のHTTPS計測先を個別に許可しています。Google公式例にある広い `*.google.com`、広告配信先、フレームは追加していません。Googleタグ側の配信経路が変わった場合は、公開URLでNetworkとCSP違反を確認し、必要性を確認できた接続先だけを追加します。ポリシーページではローカルのCSSとファビコンを許可し、JavaScriptと計測通信を禁止します。
 
-`file:` はファイルを直接開いたときに同梱JavaScriptとCSSを読み込むための許可です。ポリシーではCSSにだけ許可しています。配布ページから自動で読み込む外部リソースはHTTPSのGoogleタグに限ります。インラインスクリプトと `eval` の許可は設けず、`object-src`、`base-uri`、`form-action`、`frame-src`、`worker-src` を禁止しています。`Referrer-Policy` の `no-referrer` は両ページで維持しています。 [GoogleのCSPガイド](https://developers.google.com/tag-platform/security/guides/csp) · [MDN Content Security Policy](https://developer.mozilla.org/ja/docs/Web/HTTP/Guides/CSP)
+`file:` はファイルを直接開いたときに同梱JavaScript・CSS・アイコン画像を読み込むための許可です。ポリシーではCSSとアイコン画像に適用します。配布ページから自動で読み込む外部リソースはHTTPSのGoogleタグに限ります。インラインスクリプトと `eval` の許可は設けず、`object-src`、`base-uri`、`form-action`、`frame-src`、`worker-src` を禁止しています。`Referrer-Policy` の `no-referrer` は両ページで維持しています。 [GoogleのCSPガイド](https://developers.google.com/tag-platform/security/guides/csp) · [MDN Content Security Policy](https://developer.mozilla.org/ja/docs/Web/HTTP/Guides/CSP)
 
-meta CSPの `frame-src` はこのアプリからのフレーム読み込みを制限します。他サイトからの埋め込みを制限する `frame-ancestors` はHTTPヘッダーが必要で、この実装には含みません。CSPの許可先制限や通常のDOMプロパティの置き換えは、許可済み外部スクリプトの処理全体を隔離するものではありません。
+meta CSPの `frame-src` はこのアプリからのフレーム読み込みを制限します。他サイトからの埋め込みを制限する `frame-ancestors` はHTTPヘッダーが必要で、この実装には含みません。GitHub Pagesのページ側からは `X-Frame-Options` と `X-Content-Type-Options` も指定できません。埋め込み制限とMIMEタイプの推測抑止について、サイト独自のヘッダーは設定していません。CSPの許可先制限や通常のDOMプロパティの置き換えは、許可済み外部スクリプトの処理全体を隔離するものではありません。
 
 ### ライブラリと整合性
 
@@ -34,4 +34,12 @@ Astronomy Engine 2.1.19（MIT）は公式npmパッケージから取得したブ
 
 ### 未検証の範囲
 
-自動テストで同意の状態遷移、オリジン以外の除外、参照元が空の場合の省略、Cookie削除、保存障害、フォーム構造、配布ファイルのCSPと整合性を確認しました。クラウドのプレビューはタイムアウトし、Chromiumをサンドボックス付きで起動できませんでした。CSPによる実ブラウザでの遮断、本物のGoogleタグによるCSP適用後の通信・GA4への反映、PC・スマートフォン・タブレットでの表示は未確認です。公開先の通信はREADMEの手順で確認してください。両方の保存領域に拒否を残せない場合、このページのタグは停止しますが、ブラウザを閉じた後も拒否が残ることは保証できません。
+Ver.1.0の開発時は、自動テストで同意の状態遷移、オリジン以外の除外、参照元が空の場合の省略、Cookie削除、保存障害、フォーム構造、配布ファイルのCSPと整合性を確認しました。クラウドのプレビューはタイムアウトし、Chromiumをサンドボックス付きで起動できませんでした。CSPによる実ブラウザでの遮断、本物のGoogleタグによるCSP適用後の通信・GA4への反映、PC・スマートフォン・タブレットでの表示は未確認です。公開先の通信はREADMEの手順で確認してください。両方の保存領域に拒否を残せない場合、このページのタグは停止しますが、ブラウザを閉じた後も拒否が残ることは保証できません。
+
+## Ver.1.0.1の追加対策
+
+- 計測前に、パラメータやフラグメントのあるページ、およびオリジン以外の情報を含む参照元があるページから正規の文書へ移動します。表示中のURLだけでなくブラウザが記録するナビゲーションURLも検証し、処理できない環境ではタグを起動しません。
+- 同意後の一時保存は参照元のオリジンと列挙済みUTM分類に限定しています。読み取り時に削除し、期限切れの値を使用しません。独自の操作履歴や観測値は保存しません。
+- 観測欄の自動反映にはHTMLフォーム送信を使いません。日付・時刻を検証し、都市は定義済みの選択肢に限定します。CSPの変更はローカル画像の許可のみです。同梱する天体ライブラリ・データの改版やランタイム依存の追加はありません。
+- Googleから配信される実タグの挙動は、実運用のNetworkログで確認します。許可先が変わる場合も、必要な通信と各送信項目を確認してから対処します。
+- ChromiumとFirefoxでCSPの制限が働くことと、同意後の正規文書からだけテスト用の計測通信が行われることを確認しました。実機のモバイルSafariと本物のGoogleタグによる送信は今回の検証対象環境に含まれません。
