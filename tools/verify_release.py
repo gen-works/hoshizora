@@ -4,6 +4,7 @@ from hashlib import sha256
 from html.parser import HTMLParser
 import json
 from pathlib import Path
+import re
 import subprocess
 from urllib.parse import urlsplit
 import xml.etree.ElementTree as ET
@@ -121,13 +122,67 @@ def verify_schema(top, about, vocabulary):
     print("PASS: extracted WebSite, WebApplication and AboutPage against the Schema.org vocabulary.")
 
 
+def geonames_location_id(source):
+    try:
+        url = urlsplit(source)
+    except ValueError:
+        return None
+    # Reject extra URL components and characters silently stripped by urlsplit.
+    if (
+        url.scheme != "https"
+        or url.hostname != "www.geonames.org"
+        or url.netloc.lower() != url.hostname
+        or source != f"https://{url.netloc}{url.path}"
+    ):
+        return None
+    match = re.fullmatch(r"/([1-9][0-9]*)", url.path)
+    return match.group(1) if match else None
+
+
+def verify_geonames_urls():
+    assert geonames_location_id("https://www.geonames.org/2188526") == "2188526"
+    assert geonames_location_id("https://WWW.GeoNames.ORG/1") == "1"
+    for source in (
+        "http://www.geonames.org/2188526",
+        "//www.geonames.org/2188526",
+        "https://geonames.org/2188526",
+        "https://www.geonames.org.example/2188526",
+        "https://example.invalid/www.geonames.org/2188526",
+        "https://www.geonames.org@example.invalid/2188526",
+        "https://guest@www.geonames.org/2188526",
+        "https://www.geonames.org:443/2188526",
+        "https://www.geonames.org",
+        "https://www.geonames.org/places/2188526",
+        "https://www.geonames.org/2188526/",
+        "https://www.geonames.org/0",
+        "https://www.geonames.org/02188526",
+        "https://www.geonames.org/2188526x",
+        "https://www.geonames.org/２１８８５２６",
+        "https://www.geonames.org/%32",
+        "https://www.geonames.org/2188526?name=tekapo",
+        "https://www.geonames.org/2188526?",
+        "https://www.geonames.org/2188526#top",
+        "https://www.geonames.org/2188526#",
+        "https://www.geonames.org/218\t8526",
+        "https://[www.geonames.org/2188526",
+    ):
+        assert geonames_location_id(source) is None, repr(source)
+    print("PASS: GeoNames URLs require HTTPS, the exact host and a positive decimal place ID.")
+
+
 def verify_sources(directory):
     raw = subprocess.check_output(["node", "-e",
         'require("./docs/assets/locations.js"); console.log(JSON.stringify(ObservationLocations.locations));'],
         cwd=ROOT)
     sites = json.loads(raw)
-    geonames = {site["source"].rsplit("/", 1)[1]: site for site in sites.values()
-                if "www.geonames.org/" in site["source"]}
+    geonames = {}
+    for site in sites.values():
+        if site["region"] in {"japan", "polar"}:
+            continue
+        location_id = geonames_location_id(site["source"])
+        if location_id is None or location_id in geonames:
+            raise ValueError(f"Invalid or duplicate GeoNames source for {site['id']}")
+        geonames[location_id] = site
     verified = set()
     for archive_id, digest in ARCHIVES.items():
         file = directory / f"{archive_id}.zip"
@@ -156,6 +211,7 @@ def main():
     args = parser.parse_args()
     top, about = verify_pages()
     print("PASS: local links, canonical and OGP metadata, script-free about, CSP and sitemap.")
+    verify_geonames_urls()
     if args.schema_vocabulary:
         verify_schema(top, about, args.schema_vocabulary)
     if args.source_dir:
