@@ -73,6 +73,9 @@ def verify_pages():
         "好きな日時で楽しめる無料の星空シミュレーターです。")
     assert any(a.get("href") == "about/index.html" for a in top.attributes("a"))
     assert any(a.get("href") == "../index.html" for a in about.attributes("a"))
+    verification, = top.meta(name="google-site-verification")
+    assert verification.strip()
+    assert 'name="google-site-verification"' in top.html.partition("</head>")[0]
     assert not about.attributes("script") and "gtag" not in about.html
     assert not privacy.attributes("script") and "gtag" not in privacy.html
     for page in (about, privacy):

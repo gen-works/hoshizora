@@ -30,7 +30,7 @@
 
 ## GitHub Pagesの公開と更新
 
-公開先は `https://gen-works.github.io/hoshizora/` です。Ver.1.1の差分は `feature/ver-1.1` にまとめています。変更内容は [CHANGELOG.md](CHANGELOG.md) に記録しています。
+公開先は `https://gen-works.github.io/hoshizora/` です。Ver.1.1の公開予定日は2026年12月11日で、差分は `feature/ver-1.1` にまとめています。変更内容は [CHANGELOG.md](CHANGELOG.md) に記録しています。
 
 1. 受け入れ検証ではZIPを展開し、`docs/index.html` で動作を確認します。GitHubへ反映するファイルは `docs/`、`tools/`、`README.md`、`SECURITY.md`、`CHANGELOG.md` です。`docs/.nojekyll` も含めます。
 2. 運営者が受け入れ確認を終え、別途承認した後に作業ブランチをGitHubに送り、`main` 宛てのPull Requestを作成します。差分とテスト結果を確認してから取り込みます。
@@ -38,14 +38,14 @@
 
 ### 公開前の確認
 
-- `docs/privacy.html` に、運営者gen-works、問い合わせメール、保持期間2か月、制定日2026年12月6日と前回の更新日2026年12月7日を掲載しています。Ver.1.1の公開日が確定したら、更新日の表示と `datetime` を実際の公開日に合わせます。
+- `docs/privacy.html` に、運営者gen-works、問い合わせメール、保持期間2か月、制定日2026年12月6日、更新日2026年12月11日を掲載しています。
 - GA4の測定IDが `G-MS0MQBBWB9` で本番サイトのウェブストリームに対応していること、拡張計測がOFFであることを確認します。Googleシグナルや広告のパーソナライズ、Google Adsとの連携など、広告目的の設定が有効になっていないことも確認します。
 - GA4管理画面の **データの収集と修正 → データ保持** が2か月であることを確認します。サイトのCookie有効期限60日とは別の設定です。 [Google Analyticsのデータ保持](https://support.google.com/analytics/answer/7667196?hl=ja)
 
 ### 公開後の検索設定
 
 - TOP、紹介ページ `/hoshizora/about/`、`/hoshizora/sitemap.xml`、OGP画像のHTTPS公開とHTTP 200を確認します。TOPと紹介ページの正規URLをサイトマップに載せています。
-- Search Consoleで `https://gen-works.github.io/hoshizora/` をURLプレフィックスとして登録します。運営者が取得したHTMLタグで所有権を確認し、サイトマップを送信してTOP・紹介ページのURL検査を行います。現時点では所有権確認タグの実値が未提供です。
+- Search Consoleで `https://gen-works.github.io/hoshizora/` をURLプレフィックスとして登録します。公開後、TOPの静的HTMLに追加した `google-site-verification` タグで所有権を確認し、サイトマップを送信してTOP・紹介ページのURL検査を行います。確認後も、以降のバージョンアップでこのタグを維持します。
 - Schema Markup Validatorで `WebSite`、`WebApplication`、`AboutPage` を確認します。構造化データはMicrodataで記述しています。検索への登録や表示は検索サービスの判断に委ねられます。
 
 ### GA4の計測仕様
