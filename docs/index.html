@@ -6,8 +6,20 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="dark">
   <meta name="referrer" content="no-referrer">
-  <meta name="description" content="指定した日時に日本の都市から見える空を、太陽・月・惑星と実際の恒星・星座のデータから再現します。">
-  <title>あの日の星空</title>
+  <meta name="description" content="生まれた日や思い出の日の星空を再現。世界23地点から見える星座・太陽・月・惑星を、好きな日時で楽しめる無料の星空シミュレーターです。">
+  <title>あの日の星空｜生まれた日・好きな日時の星空シミュレーター</title>
+  <link rel="canonical" href="https://gen-works.github.io/hoshizora/">
+  <meta name="google-site-verification" content="AZ-Usyij9lDotPDYX5ZSs4f1H3MCzexrYe4-WL6Ae9o" />
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="ja_JP">
+  <meta property="og:title" content="あの日の星空｜生まれた日・好きな日時の星空シミュレーター">
+  <meta property="og:description" content="生まれた日や思い出の日の星空を再現。世界23地点から見える星座・太陽・月・惑星を、好きな日時で楽しめる無料の星空シミュレーターです。">
+  <meta property="og:url" content="https://gen-works.github.io/hoshizora/">
+  <meta property="og:image" content="https://gen-works.github.io/hoshizora/assets/ogp.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="東京の冬の夜空に見えるオリオン座とおおいぬ座の星図">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="assets/favicon.png" sizes="32x32" type="image/png">
   <link rel="icon" href="assets/favicon.svg" sizes="any" type="image/svg+xml">
   <link rel="stylesheet" href="assets/style.css">
@@ -15,6 +27,8 @@
   <script defer src="assets/hyg-v4.1-stars.js"></script>
   <script defer src="assets/guide-data.js"></script>
   <script defer src="assets/sky.js"></script>
+  <script defer src="assets/locations.js"></script>
+  <script defer src="assets/ja.js"></script>
   <script defer src="assets/observation.js"></script>
   <script defer src="assets/view.js"></script>
   <script defer src="assets/sky-frames.js"></script>
@@ -24,27 +38,45 @@
   <script defer src="assets/analytics.js"></script>
   <script defer src="assets/app.js"></script>
 </head>
-<body>
-  <main class="layout" id="layout">
+<body itemscope itemtype="https://schema.org/WebSite">
+  <meta itemprop="name" content="あの日の星空">
+  <meta itemprop="description" content="生まれた日や思い出の日の星空を再現。世界23地点から見える星座・太陽・月・惑星を、好きな日時で楽しめる無料の星空シミュレーターです。">
+  <link itemprop="url" href="https://gen-works.github.io/hoshizora/">
+  <meta itemprop="inLanguage" content="ja">
+  <div itemprop="publisher" itemscope itemtype="https://schema.org/Person" hidden>
+    <meta itemprop="name" content="gen-works">
+    <link itemprop="url" href="https://github.com/gen-works">
+  </div>
+  <main class="layout" id="layout" itemprop="mainEntity" itemscope itemtype="https://schema.org/WebApplication">
+    <meta itemprop="name" content="あの日の星空">
+    <meta itemprop="description" content="生まれた日や思い出の日の星空を再現。世界23地点から見える星座・太陽・月・惑星を、好きな日時で楽しめる無料の星空シミュレーターです。">
+    <link itemprop="url" href="https://gen-works.github.io/hoshizora/">
+    <meta itemprop="inLanguage" content="ja">
+    <meta itemprop="applicationCategory" content="EducationalApplication">
+    <meta itemprop="isAccessibleForFree" content="true">
+    <div itemprop="offers" itemscope itemtype="https://schema.org/Offer" hidden>
+      <meta itemprop="price" content="0">
+      <meta itemprop="priceCurrency" content="JPY">
+    </div>
     <header class="page-header">
       <div class="title-group">
         <span class="observatory-mark" aria-hidden="true">✦</span>
         <div>
           <h1>あの日の星空</h1>
           <p class="tagline">好きな日時と場所から、あの日の空を眺めよう。</p>
-          <p class="location" id="location">沖縄県那覇市</p>
+          <p class="location" id="location">東京都新宿区</p>
         </div>
       </div>
       <div class="site-position">
         <span>観測地点</span>
-        <span class="coordinates" id="coordinates">北緯 26.2122° / 東経 127.6789°</span>
+        <span class="coordinates" id="coordinates">北緯 35.6894° / 東経 139.6917°</span>
       </div>
     </header>
 
     <figure class="sky-view" aria-labelledby="view-title">
       <div class="plot" id="plot">
         <canvas id="sky" role="img" tabindex="0" aria-describedby="view-instructions"
-          aria-label="沖縄県那覇市の星空">星空を表示するには Canvas に対応したブラウザが必要です。</canvas>
+          aria-label="東京都新宿区の星空">星空を表示するには Canvas に対応したブラウザが必要です。</canvas>
         <h2 id="view-title" class="view-title">
           <span id="view-direction">南</span>
           <span class="view-bearing" id="view-bearing">180°</span>
@@ -55,7 +87,7 @@
       </div>
       <figcaption class="view-controls">
         <p class="view-instructions" id="view-instructions">ドラッグで見回す<span class="visually-hidden">。キーボードでは矢印キーで視点を移動します。</span></p>
-        <div class="direction-buttons" role="group" aria-label="方角を選ぶ">
+        <div class="direction-buttons" id="direction-controls" role="group" aria-label="方角を選ぶ">
           <button type="button" id="look-north" aria-label="北を向く" aria-pressed="false" disabled>北</button>
           <button type="button" id="look-east" aria-label="東を向く" aria-pressed="false" disabled>東</button>
           <button type="button" id="look-south" aria-label="南を向く" aria-pressed="true" disabled>南</button>
@@ -71,8 +103,8 @@
       <section class="controls" aria-label="時刻と再生操作">
         <div class="clock">
           <div class="clock-label">
-            <span class="normal-clock-title">観測日時</span><span class="immersive-location" id="immersive-location">沖縄県那覇市</span>
-            <span class="timezone" id="timezone">JST</span>
+            <span class="normal-clock-title">観測日時</span><span class="immersive-location" id="immersive-location">東京都新宿区</span>
+            <span class="timezone" id="timezone">UTC+09:00</span>
           </div>
           <time id="clock-time">
             <span class="clock-date" id="clock-date">—</span>
@@ -103,23 +135,21 @@
       <section class="settings" aria-label="観測条件とガイド表示">
         <div class="settings-heading">
           <h2 id="settings-title">観測条件</h2>
-          <p id="settings-hint">観測条件を変更すると自動で反映されます。日時は都市の現地時刻です。</p>
+          <p id="settings-hint">観測条件を変更すると自動で反映されます。日時は観測地点の現地時刻です。</p>
         </div>
         <div class="time-shortcuts" role="group" aria-label="日時のショートカット">
           <button type="button" id="now-sky" disabled>今の空</button>
           <button type="button" id="tonight-sky" disabled>今夜の空</button>
         </div>
         <div id="observation-group" role="group" aria-labelledby="settings-title" aria-describedby="settings-hint">
-          <fieldset id="observation-fields" class="settings-fields" disabled aria-label="都市と日時">
+          <fieldset id="observation-fields" class="settings-fields" disabled aria-label="観測地点と日時">
+            <label class="setting-field" for="region">
+              <span>地域</span>
+              <select id="region"><option value="japan">日本</option></select>
+            </label>
             <label class="setting-field" for="city">
-              <span>都市</span>
-              <select id="city">
-                <option value="naha">那覇</option>
-                <option value="tokyo">東京</option>
-                <option value="sapporo">札幌</option>
-                <option value="osaka">大阪</option>
-                <option value="fukuoka">福岡</option>
-              </select>
+              <span>観測地点</span>
+              <select id="city"><option value="tokyo">東京</option></select>
             </label>
             <label class="setting-field" for="date">
               <span>日付 <small>1900〜2100年</small></span>
@@ -127,7 +157,7 @@
             </label>
             <label class="setting-field" for="local-time">
               <span>現地時刻</span>
-              <input id="local-time" type="time" value="21:00" required>
+              <input id="local-time" type="time" value="21:00" step="1" required>
             </label>
           </fieldset>
           <p id="observation-notice" class="settings-notice" role="status" hidden></p>
@@ -147,6 +177,7 @@
       <p id="star-count">恒星データを読み込み中</p>
       <p><a href="https://github.com/astronexus/HYG-Database/tree/c7f7f883fe678cc7680169a50ccd7dcc49b060ce/hyg/CURRENT">HYG Database v4.1</a> <a href="licenses/HYG-CC-BY-SA-4.0.txt">CC BY-SA 4.0</a><span class="source-divider" aria-hidden="true">·</span><a href="https://github.com/Stellarium/stellarium/tree/8149c83cd436133d50b093721e875d8027da50ad/skycultures/modern">Stellarium Modern</a> <a href="licenses/Stellarium-Modern-CC-BY-SA-4.0.txt">CC BY-SA 4.0</a><span class="source-divider" aria-hidden="true">·</span><a href="https://github.com/cosinekitty/astronomy/tree/v2.1.19">Astronomy Engine 2.1.19</a> <a href="licenses/astronomy-engine-MIT.txt">MIT</a></p>
       <p class="privacy-links">
+        <a href="about/index.html">あの日の星空について</a>
         <a href="privacy.html">プライバシーポリシー</a>
         <button type="button" class="analytics-settings" id="analytics-settings" aria-controls="analytics-consent" aria-expanded="false" hidden>アクセス解析の設定</button>
         <span id="analytics-message" role="status"></span>

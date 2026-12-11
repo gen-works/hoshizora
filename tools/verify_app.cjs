@@ -12,7 +12,8 @@ assert(html.indexOf('id="observation-group"') > html.indexOf('id="sky"'));
 const scriptFiles = Array.from(html.matchAll(/<script defer src="([^"]+)"/g), (match) => match[1]);
 
 function startApp({ missingScript, mobile = false, fullscreen = false, reducedMotion = false, inspectEvents = false,
-  openedAt = Date.parse("2026-11-27T16:00:00Z"), wallTime = openedAt } = {}) {
+  openedAt = Date.parse("2026-11-27T16:00:00Z"), wallTime = openedAt,
+  saved = new Map([["hoshizora.observation.location.v1", "naha"]]), storageFailure = false } = {}) {
   const elements = new Map();
   const events = [];
   let now = 0;
@@ -97,6 +98,7 @@ function startApp({ missingScript, mobile = false, fullscreen = false, reducedMo
         getContext: () => drawing,
         getBoundingClientRect: () => ({ left: 0, top: 0, width, height }),
         querySelectorAll: () => [],
+        replaceChildren(...children) { this.options = children; },
         setAttribute(name, attributeValue) { this[name] = attributeValue; },
       });
     }
@@ -105,7 +107,7 @@ function startApp({ missingScript, mobile = false, fullscreen = false, reducedMo
   const document = {
     body: { classList: classList() },
     getElementById: element,
-    createElement: () => ({ getContext: () => imageContext }),
+    createElement: (tag) => tag === "canvas" ? { getContext: () => imageContext } : {},
     fullscreenEnabled: fullscreen,
     fullscreenElement: null,
     addEventListener(type, action) { this[type] = action; },
@@ -124,6 +126,10 @@ function startApp({ missingScript, mobile = false, fullscreen = false, reducedMo
     console,
     URL,
     document,
+    localStorage: {
+      getItem(key) { if (storageFailure) throw Error("Unavailable"); return saved.get(key) ?? null; },
+      setItem(key, value) { if (storageFailure) throw Error("Unavailable"); saved.set(key, value); },
+    },
     location: { href: "http://localhost:8000/hoshizora/" },
     matchMedia: (query) => ({ matches: query.includes("coarse") ? mobile : reducedMotion }),
     devicePixelRatio: 2,
@@ -186,6 +192,7 @@ const localTime = element("local-time");
 const city = element("city");
 const submit = (location, date, clock) => {
   city.value = location;
+  city.change();
   dateInput.value = date;
   localTime.value = clock;
   element("local-time").change();
@@ -207,7 +214,7 @@ assert.equal(paths.reduce((sum, line) => sum + line.length - 1, 0), 695);
 assert.equal(time(), "2026-11-28T12:00:00.000Z");
 assert.equal(element("clock-date").textContent, "2026年11月28日");
 assert.equal(clockText(), "21:00:00");
-assert.equal(element("timezone").textContent, "JST");
+assert.equal(element("timezone").textContent, "UTC+09:00");
 assert.equal(playLabel(), "一時停止");
 assert.equal(play.disabled, false);
 assert.equal(speed.value, "60");
@@ -290,7 +297,7 @@ assert.equal(time(), "1899-12-31T15:00:00.000Z");
 assert.equal(element("location").textContent, "大阪府大阪市");
 submit("fukuoka", "1950-07-01", "21:00");
 assert.equal(time(), "1950-07-01T11:00:00.000Z");
-assert.equal(element("timezone").textContent, "JDT");
+assert.equal(element("timezone").textContent, "UTC+10:00");
 assert.equal(element("location").textContent, "福岡県福岡市");
 play.click();
 advance(1000);
@@ -523,6 +530,7 @@ apply();
 controls("date").value = "1800-02-17";
 apply();
 controls("city").value = "__proto__";
+controls("city").change();
 controls("date").value = "2026-11-28";
 apply();
 assert.deepEqual(telemetry.events, []);
@@ -567,7 +575,7 @@ real.element("now-sky").click();
 assert.equal(real.element("location").textContent, "東京都新宿区");
 assert.equal(liveTime(), "2026-12-06T15:00:10.000Z");
 assert.equal(real.element("date").value, "2026-12-07");
-assert.equal(real.element("local-time").value, "00:00");
+assert.equal(real.element("local-time").value, "00:00:10");
 assert.equal(real.element("speed").value, "1");
 assert.equal(real.element("play-label").textContent, "一時停止");
 real.document.hidden = true;
@@ -599,6 +607,157 @@ assert.equal(liveTime(), "2026-12-08T12:01:00.000Z");
 real.element("reset-time").click();
 assert.equal(liveTime(), "2026-12-06T12:00:00.000Z");
 console.log("PASS: navigation-day start, city-local midnight, live clock resync, speed continuity, tonight shortcut and opening-day reset.");
+
+const storageKey = "hoshizora.observation.location.v1";
+const locationStorage = new Map();
+const world = startApp({ saved: locationStorage, inspectEvents: true,
+  openedAt: Date.parse("2026-12-10T01:00:00Z"), wallTime: Date.parse("2026-12-10T12:00:00Z") });
+const control = world.element;
+const selectedTime = () => control("clock-time").dateTime;
+const choose = (id, value) => { control(id).value = value; control(id).change(); };
+assert.equal(control("city").value, "tokyo");
+assert.equal(control("clock-minutes").textContent, "21:00");
+assert.deepEqual(world.events, []);
+assert.equal(control("region").options.length, 8);
+assert.equal(locationStorage.size, 0);
+control("toggle-play").click();
+choose("local-time", "21:00:30");
+control("show-lines").checked = false;
+control("show-lines").change();
+choose("speed", "120");
+control("sky").keydown({ key: "ArrowUp", preventDefault() {} });
+world.advance(34);
+const elevated = control("view-altitude").textContent;
+world.events.length = 0;
+
+choose("region", "europe");
+assert.equal(control("city").value, "london");
+assert.equal(selectedTime(), "2026-12-10T21:00:30.000Z");
+assert.equal(control("local-time").value, "21:00:30");
+assert.equal(control("view-altitude").textContent, elevated);
+assert.equal(control("speed").value, "120");
+assert.equal(control("play-label").textContent, "再生");
+assert.equal(control("show-lines").checked, false);
+assert.deepEqual(world.events, [["location_change"]]);
+
+control("toggle-play").click();
+world.advance(1000);
+choose("region", "north_america");
+assert.equal(control("city").value, "new_york");
+assert.equal(selectedTime(), "2026-12-11T02:02:30.000Z");
+assert.equal(control("play-label").textContent, "一時停止");
+assert.deepEqual(world.events, [["location_change"], ["location_change"]]);
+assert.deepEqual([...locationStorage], [[storageKey, "new_york"]]);
+
+choose("region", "japan");
+control("now-sky").click();
+assert.equal(control("clock-minutes").textContent, "21:00");
+choose("region", "europe");
+assert.equal(control("clock-minutes").textContent, "12:00");
+choose("region", "north_america");
+assert.equal(control("clock-minutes").textContent, "07:00");
+assert.equal(control("speed").value, "1");
+assert.equal(selectedTime(), "2026-12-10T12:00:00.000Z");
+world.setWallTime("2026-12-11T05:00:03Z");
+world.document.visibilitychange();
+world.advance(40);
+assert.equal(selectedTime(), "2026-12-11T05:00:03.000Z");
+assert.equal(control("clock-date").textContent, "2026年12月11日");
+
+control("toggle-play").click();
+choose("region", "europe");
+choose("date", "2026-03-08");
+choose("local-time", "02:30:00");
+world.events.length = 0;
+choose("region", "north_america");
+assert.equal(control("region").value, "europe");
+assert.equal(control("city").value, "london");
+assert.equal(selectedTime(), "2026-03-08T02:30:00.000Z");
+assert.match(control("observation-notice").textContent, /存在しません/);
+assert.deepEqual(world.events, []);
+assert.equal(locationStorage.get(storageKey), "london");
+
+choose("region", "oceania");
+choose("city", "tekapo");
+control("tonight-sky").click();
+assert.equal(selectedTime(), "2026-12-11T08:00:00.000Z");
+choose("region", "north_america");
+choose("city", "honolulu");
+control("reset-time").click();
+assert.equal(selectedTime(), "2026-12-10T07:00:00.000Z");
+assert.equal(control("date").value, "2026-12-09");
+assert.equal(control("play-label").textContent, "再生");
+
+choose("region", "polar");
+assert.equal(control("city").value, "north_pole");
+assert.equal(control("view-direction").textContent, "経度 0°");
+assert.equal(control("view-bearing").hidden, true);
+assert.equal(control("view-altitude").textContent, elevated);
+assert.equal(control("look-east")["aria-label"], "東経 90°を向く");
+assert.match(control("sky")["aria-label"], /経線方向/);
+control("look-west").click();
+world.advance(300);
+assert.equal(control("view-direction").textContent, "西経 90°");
+choose("city", "south_pole");
+assert.equal(control("view-direction").textContent, "西経 90°");
+assert.equal(control("timezone").textContent, "UTC");
+control("toggle-immersive").click();
+world.advance(34);
+assert.equal(control("view-direction").textContent, "西経 90°");
+control("toggle-immersive").click();
+const revisit = startApp({ saved: locationStorage, inspectEvents: true });
+assert.equal(revisit.element("city").value, "south_pole");
+assert.equal(revisit.element("view-direction").textContent, "経度 0°");
+assert.deepEqual(revisit.events, []);
+for (const settings of [{ saved: new Map([[storageKey, "__proto__"]]) }, { storageFailure: true }]) {
+  const first = startApp(settings);
+  assert.equal(first.element("city").value, "tokyo");
+  first.element("region").value = "africa";
+  first.element("region").change();
+  assert.equal(first.element("city").value, "cairo");
+}
+const translatedSave = new Map();
+const translated = startApp({ saved: translatedSave });
+translated.context.HoshizoraJapanese.places.london[0] = "ロンドン（テスト）";
+translated.element("region").value = "europe";
+translated.element("region").change();
+assert.equal(translated.element("city").options[0].textContent, "ロンドン（テスト）");
+assert.equal(translatedSave.get(storageKey), "london");
+assert.equal(translated.context.Observation.locations.london.latitude, 51.50853);
+const reachable = startApp({ saved: new Map(), inspectEvents: true });
+const visited = new Set();
+for (const { value: region } of reachable.element("region").options) {
+  const regionControl = reachable.element("region");
+  regionControl.value = region;
+  regionControl.change();
+  const cityControl = reachable.element("city");
+  assert.equal(cityControl.value, cityControl.options[0].value);
+  for (const { value: place } of cityControl.options) {
+    const old = cityControl.value;
+    const eventCount = reachable.events.length;
+    cityControl.value = place;
+    cityControl.change();
+    assert.equal(cityControl.value, place);
+    assert.equal(reachable.events.length, eventCount + (old === place ? 0 : 1));
+    visited.add(place);
+  }
+}
+assert.equal(visited.size, 23);
+
+const polarSky = startApp({ saved: new Map([[storageKey, "north_pole"]]) });
+polarSky.element("toggle-play").click();
+for (const [pole, date, polarDay] of [
+  ["north_pole", "2026-06-21", true], ["north_pole", "2026-12-22", false],
+  ["south_pole", "2026-06-21", false], ["south_pole", "2026-12-22", true],
+]) {
+  polarSky.element("city").value = pole;
+  polarSky.element("city").change();
+  polarSky.element("date").value = date;
+  polarSky.element("date").change();
+  assert.equal(polarSky.element("clock-minutes").textContent, "21:00");
+  assert.equal(polarSky.points().length === 0, polarDay, pole + date);
+}
+console.log("PASS: regional selection, wall-clock moves, live-time moves, DST rollback, date line, poles and location-only storage.");
 
 for (const file of ["assets/hyg-v4.1-stars.js", "assets/guide-data.js", "assets/solar-system.js"]) {
   const missing = startApp({ missingScript: file });

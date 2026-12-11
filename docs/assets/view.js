@@ -3,8 +3,6 @@
 globalThis.SkyView = (() => {
   const radians = Math.PI / 180;
   const initial = Object.freeze({ azimuth: 180, altitude: 24 });
-  const cardinals = ["北", "東", "南", "西"];
-  const directions = ["北", "北東", "東", "南東", "南", "南西", "西", "北西"];
 
   function wrap(azimuth) {
     return ((azimuth % 360) + 360) % 360;
@@ -14,8 +12,10 @@ globalThis.SkyView = (() => {
     return { azimuth: wrap(azimuth), altitude: Math.min(90, Math.max(0, altitude)) };
   }
 
-  function directionName(azimuth) {
-    return directions[Math.round(wrap(azimuth) / 45) % directions.length];
+  // At reference longitude 0 the north tangent faces Greenwich at the south pole.
+  // At the north pole the south tangent faces Greenwich. The transform is its own inverse.
+  function polarBearing(degrees, latitude) {
+    return wrap(latitude > 0 ? 180 - degrees : degrees);
   }
 
   function interpolate(from, to, progress) {
@@ -96,6 +96,6 @@ globalThis.SkyView = (() => {
     return camera.height / 2 + camera.focal * camera.sinAlt / camera.cosAlt;
   }
 
-  return { initial, cardinals, wrap, orientation, directionName, interpolate, drag,
+  return { initial, wrap, orientation, polarBearing, interpolate, drag,
     camera, toCamera, point, clipLine, horizon };
 })();

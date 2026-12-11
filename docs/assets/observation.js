@@ -1,15 +1,10 @@
 "use strict";
 
 globalThis.Observation = (() => {
-  const cities = Object.freeze({
-    naha: { name: "沖縄県那覇市", latitude: 26 + 12 / 60 + 44 / 3600,
-      longitude: 127 + 40 / 60 + 44 / 3600, timeZone: "Asia/Tokyo" },
-    tokyo: { name: "東京都新宿区", latitude: 35.68944, longitude: 139.69167, timeZone: "Asia/Tokyo" },
-    sapporo: { name: "北海道札幌市", latitude: 43.06417, longitude: 141.34694, timeZone: "Asia/Tokyo" },
-    osaka: { name: "大阪府大阪市", latitude: 34.68639, longitude: 135.52000, timeZone: "Asia/Tokyo" },
-    fukuoka: { name: "福岡県福岡市", latitude: 33.60639, longitude: 130.41806, timeZone: "Asia/Tokyo" },
-  });
-  const initial = Object.freeze({ city: "naha", time: "21:00", speed: 60 });
+  if (!globalThis.ObservationLocations) return undefined;
+  const { regions, locations } = globalThis.ObservationLocations;
+  const initial = Object.freeze({ location: "tokyo", time: "21:00", speed: 60 });
+  const locationStorageKey = "hoshizora.observation.location.v1";
   const bounds = Object.freeze({ first: "1900-01-01", last: "2100-12-31" });
   const speeds = Object.freeze([1, 10, 30, 60, 120]);
   const day = 24 * 60 * 60 * 1000;
@@ -31,30 +26,42 @@ globalThis.Observation = (() => {
     return Date.UTC(year, month - 1, day, hour, minute, second);
   }
 
+  function clockText({ hour, minute, second }) {
+    return `${hour}:${minute}:${second}`;
+  }
+
   function fieldValues(instant, timeZone) {
-    const { year, month, day, hour, minute } = localParts(instant, timeZone);
-    return { date: `${year}-${month}-${day}`, time: `${hour}:${minute}` };
+    const parts = localParts(instant, timeZone);
+    return { date: `${parts.year}-${parts.month}-${parts.day}`, time: clockText(parts) };
+  }
+
+  function offsetLabel(instant, timeZone, parts = localParts(instant, timeZone)) {
+    const wholeSecond = Math.floor(instant / 1000) * 1000;
+    const offset = partsAsUtc(parts) - wholeSecond;
+    if (offset === 0) return "UTC";
+    const minutes = Math.round(Math.abs(offset) / 60000);
+    const format = (number) => String(number).padStart(2, "0");
+    return `UTC${offset < 0 ? "−" : "+"}${format(Math.floor(minutes / 60))}:${format(minutes % 60)}`;
   }
 
   function clockParts(instant, timeZone) {
     const parts = localParts(instant, timeZone);
-    const offset = Math.round((partsAsUtc(parts) - instant) / (60 * 60 * 1000));
-    return {
-      date: `${parts.year}年${Number(parts.month)}月${Number(parts.day)}日`,
-      time: `${parts.hour}:${parts.minute}:${parts.second}`,
-      timeZone: offset === 10 ? "JDT" : "JST",
-    };
+    return { parts, time: clockText(parts), offset: offsetLabel(instant, timeZone, parts) };
+  }
+
+  function withinBounds(date) {
+    return /^\d{4}-\d{2}-\d{2}$/.test(date) && date >= bounds.first && date <= bounds.last;
   }
 
   function parseLocal(date, time, timeZone) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date < bounds.first || date > bounds.last ||
+    if (!withinBounds(date) ||
         !/^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(time)) {
-      return { error: "1900〜2100年の有効な日付と時刻を入力してください。" };
+      return { error: "invalidDateTime" };
     }
     const clock = time.length === 5 ? `${time}:00` : time;
     const wallTime = Date.parse(`${date}T${clock}Z`);
     if (!Number.isFinite(wallTime) || new Date(wallTime).toISOString().slice(0, 10) !== date) {
-      return { error: "実在する日付を入力してください。" };
+      return { error: "invalidDate" };
     }
 
     // An offset on either side of the day covers both sides of a summer-time transition.
@@ -63,8 +70,28 @@ globalThis.Observation = (() => {
       return wallTime - (partsAsUtc(localParts(sample, timeZone)) - sample);
     }).filter((instant) => partsAsUtc(localParts(instant, timeZone)) === wallTime);
     return candidates.length ? { instant: Math.min(...candidates) }
-      : { error: "この時刻は当時の夏時間の切り替えで存在しません。別の時刻を指定してください。" };
+      : { error: "missingWallTime" };
   }
 
-  return { cities, initial, bounds, speeds, fieldValues, clockParts, parseLocal };
+  function readLocation() {
+    try {
+      const id = globalThis.localStorage.getItem(locationStorageKey);
+      if (Object.hasOwn(locations, id)) return locations[id];
+    } catch {
+      // The simulator also works when browser storage is blocked.
+    }
+    return locations[initial.location];
+  }
+
+  function saveLocation(id) {
+    if (!Object.hasOwn(locations, id)) return;
+    try {
+      globalThis.localStorage.setItem(locationStorageKey, id);
+    } catch {
+      // A failed save does not change the observation in this session.
+    }
+  }
+
+  return { regions, locations, initial, bounds, speeds, fieldValues, clockParts,
+    withinBounds, parseLocal, readLocation, saveLocation };
 })();

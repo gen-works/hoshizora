@@ -6,7 +6,7 @@ const path = require("node:path");
 const vm = require("node:vm");
 const world = vm.createContext({ Date });
 for (const asset of ["astronomy-engine-2.1.19.min.js", "sky.js", "view.js",
-  "observation.js", "sky-frames.js", "solar-system.js", "atmosphere.js"]) {
+  "locations.js", "observation.js", "sky-frames.js", "solar-system.js", "atmosphere.js"]) {
   const file = path.join(__dirname, "../docs/assets", asset);
   vm.runInContext(fs.readFileSync(file, "utf8"), world, { filename: file });
 }
@@ -59,7 +59,7 @@ assert.equal(air.constellationOpacity(2), 0);
 assert(air.constellationOpacity(-10) > 0 && air.constellationOpacity(-10) < 1);
 assert.equal(air.constellationOpacity(-18), 1);
 
-const site = observation.cities.naha;
+const site = observation.locations.naha;
 const observer = sky.createObserver(site.latitude, site.longitude);
 const date = "2026-03-20";
 const sun = (time) => at(time, observer)[0];

@@ -122,7 +122,7 @@ h1 { margin: 0; font-size: clamp(1.5rem, 3vw, 2.05rem); line-height: 1.25; lette
   background: var(--panel);
 }
 .clock-label { margin-bottom: 3px; color: var(--muted); font-size: .74rem; letter-spacing: .08em; }
-.timezone { margin-left: 5px; color: var(--accent); font-size: .65rem; }
+.timezone { white-space: nowrap; margin-left: 5px; color: var(--accent); font-size: .65rem; }
 .clock time { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 13px; }
 .clock-date { font-size: .9rem; white-space: nowrap; }
 .clock-figures { font-size: 1.2rem; line-height: 1.15; font-weight: 660; letter-spacing: .035em; font-variant-numeric: tabular-nums; }
@@ -223,7 +223,7 @@ select:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 .settings-heading h2 { margin: 0; font-size: 1rem; }
 .settings-heading p { margin: 0; color: var(--muted); font-size: .75rem; }
 .settings fieldset { min-inline-size: 0; padding: 0; margin: 0; border: 0; }
-.settings-fields { display: grid; grid-template-columns: 1fr 1.2fr 1fr; gap: 10px; align-items: end; }
+.settings-fields { display: grid; grid-template-columns: 1fr 1.25fr 1.3fr 1.1fr; gap: 10px; align-items: end; }
 .setting-field { display: grid; gap: 4px; min-width: 0; }
 .setting-field > span, .guide-settings legend { color: var(--muted); font-size: .75rem; }
 .setting-field small { color: #8fa7c4; font-size: .65rem; white-space: nowrap; }
@@ -441,6 +441,7 @@ body.is-immersive { overflow: hidden; }
 .policy { max-width: 760px; }
 .policy h1 { margin-block: 14px 22px; }
 .policy h2 { margin-block: 24px 6px; font-size: 1.08rem; }
+.policy h3 { margin-block: 16px 4px; font-size: .97rem; color: var(--text); }
 .policy p, .policy dl, .policy li { color: var(--muted); font-size: .9rem; }
 .policy a { color: var(--accent); }
 .policy dt { color: var(--text); font-weight: 650; }

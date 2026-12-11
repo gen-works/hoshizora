@@ -85,7 +85,8 @@ async function test(browser, viewport, mobile, query, campaign = {}) {
       messages.push({ kind: "unexpected", url: url.href });
       return route.abort();
     }
-    const relative = url.pathname.slice("/hoshizora/".length) || "index.html";
+    const suffix = url.pathname.slice("/hoshizora/".length);
+    const relative = suffix.endsWith("/") || !suffix ? suffix + "index.html" : suffix;
     const file = path.resolve(docs, relative);
     if (!file.startsWith(docs + path.sep) || !fs.existsSync(file)) return route.fulfill({ status: 404 });
     const contentType = relative.endsWith(".png") ? "image/png" :
@@ -153,8 +154,10 @@ async function test(browser, viewport, mobile, query, campaign = {}) {
     await page.locator("#speed").selectOption("120");
     await Promise.all([hit("date_change"), page.locator("#date").fill("2030-03-20")]);
     await Promise.all([hit("time_change"), page.locator("#local-time").fill("07:35")]);
-    await Promise.all([hit("location_change"), page.locator("#city").selectOption("sapporo")]);
-    await page.locator("#city").selectOption("sapporo");
+    await Promise.all([hit("location_change"), page.locator("#region").selectOption("europe")]);
+    assert.equal(await page.locator("#city").inputValue(), "london");
+    assert.equal(await page.locator("#city option").count(), 3);
+    await page.locator("#region").selectOption("europe");
     await Promise.all([hit("now_sky_select"), page.locator("#now-sky").click()]);
     await Promise.all([hit("tonight_sky_select"), page.locator("#tonight-sky").click()]);
 
@@ -184,21 +187,31 @@ async function test(browser, viewport, mobile, query, campaign = {}) {
     assert(hits.every(({ actual, navigation, campaign_source, campaign_medium, campaign_name }) =>
       actual === live && navigation === live && campaign_source === campaign.source &&
       campaign_medium === campaign.medium && campaign_name === campaign.name));
-    assert(!/private|%40|2030-03-20|07:35|sapporo/.test(JSON.stringify(hits)));
+    assert(!/private|%40|2030-03-20|07:35|london|europe/.test(JSON.stringify(hits)));
     assert(messages.every(({ kind }) => kind !== "unexpected"));
     assert((await context.cookies(live)).some(({ name }) => name === "hoshizora_ga"));
 
     // A revisit with a saved grant produces one page view for the new document.
     await Promise.all([hit("page_view"), hit("user_engagement"), load(live)]);
+    assert.equal(await page.locator("#city").inputValue(), "london");
+    assert.equal(await page.locator("#region").inputValue(), "europe");
+    assert.equal(messages.filter(({ en }) => en === "location_change").length, 1);
     assert.equal(messages.filter(({ kind, en }) => kind === "hit" && en === "page_view").length, 2);
     await page.locator("#analytics-settings").click();
     await Promise.all([page.waitForNavigation({ waitUntil: "load" }), reject.click()]);
     assert(!(await panel.isVisible()));
+    assert.equal(await page.locator("#city").inputValue(), "london");
     assert(!(await context.cookies(live)).some(({ name }) => name.startsWith("hoshizora_ga")));
     const after = messages.length;
     await page.locator("#speed").selectOption("10");
     await load(development);
     assert(!(await page.locator("#analytics-settings").isVisible()));
+    const regionPicker = page.locator("#region");
+    await regionPicker.press("Home");
+    await regionPicker.press("ArrowDown");
+    await regionPicker.press("Tab");
+    assert.equal(await regionPicker.inputValue(), "asia");
+    assert.equal(await page.locator("#city").inputValue(), "seoul");
     assert.equal(messages.length, after);
     assert.deepEqual(errors, []);
 
@@ -208,7 +221,7 @@ async function test(browser, viewport, mobile, query, campaign = {}) {
     await failed.evaluate(() => {
       document.querySelector("#observation-fields").disabled = false;
     });
-    await failed.locator("#city").selectOption("sapporo");
+    await failed.locator("#city").selectOption("tokyo");
     await failed.locator("#date").fill("2030-03-20");
     await failed.locator("#local-time").fill("07:35");
     await failed.locator("#date").press("Enter");
@@ -220,6 +233,12 @@ async function test(browser, viewport, mobile, query, campaign = {}) {
     const policy = await context.newPage();
     await policy.goto(live + "privacy.html");
     await checkIcons(policy);
+    const about = await context.newPage();
+    await about.goto(live + "about/");
+    assert.equal(await about.locator("script").count(), 0);
+    assert(await about.getByRole("heading", { name: "世界の星空を旅する" }).isVisible());
+    assert(await about.locator("a[href='../index.html']").first().isVisible());
+    assert.equal(await about.locator("body").evaluate((body) => body.scrollWidth <= innerWidth), true);
     assert.equal(messages.length, after);
   } finally {
     await context.close();
@@ -264,7 +283,19 @@ async function checkIcons(page) {
     } finally {
       await local.close();
     }
-    console.log(`PASS: ${useFirefox ? "Firefox" : "Chromium"} desktop/mobile/tablet viewports, local file, CSP, both favicons and intercepted Google-tag transport.`);
+    const noScripts = await browser.newContext({ viewport: { width: 320, height: 568 }, javaScriptEnabled: false });
+    try {
+      await noScripts.route(/^https?:/, (route) => route.abort());
+      const page = await noScripts.newPage();
+      await page.goto(pathToFileURL(path.join(docs, "about/index.html")).href);
+      assert(await page.getByRole("heading", { name: "あの日の星空について" }).isVisible());
+      assert(await page.getByRole("heading", { name: "出典・謝辞" }).isVisible());
+      await page.getByRole("link", { name: "星空シミュレーターへ戻る" }).click();
+      assert.equal(page.url(), pathToFileURL(path.join(docs, "index.html")).href);
+    } finally {
+      await noScripts.close();
+    }
+    console.log(`PASS: ${useFirefox ? "Firefox" : "Chromium"} desktop/mobile/tablet viewports, local file, static introduction without JavaScript, CSP, favicons and intercepted Google-tag transport.`);
   } finally {
     await browser.close();
   }
