@@ -6,13 +6,13 @@ globalThis.SolarSystem = (() => {
   const interval = globalThis.SkyFrames.interval;
   const degrees = 180 / Math.PI;
   const bodies = [
-    { key: "Sun", name: "太陽", radiusKm: 695700 },
-    { key: "Moon", name: "月", radiusKm: 1737.4 },
-    { key: "Mercury", name: "水星", color: [222, 215, 199] },
-    { key: "Venus", name: "金星", color: [255, 244, 213] },
-    { key: "Mars", name: "火星", color: [255, 158, 116] },
-    { key: "Jupiter", name: "木星", color: [250, 217, 174] },
-    { key: "Saturn", name: "土星", color: [238, 218, 161] },
+    { key: "Sun", radiusKm: 695700 },
+    { key: "Moon", radiusKm: 1737.4 },
+    { key: "Mercury", color: [222, 215, 199] },
+    { key: "Venus", color: [255, 244, 213] },
+    { key: "Mars", color: [255, 158, 116] },
+    { key: "Jupiter", color: [250, 217, 174] },
+    { key: "Saturn", color: [238, 218, 161] },
   ];
   const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
   const dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;

@@ -3,6 +3,7 @@
 (() => {
   const sky = globalThis.NightSky;
   const observation = globalThis.Observation;
+  const labels = globalThis.HoshizoraJapanese;
   const guides = globalThis.SkyGuides;
   const view = globalThis.SkyView;
   const frames = globalThis.SkyFrames;
@@ -19,10 +20,8 @@
   const viewDirection = element("view-direction");
   const viewBearing = element("view-bearing");
   const viewAltitude = element("view-altitude");
-  const shortcuts = ["north", "east", "south", "west"].map((direction, index) => ({
-    button: element(`look-${direction}`),
-    azimuth: index * 90,
-  }));
+  const directionControls = element("direction-controls");
+  const shortcuts = ["north", "east", "south", "west"].map((direction) => element(`look-${direction}`));
   const canvas = element("sky");
   const error = element("sky-error");
   const playButton = element("toggle-play");
@@ -38,7 +37,8 @@
   const starCount = element("star-count");
   const nowButton = element("now-sky");
   const tonightButton = element("tonight-sky");
-  const cityInput = element("city");
+  const regionInput = element("region");
+  const locationInput = element("city");
   const dateInput = element("date");
   const timeInput = element("local-time");
   const notice = element("observation-notice");
@@ -48,18 +48,18 @@
   const constellationsInput = element("show-constellations");
   const starsInput = element("show-stars");
   const bodiesInput = element("show-bodies");
-  const controls = [playButton, resetButton, nowButton, tonightButton, speedInput, modeButton, ...shortcuts.map(({ button }) => button),
+  const controls = [playButton, resetButton, nowButton, tonightButton, speedInput, modeButton, ...shortcuts,
     element("observation-fields"), element("guide-fields")];
 
   let failed = false;
-  if (!globalThis.Astronomy || !sky || !observation || !view || !frames || !guides || !guideData || !solar || !atmosphere ||
+  if (!globalThis.Astronomy || !sky || !observation || !labels || !view || !frames || !guides || !guideData || !solar || !atmosphere ||
       !Array.isArray(globalThis.HYG_STARS) || !globalThis.HYG_STARS.length) {
-    showError("恒星・星座データか天体計算ライブラリを読み込めませんでした。ZIP全体を展開したフォルダから開いてください。");
+    showError(labels?.missingData ?? "ZIP全体を展開したフォルダから開いてください。");
     return;
   }
   const context = canvas.getContext("2d");
   if (!context) {
-    showError("このブラウザでは Canvas を利用できません。");
+    showError(labels.noCanvas);
     return;
   }
 
@@ -91,7 +91,9 @@
   const positionsAt = frames.create(allStars);
   const bodiesAt = solar.create();
   const drawSky = atmosphere.createPainter(document.createElement("canvas"));
-  let orientation = view.initial;
+  let place = observation.readLocation();
+  let orientation = place.kind === "pole"
+    ? view.orientation(view.polarBearing(0, place.latitude), view.initial.altitude) : view.initial;
   let turn = null;
   let pointer = null;
   let immersive = false;
@@ -101,13 +103,11 @@
   let lastStarCount = -1;
   let lastAzimuth = NaN;
   let lastAltitude = NaN;
-  let city = observation.cities[observation.initial.city];
-  let observer = sky.createObserver(city.latitude, city.longitude);
+  let observer = sky.createObserver(place.latitude, place.longitude);
   const openedAt = Number.isFinite(performance.timeOrigin) ? performance.timeOrigin : Date.now();
-  const openingDate = observation.fieldValues(openedAt, city.timeZone).date;
-  const openingTime = observation.parseLocal(openingDate, observation.initial.time, city.timeZone).instant;
-  let endTime = observation.parseLocal(observation.bounds.last, "23:59:59", city.timeZone).instant + 999;
-  let simulatedTime = openingTime;
+  let timeRange = boundsFor(place);
+  const opening = openingObservation();
+  let simulatedTime = opening.instant;
   let appliedDate;
   let appliedTime;
   let speed = observation.initial.speed;
@@ -126,9 +126,9 @@
   }
 
   function timeAt(tick) {
-    if (followClock) return Math.min(endTime, Date.now());
+    if (followClock) return Math.min(timeRange.last, Math.max(timeRange.first, Date.now()));
     const elapsed = runningSince === null ? 0 : Math.max(0, tick - runningSince);
-    return Math.min(endTime, simulatedTime + elapsed * speed);
+    return Math.min(timeRange.last, simulatedTime + elapsed * speed);
   }
 
   function drawHorizon(camera, daylight) {
@@ -154,13 +154,17 @@
     for (let degrees = 0; degrees < 360; degrees += 30) {
       const angle = degrees * angleUnits;
       const position = view.point(Math.cos(angle), -Math.sin(angle), 0, camera);
-      if (!position || position.x < 13 || position.x > width - 13) continue;
+      const polar = place.kind === "pole";
+      const margin = polar ? 28 : 13;
+      if (!position || position.x < margin || position.x > width - margin) continue;
       const cardinal = degrees % 90 === 0;
       const labelY = y + (height - y >= 22 ? 15 : -13);
       context.moveTo(position.x, y - 3);
       context.lineTo(position.x, Math.min(height, y + (cardinal ? 7 : 4)));
       if (cardinal || width >= 600) {
-        context.fillText(cardinal ? view.cardinals[degrees / 90] : `${degrees}°`, position.x, labelY);
+        const longitude = polar ? view.polarBearing(degrees, place.latitude) : degrees;
+        const text = polar ? labels.polarLabel(longitude) : cardinal ? labels.cardinals[degrees / 90] : `${degrees}°`;
+        context.fillText(text, position.x, labelY);
       }
     }
     context.stroke();
@@ -246,7 +250,7 @@
   }
 
   function drawBodies(bodies, camera, air) {
-    const labels = [];
+    const names = [];
     const sunAltitude = bodies[0].altitude;
     const skyBottom = Math.min(camera.height, view.horizon(camera));
     context.save();
@@ -263,10 +267,10 @@
       if (opacity < 0.004) continue;
       if (body.angularRadius) drawDisc(body, point, camera, opacity, air.daylight);
       else drawPlanet(body, point, opacity);
-      if (bodiesInput.checked) labels.push({ text: body.name, point, opacity });
+      if (bodiesInput.checked) names.push({ text: labels.bodies[body.key], point, opacity });
     }
     context.restore();
-    return labels;
+    return names;
   }
 
   function measurePlot() {
@@ -293,15 +297,19 @@
     const azimuth = view.wrap(Math.round(orientation.azimuth));
     const altitude = Math.round(orientation.altitude);
     if (azimuth !== lastAzimuth) {
-      viewDirection.textContent = view.directionName(azimuth);
-      viewBearing.textContent = `${azimuth}°`;
-      for (const { button, azimuth: cardinal } of shortcuts) {
-        button.setAttribute("aria-pressed", String(cardinal === azimuth));
+      if (place.kind === "pole") {
+        viewDirection.textContent = labels.polarLabel(view.polarBearing(azimuth, place.latitude));
+        viewBearing.hidden = true;
+      } else {
+        viewDirection.textContent = labels.directions[Math.round(azimuth / 45) % labels.directions.length];
+        viewBearing.textContent = `${azimuth}°`;
+        viewBearing.hidden = false;
       }
+      shortcuts.forEach((button, index) => button.setAttribute("aria-pressed", String(shortcutAzimuth(index) === azimuth)));
       lastAzimuth = azimuth;
     }
     if (altitude !== lastAltitude) {
-      viewAltitude.textContent = altitude === 90 ? "天頂 90°" : `仰角 ${altitude}°`;
+      viewAltitude.textContent = altitude === 90 ? labels.zenith : labels.altitude(altitude);
       lastAltitude = altitude;
     }
   }
@@ -384,23 +392,23 @@
 
     const second = Math.floor(milliseconds / 1000);
     if (second !== lastClockSecond) {
-      const local = observation.clockParts(milliseconds, city.timeZone);
+      const local = observation.clockParts(milliseconds, place.timeZone);
       clock.dateTime = new Date(second * 1000).toISOString();
-      clockDate.textContent = local.date;
+      clockDate.textContent = labels.date(local.parts);
       clockMinutes.textContent = local.time.slice(0, 5);
       clockSeconds.textContent = local.time.slice(5);
-      timezone.textContent = local.timeZone;
+      timezone.textContent = local.offset;
       lastClockSecond = second;
     }
     if (visibleStars.length !== lastStarCount) {
-      starCount.textContent = `視野内の恒星 ${numberFormat.format(visibleStars.length)} 個`;
+      starCount.textContent = labels.starCount(numberFormat.format(visibleStars.length));
       lastStarCount = visibleStars.length;
     }
   }
 
   function updatePlayButton() {
     const paused = runningSince === null;
-    playLabel.textContent = paused ? "再生" : "一時停止";
+    playLabel.textContent = paused ? labels.play : labels.pause;
     playIcon.classList.toggle("is-paused", paused);
   }
 
@@ -426,13 +434,13 @@
       advanceTurn(now);
       draw(instant);
       lastDraw = now;
-      if (runningSince !== null && instant === endTime) {
+      if (runningSince !== null && (instant === timeRange.last || (followClock && instant === timeRange.first))) {
         pause(now);
-        showNotice("表示できる最終日時に達したため、一時停止しました。", false, true);
+        showNotice(labels.dateLimit, false, true);
       }
     } catch (failure) {
       pause(now);
-      showError("星空の計算または描画に失敗しました。ページを開き直してください。");
+      showError(labels.drawFailed);
       console.error(failure);
     }
   }
@@ -456,8 +464,8 @@
   }
 
   function start() {
-    if (simulatedTime === endTime) {
-      showNotice("別の日時を指定するか、日時をリセットしてください。", false, true);
+    if (simulatedTime === timeRange.last) {
+      showNotice(labels.requestDate, false, true);
       return;
     }
     runningSince = performance.now();
@@ -473,12 +481,56 @@
     updatePlayButton();
   }
 
+  function boundsFor(site) {
+    const { first, last } = observation.bounds;
+    return {
+      first: observation.parseLocal(first, "00:00:00", site.timeZone).instant,
+      last: observation.parseLocal(last, "23:59:59", site.timeZone).instant + 999,
+    };
+  }
+
+  function openingObservation() {
+    const localDate = observation.fieldValues(openedAt, place.timeZone).date;
+    const { first, last } = observation.bounds;
+    const date = localDate < first ? first : localDate > last ? last : localDate;
+    return { date, ...observation.parseLocal(date, observation.initial.time, place.timeZone) };
+  }
+
+  function shortcutAzimuth(index) {
+    const degrees = index * 90;
+    return place.kind === "pole" ? view.polarBearing(degrees, place.latitude) : degrees;
+  }
+
+  function option(value, text) {
+    const item = document.createElement("option");
+    item.value = value;
+    item.textContent = text;
+    return item;
+  }
+
+  function showLocationFields() {
+    regionInput.value = place.region;
+    const entries = Object.values(observation.locations).filter(({ region }) => region === place.region);
+    locationInput.replaceChildren(...entries.map(({ id, nameKey }) => option(id, labels.places[nameKey][0])));
+    locationInput.value = place.id;
+  }
+
   function updateLocation() {
-    location.textContent = city.name;
-    immersiveLocation.textContent = city.name;
-    coordinates.textContent = `北緯 ${city.latitude.toFixed(4)}° / 東経 ${city.longitude.toFixed(4)}°`;
-    canvas.setAttribute("aria-label", `${city.name}の星空。ドラッグで方角と仰角を変更できます。`);
+    const names = labels.places[place.nameKey];
+    const name = names.at(-1);
+    const polar = place.kind === "pole";
+    location.textContent = name;
+    immersiveLocation.textContent = name;
+    coordinates.textContent = labels.coordinates(place);
+    canvas.setAttribute("aria-label", labels.skyLabel(name, polar));
+    directionControls.setAttribute("aria-label", polar ? labels.polarDirection : labels.skyDirection);
+    shortcuts.forEach((button, index) => {
+      const degrees = index * 90;
+      button.textContent = polar ? labels.polarShortcuts[index] : labels.cardinals[index];
+      button.setAttribute("aria-label", labels.selectBearing(polar ? labels.polarLabel(degrees) : labels.cardinals[index]));
+    });
     lastClockSecond = NaN;
+    lastAzimuth = NaN;
     geometry = null;
   }
 
@@ -537,7 +589,7 @@
     immersive = enabled;
     document.body.classList.toggle("is-immersive", enabled);
     modeButton.setAttribute("aria-pressed", String(enabled));
-    modeLabel.textContent = enabled ? "通常に戻る" : "没入モード";
+    modeLabel.textContent = enabled ? labels.exitImmersive : labels.enterImmersive;
     resize();
     if (entering) record("immersive_mode_enter");
   }
@@ -567,9 +619,7 @@
   });
 
   modeButton.addEventListener("click", toggleImmersive);
-  for (const { button, azimuth } of shortcuts) {
-    button.addEventListener("click", () => turnTowards(azimuth));
-  }
+  shortcuts.forEach((button, index) => button.addEventListener("click", () => turnTowards(shortcutAzimuth(index))));
   canvas.addEventListener("pointerdown", (event) => {
     if (failed || pointer || event.button !== 0) return;
     moveView(0, 0);
@@ -604,8 +654,9 @@
 
   resetButton.addEventListener("click", () => {
     pause();
-    simulatedTime = openingTime;
-    setFields(openingDate, observation.initial.time);
+    const initial = openingObservation();
+    simulatedTime = initial.instant;
+    setFields(initial.date, observation.initial.time);
     showNotice("");
     refresh();
   });
@@ -623,8 +674,13 @@
   });
 
   nowButton.addEventListener("click", () => {
-    simulatedTime = Date.now();
-    const { date, time } = observation.fieldValues(simulatedTime, city.timeZone);
+    const now = Date.now();
+    const { date, time } = observation.fieldValues(now, place.timeZone);
+    if (!observation.withinBounds(date)) {
+      showNotice(labels.invalidDateTime, true);
+      return;
+    }
+    simulatedTime = now;
     setFields(date, time);
     setSpeed(1);
     showNotice("");
@@ -634,10 +690,10 @@
   });
 
   tonightButton.addEventListener("click", () => {
-    const { date } = observation.fieldValues(Date.now(), city.timeZone);
-    const result = observation.parseLocal(date, observation.initial.time, city.timeZone);
+    const { date } = observation.fieldValues(Date.now(), place.timeZone);
+    const result = observation.parseLocal(date, observation.initial.time, place.timeZone);
     if (result.error) {
-      showNotice(result.error, true);
+      showNotice(labels[result.error], true);
       return;
     }
     const now = performance.now();
@@ -651,44 +707,79 @@
     record("tonight_sky_select");
   });
 
-  function updateObservation() {
-    if (!Object.hasOwn(observation.cities, cityInput.value)) return;
-    const chosenCity = observation.cities[cityInput.value];
-    const changedDate = appliedDate !== dateInput.value;
-    const changedTime = appliedTime !== normalizeTime(timeInput.value);
-    const changedLocation = city !== chosenCity;
-    const invalid = dateInput.validity?.badInput || timeInput.validity?.badInput;
-    if (!changedDate && !changedTime && !changedLocation && !invalid) {
-      if (notice.dataset.error === "true") showNotice("");
-      return;
-    }
-    const result = observation.parseLocal(dateInput.value, timeInput.value, chosenCity.timeZone);
-    if (result.error || invalid) {
-      showNotice(result.error || "日付と時刻を入力してください。", true);
+  function changeLocation(next) {
+    if (!next || next === place) {
+      showLocationFields();
       return;
     }
     const now = performance.now();
-    if (changedDate || changedTime || city.timeZone !== chosenCity.timeZone) {
-      followClock = false;
-      simulatedTime = result.instant;
-      if (runningSince !== null) runningSince = now;
+    const current = timeAt(now);
+    const priorFields = observation.fieldValues(current, place.timeZone);
+    const nextFields = followClock ? observation.fieldValues(current, next.timeZone) : priorFields;
+    const result = followClock
+      ? (observation.withinBounds(nextFields.date) ? { instant: current } : { error: "locationOutOfRange" })
+      : observation.parseLocal(priorFields.date, priorFields.time, next.timeZone);
+    if (result.error) {
+      showLocationFields();
+      showNotice(labels[result.error], true);
+      return;
     }
-    appliedDate = dateInput.value;
-    appliedTime = normalizeTime(timeInput.value);
-    if (changedLocation) {
-      city = chosenCity;
-      observer = sky.createObserver(city.latitude, city.longitude);
-      endTime = observation.parseLocal(observation.bounds.last, "23:59:59", city.timeZone).instant + 999;
-      updateLocation();
+
+    advanceTurn(now);
+    if (place.kind === "pole" || next.kind === "pole") {
+      const longitude = place.kind === "pole" ? view.polarBearing(orientation.azimuth, place.latitude) : 0;
+      const azimuth = next.kind === "pole" ? view.polarBearing(longitude, next.latitude) : view.initial.azimuth;
+      orientation = view.orientation(azimuth, orientation.altitude);
+      turn = null;
     }
+    place = next;
+    observer = sky.createObserver(place.latitude, place.longitude);
+    timeRange = boundsFor(place);
+    simulatedTime = result.instant;
+    if (runningSince !== null) runningSince = now;
+    setFields(nextFields.date, nextFields.time);
+    showLocationFields();
+    updateLocation();
+    observation.saveLocation(place.id);
+    showNotice("");
+    refresh(now);
+    record("location_change");
+  }
+
+  function updateDateTime() {
+    const changedDate = appliedDate !== dateInput.value;
+    const changedTime = appliedTime !== normalizeTime(timeInput.value);
+    const invalid = dateInput.validity?.badInput || timeInput.validity?.badInput;
+    if (!changedDate && !changedTime && !invalid) {
+      if (notice.dataset.error === "true") showNotice("");
+      return;
+    }
+    const result = observation.parseLocal(dateInput.value, timeInput.value, place.timeZone);
+    if (result.error || invalid) {
+      showNotice(labels[result.error] || labels.fillDateTime, true);
+      return;
+    }
+    const now = performance.now();
+    followClock = false;
+    simulatedTime = result.instant;
+    if (runningSince !== null) runningSince = now;
+    setFields(dateInput.value, timeInput.value);
     showNotice("");
     refresh(now);
     if (changedDate) record("date_change");
     if (changedTime) record("time_change");
-    if (changedLocation) record("location_change");
   }
 
-  for (const field of [cityInput, dateInput, timeInput]) field.addEventListener("change", updateObservation);
+  regionInput.addEventListener("change", () => {
+    changeLocation(Object.values(observation.locations).find(({ region }) => region === regionInput.value));
+  });
+  locationInput.addEventListener("change", () => {
+    const id = locationInput.value;
+    const next = Object.hasOwn(observation.locations, id) ? observation.locations[id] : null;
+    changeLocation(next?.region === place.region ? next : null);
+  });
+  dateInput.addEventListener("change", updateDateTime);
+  timeInput.addEventListener("change", updateDateTime);
 
   function syncAfterReturn() {
     if (followClock && !document.hidden) requestDraw();
@@ -712,7 +803,9 @@
     observer.observe(element("command-deck"));
   }
   window.addEventListener("resize", resize);
-  setFields(openingDate, observation.initial.time);
+  regionInput.replaceChildren(...observation.regions.map((id) => option(id, labels.regions[id])));
+  showLocationFields();
+  setFields(opening.date, observation.initial.time);
   setSpeed(observation.initial.speed);
   updateLocation();
   for (const control of controls) control.disabled = false;

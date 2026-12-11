@@ -23,6 +23,9 @@ SITES = {
     "sapporo": (43.06417, 141.34694),
     "osaka": (34.68639, 135.52000),
     "fukuoka": (33.60639, 130.41806),
+    "tekapo": (-44.00641, 170.48033),
+    "north_pole": (90, 0),
+    "south_pole": (-90, 0),
 }
 SEASONS = ("2026-03-20", "2026-06-21", "2026-09-23", "2026-12-22")
 EVENT_CASES = [(site, date) for site in ("naha", "sapporo") for date in SEASONS]
@@ -31,20 +34,24 @@ CASES = [
     ("sapporo", "1950-07-01T11:00:00Z"), ("osaka", "2000-01-01T08:35:10Z"),
     ("fukuoka", "2026-11-28T12:00:00Z"), ("naha", "2026-11-17T07:00:00Z"),
     ("naha", "2026-11-28T14:59:55Z"), ("naha", "2026-11-28T15:00:05Z"),
-] + [(city, date + "T03:00:00Z") for city, date in EVENT_CASES]
+] + [(city, date + "T03:00:00Z") for city, date in EVENT_CASES] + [
+    ("tekapo", "2026-12-10T10:59:59Z"), ("tekapo", "2026-12-10T11:00:00Z"),
+] + [(pole, f"{season}T{hour:02d}:00:00Z")
+     for pole in ("north_pole", "south_pole")
+     for season in (SEASONS[1], SEASONS[3]) for hour in (0, 6, 12, 18, 21)]
 
 BROWSER_CODE = r"""
 const fs = require("node:fs");
 const vm = require("node:vm");
 const world = vm.createContext({ Date });
 for (const file of ["astronomy-engine-2.1.19.min.js", "sky.js", "view.js",
-  "observation.js", "sky-frames.js", "solar-system.js"]) {
+  "locations.js", "observation.js", "sky-frames.js", "solar-system.js"]) {
   vm.runInContext(fs.readFileSync("docs/assets/" + file, "utf8"), world, { filename: file });
 }
 const { NightSky: sky, SolarSystem: solar, SkyView: view, Astronomy: engine } = world;
 const [cases, events, phases] = JSON.parse(process.argv[1]);
 const observerFor = (city) => {
-  const { latitude, longitude } = world.Observation.cities[city];
+  const { latitude, longitude } = world.Observation.locations[city];
   return sky.createObserver(latitude, longitude);
 };
 const display = solar.create();
@@ -172,6 +179,11 @@ def main():
                         if np.isfinite(expected_mag):
                             magnitude_errors[name] = max(magnitude_errors[name], abs(row["mag"] - expected_mag))
                 moon, sun = reference["Moon"], reference["Sun"]
+                if city.endswith("_pole"):
+                    summer = date.startswith(SEASONS[1]) == (city == "north_pole")
+                    predicted = results[0]["altitude"]
+                    assert (predicted > 20 if summer else predicted < -20), (city, date, predicted)
+                    assert abs(predicted - sun.alt.deg) < 0.01, (city, date, predicted, sun.alt.deg)
                 surface = moon.cartesian.xyz.to_value(u.au)
                 ray = (sun.cartesian - moon.cartesian).xyz.to_value(u.au)
                 illuminated = (1 - np.dot(surface, ray) / np.linalg.norm(surface) / np.linalg.norm(ray)) / 2
@@ -203,6 +215,7 @@ def main():
                 assert winter[2] < spring[2] < summer[2] and winter[2] < autumn[2] < summer[2]
             assert seasonal["naha"][SEASONS[1]][1] > seasonal["sapporo"][SEASONS[1]][1]
 
+        print("PASS: independent polar Sun positions and opposite seasons in both hemispheres.")
         phase_error = max(abs(actual - Time(date.removesuffix("Z"), scale="utc").unix * 1000) / 1000
                           for (date, _), actual in zip(phase_cases, data["phaseTimes"], strict=True))
         print("Maximum apparent position difference (deg):", {name: round(error, 6) for name, error in position_errors.items()})

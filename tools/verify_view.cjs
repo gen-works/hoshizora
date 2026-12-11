@@ -8,7 +8,7 @@ const vm = require("node:vm");
 const context = vm.createContext({});
 for (const file of [
   "astronomy-engine-2.1.19.min.js", "hyg-v4.1-stars.js", "guide-data.js",
-  "sky.js", "observation.js", "view.js", "sky-frames.js", "guides.js",
+  "sky.js", "locations.js", "observation.js", "view.js", "sky-frames.js", "guides.js",
 ]) {
   const filename = path.join(__dirname, "../docs/assets", file);
   vm.runInContext(fs.readFileSync(filename, "utf8"), context, { filename });
@@ -19,7 +19,7 @@ const guides = context.SkyGuides;
 const observation = context.Observation;
 const radians = Math.PI / 180;
 const initial = Date.parse("2026-11-28T12:00:00Z");
-const site = observation.cities.naha;
+const site = observation.locations.naha;
 const observer = sky.createObserver(site.latitude, site.longitude);
 const reference = sky.observingFrame(initial, observer);
 const data = context.SKY_GUIDE_DATA;
@@ -141,7 +141,7 @@ for (const [city, date] of [
   ["sapporo", "2026-08-16T12:00:00Z"], ["osaka", "1899-12-31T15:00:00Z"],
   ["fukuoka", "1950-07-01T11:00:00Z"],
 ]) {
-  const { latitude, longitude } = observation.cities[city];
+  const { latitude, longitude } = observation.locations[city];
   const localObserver = sky.createObserver(latitude, longitude);
   for (const seconds of [7, 15, 23, 30, 37]) {
     const instant = Date.parse(date) + seconds * 1000;
