@@ -50,7 +50,7 @@
 
 ### GA4の計測仕様
 
-- 許可するページは `https://gen-works.github.io/hoshizora/` と `https://gen-works.github.io/hoshizora/index.html` のみです。本番判定はHTTPSのオリジンと上記のパスで行い、クエリやフラグメント付きでも同意案内を表示します。ローカル起動、LAN、プレビュー、開発・テスト先、紹介ページ、ポリシーページでGoogleタグは読み込まれません。
+- 許可するページは `https://gen-works.github.io/hoshizora/` と `https://gen-works.github.io/hoshizora/index.html` のみです。本番判定はHTTPSのオリジンと上記のパスで行い、クエリやフラグメント付きでも同意案内を表示します。この本番用ファイルは、ローカル起動、LAN、開発・テスト先、紹介ページ、ポリシーページでGoogleタグを読み込みません。Netlify用の計測は専用ビルドに分離しています。
 - Basic Consent Mode v2を採用します。最初は4項目すべてを拒否として扱い、明示した同意を保存・読み戻しできた場合にだけ `gtag.js` を要求します。タグに4項目のデフォルト拒否を渡した後、`analytics_storage` のみ許可します。Google Tag Managerは使いません。同意前やタグ読み込み中の操作は保存しません。 [Googleの同意モード実装ガイド](https://developers.google.com/tag-platform/security/guides/consent)
 - 初期ページビューは1文書につき1回送り、訪問とエンゲージメントはGA4標準の集計に任せます。ページURLとタイトルは固定値です。参照元は、HTTP(S)のオリジン（通信方式とホスト、必要な場合のポート）のみを渡し、不明時は省略します。パス・クエリ・フラグメント・認証情報は渡しません。自動計測の既定値にも加工前の参照元を使わせないよう、タグを読む前に `document.referrer` を安全な値へ置き換えます。置き換えができない環境では計測を開始しません。タグの読み込み時にはHTTPの参照元ヘッダーを付けません。広告向けの3同意項目、Googleシグナル、広告パーソナライズは無効です。独自のUser-IDを使用しません。
 - 選択結果だけを `localStorage` に保持します。拒否の保存に失敗した場合は、そのタブの `sessionStorage` にも拒否を保存します。拒否または撤回時はGoogleの計測停止フラグで以降の送信を止めます。Cookieは `hoshizora` という接頭辞、ホスト限定、`/hoshizora/` のパス、60日の設定を使います。撤回時はこのサイトの解析用Cookieを削除します。タグを要求済みの場合は、停止状態でページを再読み込みします。その際は保存された地点を復元し、日時と視点を初期化します。タグの接続に失敗した場合もアプリを使えます。
@@ -80,6 +80,46 @@
 ### セキュリティ対策
 
 CSPを星空ページとプライバシーポリシーに追加しています。観測条件の入力欄はHTMLのフォームを使わず、JavaScriptが確定済みの値を検証して反映します。プライバシーポリシーには、流入元のオリジン、GitHub PagesのIPアドレス記録、問い合わせ情報の利用目的と開示・削除の窓口を記載しています。制限の範囲、ライブラリの検証、脆弱性を見つけた場合の連絡方法は `SECURITY.md` を参照してください。 [GoogleのCSPガイド](https://developers.google.com/tag-platform/security/guides/csp) · [GitHub PagesのIPアドレス記録](https://docs.github.com/ja/pages/getting-started-with-github-pages/what-is-github-pages)
+
+## NetlifyのPR検証環境
+
+GitHub Pagesの本番は引き続き `main /docs` とGA4 `G-MS0MQBBWB9` を使います。Netlifyは `netlify.toml` のコマンドで `docs` を読み、公開用ファイルを `.netlify-preview/` に生成します。このディレクトリはGit管理対象外です。
+
+| 開くURL | 表示 | GA4 |
+| --- | --- | --- |
+| GitHub Pagesの正規TOP | 本番 | `G-MS0MQBBWB9` |
+| 構成したNetlifyプロジェクトの `deploy-preview-<PR番号>--<プロジェクト名>.netlify.app` のTOP | 開発プレビュー、PR番号、コミットID | 同意後に `G-HBPGF5HYFC` |
+| 有効なプレビューの個別デプロイURL | 同じ開発プレビュー、PR番号、コミットID | 停止 |
+| プロジェクトの通常URL | PRのプレビューへ誘導する案内、取得できる場合はコミットID | 停止 |
+| ローカル、別プロジェクト、別PR、その他のエイリアス | 配信されているファイルに準拠 | 停止 |
+
+Netlifyの出力には、既存のCSPを保持し、プレビューの公開応答にもCSPを付けます。全ページのmeta robotsと全パスの `X-Robots-Tag` で `noindex, nofollow` を付けます。所有権確認タグ、本番のcanonical・OGP・構造化データ、サイトマップはNetlify出力から外します。noindexは検索エンジン向けの指定です。URLを知る人に見せられる検証内容だけを置いてください。
+
+ビルドはNetlifyが提供する `NETLIFY`、`CONTEXT`、`PULL_REQUEST`、`REPOSITORY_URL`、`SITE_NAME`、`SITE_ID`、`REVIEW_ID`、`COMMIT_REF`、`DEPLOY_ID`、`URL`、`DEPLOY_PRIME_URL`、`DEPLOY_URL` を照合します。照合に使うプロジェクト名とIDは管理画面で設定します。通常・ブランチビルドでは案内だけを生成し、Deploy Previewの照合に失敗するとビルドを停止します。ブラウザでの計測は、そのビルドに固定した1つのHTTPSオリジンと `/`・`/index.html` に限られます。 [Netlifyのビルド環境変数](https://docs.netlify.com/build/configure-builds/environment-variables/)
+
+検証用計測の同意、UTMの許可リスト、観測値の除外、Cookie削除、撤回の動作は本番と共通です。同意と一時保存のキー、Cookie接頭辞、測定IDは検証用に分けています。クエリの除去で読み直すときも検証用オリジン内で移動します。紹介ページとプライバシーポリシーでは計測しません。
+
+### 初回連携の手順
+
+1. NetlifyからGitHubを連携する際は、GitHub Appの対象を **Only select repositories** にし、`gen-works/hoshizora` だけを選びます。個人アクセストークンは不要です。
+2. リポジトリをインポートする画面で、最初の **Deploy** を押す前に、Production branchを `main`、Base directoryを空欄、Build commandを `node tools/build_netlify_preview.cjs`、Publish directoryを `.netlify-preview` に明示設定します。画面で公開先を確定できない場合はその場でデプロイを開始せず、下記の案内ページを先に使います。初回の `main` にまだビルドスクリプトがなければ、コマンドが失敗し、初回公開も失敗する想定です。エラーを回避するために `docs` やリポジトリ直下を公開先に指定しないでください。
+3. 先に通常URLを使える状態にする必要がある場合は、作業ブランチで `CONTEXT=production node tools/build_netlify_preview.cjs` を実行し、案内だけを含む `.netlify-preview/` をNetlifyの手動デプロイで新規プロジェクトへ配置します。続いて同じプロジェクトをGitHubに接続します。接続画面で手順2の設定を確認してから自動ビルドを開始します。
+4. プロジェクトの実際のサブドメイン名とProject IDを確認し、次の環境変数を **Builds**／**Deploy Previews** スコープに設定します。例や仮の値では計測付きプレビューは生成されません。プロジェクトの標準 `netlify.app` URLを使い、この構成ではカスタムの自動デプロイサブドメインを設定しません。
+
+   | 環境変数 | 設定値 |
+   | --- | --- |
+   | `HOSHIZORA_NETLIFY_SITE_NAME` | 通常URLの `.netlify.app` より前の実際のプロジェクト名 |
+   | `HOSHIZORA_NETLIFY_SITE_ID` | NetlifyのProject ID（UUID） |
+
+5. **Project configuration → Developer settings → Continuous deployment** で、ブランチデプロイは無効、Deploy Previewsは `main` 宛てPRに有効化します。**Untrusted deploys policy** は **Require approval** にし、未確認の第三者PRは承認しません。**Collaboration tools** でDeploy Previewsとブランチデプロイの **Netlify Drawer** をオフにします。Snippet injection、Netlifyのアクセス解析・監視用スクリプト、追加プラグインも有効にしません。Pretty URLsをオフにすると、計測の正規化に使う `/index.html` をそのまま確認できます。 [未信頼デプロイの承認](https://docs.netlify.com/deploy/deploy-overview/#untrusted-deploys-policy) · [Netlify Drawerの設定](https://docs.netlify.com/deploy/review-deploys/netlify-drawer-for-feedback/overview/#configure-the-netlify-drawer)
+6. GA4側で検証ストリーム `G-HBPGF5HYFC` を確認します。本番を同じGoogleタグの送信先として紐付けず、同意・保持期間・拡張計測などの設定を確認します。Netlifyでは古いプレビューを標準の自動削除に任せます。公式案内では既定が30日、有料プランでは90日です。利用量と追加購入の設定も確認します。 [Netlifyの自動削除](https://docs.netlify.com/deploy/manage-deploys/manage-deploys-overview/#automatic-deploy-deletion)
+7. 信頼できるPRでDeploy Previewを起動します。設定が不一致の場合はNetlifyのBuild logで変数の種類とURLの形式を確認し、プロジェクトの設定を修正します。検証完了後もGitHub Pagesの公開設定は変更せず運用します。
+
+### テストと連携後の確認
+
+- `node tools/verify_netlify_preview.cjs` は環境照合、別出力先、失敗時の生成物削除、通常URL用の案内、計測ID、プライバシー文面、SEO、元の `docs` の同一性を確認します。
+- 既存の `tools/verify_analytics_browser.cjs` は本番とテスト用Deploy PreviewのURLに、ローカルのファイルを模擬配信します。9イベント、同意前・拒否・撤回、許可外UTM、通常・個別・別サイトのURLでの計測停止を検証します。Googleへ実際の計測を送信しません。
+- Netlify連携後は、通常・PR・個別デプロイURLの応答ヘッダーとページのmeta robots、公開物に所有権確認タグ・サイトマップが含まれないこと、PRとコミットIDの表示を確認します。Networkで同意前・拒否・撤回後の通信停止、同意後の9イベントと検証用ID、別URLでの停止、Drawerなどの追加通信がないことを確認します。未信頼のPRが承認待ちになることと、自動削除設定も管理画面で確認します。
 
 ## 観測条件と星空のガイド
 
