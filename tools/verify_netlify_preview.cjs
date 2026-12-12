@@ -126,6 +126,9 @@ function test() {
     fs.writeFileSync(analyticsPath, originalAnalytics.replace('const cookiePath = ', 'const cookiePath='));
     assert.throws(() => buildPreview(env, root), /Expected exactly one preview build marker/);
     assert(!fs.existsSync(output));
+    fs.writeFileSync(analyticsPath, originalAnalytics + '\nconst extraURL = "https://gen-works.github.io/other";\n');
+    assert.throws(() => buildPreview(env, root), /production analytics destination/);
+    assert(!fs.existsSync(output));
     fs.writeFileSync(analyticsPath, originalAnalytics);
     assert.deepEqual(snapshot(docs), original);
     console.log("PASS: exact Netlify project, PR and URLs; isolated generated files, SEO, CSP, privacy, GA4 and fail-closed builds.");

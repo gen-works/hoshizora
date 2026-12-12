@@ -7,6 +7,7 @@ const projectRoot = path.resolve(__dirname, "..");
 const productionMeasurement = "G-MS0MQBBWB9";
 const previewMeasurement = "G-HBPGF5HYFC";
 const productionPage = "https://gen-works.github.io/hoshizora/";
+const productionOrigin = new URL(productionPage).origin;
 const repoURLs = new Set([
   "https://github.com/gen-works/hoshizora",
   "https://github.com/gen-works/hoshizora.git",
@@ -84,7 +85,9 @@ function previewAnalytics(source, canonical) {
     source = replaceOne(source, `  const ${key} = ${JSON.stringify(before)};`,
       `  const ${key} = ${JSON.stringify(after)};`);
   }
-  if (source.includes(productionMeasurement) || source.includes(productionPage)) {
+  const urls = source.matchAll(/https?:\/\/[^\s"'`]+/g);
+  if (source.includes(productionMeasurement) ||
+      Array.from(urls).some(([url]) => new URL(url).origin === productionOrigin)) {
     throw new Error("A production analytics destination remains in the preview bundle.");
   }
   return source;
