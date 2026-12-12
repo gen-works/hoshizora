@@ -1,0 +1,9 @@
+[build]
+  command = "node tools/build_netlify_preview.cjs"
+  publish = ".netlify-preview"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+[build.processing.html]
+  pretty_urls = false

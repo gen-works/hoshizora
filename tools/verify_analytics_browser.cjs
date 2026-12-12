@@ -6,17 +6,17 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const { chromium, firefox } = require("playwright-core");
+const { buildPreview } = require("./build_netlify_preview.cjs");
+const { buildFixture, env: previewEnv } = require("./verify_netlify_preview.cjs");
 const useFirefox = process.env.HOSHIZORA_BROWSER === "firefox";
 
-const live = "https://gen-works.github.io/hoshizora/";
+const production = "https://gen-works.github.io/hoshizora/";
 const development = "http://localhost:8000/hoshizora/";
-const measurement = "G-MS0MQBBWB9";
-const tagURL = `https://www.googletagmanager.com/gtag/js?id=${measurement}`;
 const collector = "https://www.google-analytics.com/g/collect";
 const docs = path.join(__dirname, "../docs");
 const testReferrer = "https://example.invalid:8443/private/source?token=not-for-analytics#secret";
 const safeOrigin = "https://example.invalid:8443";
-const fakeTag = `
+const fakeTagFor = (measurement) => `
 (() => {
   const id = "${measurement}";
   const layer = window.dataLayer;
@@ -24,7 +24,7 @@ const fakeTag = `
   let granted = false;
   function send(name, fields = {}) {
     const safe = { ...options, ...fields };
-    const query = new URLSearchParams({ en: name, dl: safe.page_location ?? location.href,
+    const query = new URLSearchParams({ en: name, tid: id, dl: safe.page_location ?? location.href,
       dt: safe.page_title ?? document.title });
     const referrer = safe.page_referrer ?? document.referrer;
     if (referrer) query.set("dr", referrer);
@@ -45,6 +45,7 @@ const fakeTag = `
     }
     if (!granted || window["ga-disable-" + id]) return;
     if (command === "config") {
+      if (name !== id) throw new Error("Wrong measurement configuration");
       options = { ...options, ...params };
       for (const name of ["_ga", "_ga_" + id.slice(2)]) {
         document.cookie = options.cookie_prefix + name + "=fixture; Path=" + options.cookie_path + "; Secure";
@@ -53,7 +54,10 @@ const fakeTag = `
       // Exercise the DOM default that an automatically collected event can use.
       send("user_engagement", { page_referrer: document.referrer });
     }
-    if (command === "event") send(name, params);
+    if (command === "event") {
+      if (params.send_to !== id) throw new Error("Wrong measurement destination");
+      send(name, params);
+    }
   }
   for (const entry of layer) handle(entry);
   layer.push = (...entries) => {
@@ -63,7 +67,28 @@ const fakeTag = `
 })();
 `;
 
-async function test(browser, viewport, mobile, query, campaign = {}) {
+async function test(browser, viewport, mobile, query, campaign = {}, preview) {
+  const live = preview ? previewEnv.DEPLOY_PRIME_URL + "/" : production;
+  const measurement = preview ? "G-HBPGF5HYFC" : "G-MS0MQBBWB9";
+  const cookiePrefix = preview ? "hoshizora_preview" : "hoshizora";
+  const tagURL = `https://www.googletagmanager.com/gtag/js?id=${measurement}`;
+  const origins = new Map();
+  const previewHeaders = preview ? Object.fromEntries(
+    fs.readFileSync(path.join(preview, "_headers"), "utf8").split("\n").slice(1).filter(Boolean)
+      .map((line) => line.trim().split(/: (.*)/, 2)),
+  ) : undefined;
+  const inactiveAliases = preview ? [
+    previewEnv.URL, previewEnv.DEPLOY_URL,
+    "https://deploy-preview-43--hoshizora-fixture.netlify.app",
+    "https://deploy-preview-42--other-site.netlify.app",
+    previewEnv.DEPLOY_PRIME_URL.replace("https:", "http:"),
+  ] : [];
+  for (const [entry, root] of [[live, preview || docs], [development, docs],
+    ...inactiveAliases.map((entry) => [entry, preview])]) {
+    const url = new URL(entry);
+    origins.set(url.origin, { base: url.pathname, root });
+  }
+
   const decorated = live + "?" + query;
   const context = await browser.newContext({
     viewport, hasTouch: mobile, serviceWorkers: "block", ...(useFirefox ? {} : { isMobile: mobile }),
@@ -73,25 +98,25 @@ async function test(browser, viewport, mobile, query, campaign = {}) {
     const url = new URL(route.request().url());
     if (url.href === tagURL) {
       messages.push({ kind: "tag", headers: route.request().headers() });
-      return route.fulfill({ contentType: "application/javascript", body: fakeTag });
+      return route.fulfill({ contentType: "application/javascript", body: fakeTagFor(measurement) });
     }
     if (url.origin + url.pathname === collector) {
       messages.push({ kind: "hit", ...Object.fromEntries(url.searchParams) });
       return route.fulfill({ status: 204, headers: { "access-control-allow-origin": "*" } });
     }
-    const localOrigin = [new URL(live).origin, new URL(development).origin].includes(url.origin);
-    if (localOrigin && url.pathname === "/favicon.ico") return route.fulfill({ status: 204 });
-    if (!localOrigin || !url.pathname.startsWith("/hoshizora/")) {
+    const server = origins.get(url.origin);
+    if (server && url.pathname === "/favicon.ico") return route.fulfill({ status: 204 });
+    if (!server || !url.pathname.startsWith(server.base)) {
       messages.push({ kind: "unexpected", url: url.href });
       return route.abort();
     }
-    const suffix = url.pathname.slice("/hoshizora/".length);
+    const suffix = url.pathname.slice(server.base.length);
     const relative = suffix.endsWith("/") || !suffix ? suffix + "index.html" : suffix;
-    const file = path.resolve(docs, relative);
-    if (!file.startsWith(docs + path.sep) || !fs.existsSync(file)) return route.fulfill({ status: 404 });
+    const file = path.resolve(server.root, relative);
+    if (!file.startsWith(server.root + path.sep) || !fs.existsSync(file)) return route.fulfill({ status: 404 });
     const contentType = relative.endsWith(".png") ? "image/png" :
       relative.endsWith(".svg") ? "image/svg+xml" : undefined;
-    return route.fulfill({ path: file, contentType });
+    return route.fulfill({ path: file, contentType, headers: server.root === preview ? previewHeaders : undefined });
   });
   try {
     const page = await context.newPage();
@@ -102,8 +127,13 @@ async function test(browser, viewport, mobile, query, campaign = {}) {
       return url.origin + url.pathname === collector && url.searchParams.get("en") === name;
     });
     const load = async (url, referrer) => {
-      await page.goto(url, { referer: referrer, waitUntil: "load" });
+      const response = url === page.url()
+        ? await page.reload({ waitUntil: "load" })
+        : await page.goto(url, { referer: referrer, waitUntil: "load" });
       await page.locator("#toggle-play:enabled").waitFor({ state: "attached" });
+      if (origins.get(new URL(url).origin)?.root === preview && preview) {
+        assert.match(await response.headerValue("x-robots-tag"), /noindex/);
+      }
     };
     await page.addInitScript((raw) => {
       Object.defineProperty(document, "fullscreenEnabled", { value: false });
@@ -113,6 +143,12 @@ async function test(browser, viewport, mobile, query, campaign = {}) {
     assert.equal(await page.evaluate(() => document.referrer), testReferrer);
     const panel = page.locator("#analytics-consent");
     assert(await panel.isVisible());
+    if (preview) {
+      assert.match(await page.locator(".development-preview").textContent(), /開発プレビュー.*PR #42/);
+      assert.match(await page.locator('meta[name="robots"]').getAttribute("content"), /noindex/);
+    } else {
+      assert.equal(await page.locator('meta[name="robots"]').count(), 0);
+    }
     assert.deepEqual(messages, []);
     const csp = await page.evaluate(async () => {
       const denied = [];
@@ -158,6 +194,8 @@ async function test(browser, viewport, mobile, query, campaign = {}) {
     assert.equal(await page.locator("#city").inputValue(), "london");
     assert.equal(await page.locator("#city option").count(), 3);
     await page.locator("#region").selectOption("europe");
+    await Promise.all([hit("direction_change"), page.locator("#look-north").click()]);
+    await Promise.all([hit("guide_toggle"), page.locator("#show-lines").uncheck()]);
     await Promise.all([hit("now_sky_select"), page.locator("#now-sky").click()]);
     await Promise.all([hit("tonight_sky_select"), page.locator("#tonight-sky").click()]);
 
@@ -181,15 +219,15 @@ async function test(browser, viewport, mobile, query, campaign = {}) {
     const hits = messages.filter(({ kind }) => kind === "hit");
     assert.deepEqual(hits.map(({ en }) => en).sort(), [
       "page_view", "user_engagement", "speed_change", "date_change", "time_change", "location_change",
-      "now_sky_select", "tonight_sky_select", "immersive_mode_enter",
+      "now_sky_select", "tonight_sky_select", "immersive_mode_enter", "direction_change", "guide_toggle",
     ].sort());
-    assert(hits.every(({ dl, dr, dt }) => dl === live && dr === safeOrigin && dt === "あの日の星空"));
+    assert(hits.every(({ dl, dr, dt, tid }) => dl === live && dr === safeOrigin && dt === "あの日の星空" && tid === measurement));
     assert(hits.every(({ actual, navigation, campaign_source, campaign_medium, campaign_name }) =>
       actual === live && navigation === live && campaign_source === campaign.source &&
       campaign_medium === campaign.medium && campaign_name === campaign.name));
     assert(!/private|%40|2030-03-20|07:35|london|europe/.test(JSON.stringify(hits)));
     assert(messages.every(({ kind }) => kind !== "unexpected"));
-    assert((await context.cookies(live)).some(({ name }) => name === "hoshizora_ga"));
+    assert((await context.cookies(live)).some(({ name }) => name === `${cookiePrefix}_ga`));
 
     // A revisit with a saved grant produces one page view for the new document.
     await Promise.all([hit("page_view"), hit("user_engagement"), load(live)]);
@@ -201,9 +239,17 @@ async function test(browser, viewport, mobile, query, campaign = {}) {
     await Promise.all([page.waitForNavigation({ waitUntil: "load" }), reject.click()]);
     assert(!(await panel.isVisible()));
     assert.equal(await page.locator("#city").inputValue(), "london");
-    assert(!(await context.cookies(live)).some(({ name }) => name.startsWith("hoshizora_ga")));
+    assert.equal(await page.evaluate((id) => window["ga-disable-" + id], measurement), true);
+    assert(!(await context.cookies(live)).some(({ name }) => name.startsWith(`${cookiePrefix}_ga`)));
     const after = messages.length;
     await page.locator("#speed").selectOption("10");
+    for (const alias of inactiveAliases) {
+      await load(alias + "/?utm_source=note");
+      assert(!(await panel.isVisible()));
+      assert(!(await page.locator("#analytics-settings").isVisible()));
+      await page.locator("#speed").selectOption("1");
+      assert.equal(messages.length, after);
+    }
     await load(development);
     assert(!(await page.locator("#analytics-settings").isVisible()));
     const regionPicker = page.locator("#region");
@@ -235,10 +281,18 @@ async function test(browser, viewport, mobile, query, campaign = {}) {
     await checkIcons(policy);
     const about = await context.newPage();
     await about.goto(live + "about/");
+    await checkIcons(about);
     assert.equal(await about.locator("script").count(), 0);
     assert(await about.getByRole("heading", { name: "世界の星空を旅する" }).isVisible());
     assert(await about.locator("a[href='../index.html']").first().isVisible());
     assert.equal(await about.locator("body").evaluate((body) => body.scrollWidth <= innerWidth), true);
+    if (preview) {
+      await about.locator("a[href='../index.html']").first().click();
+      assert.equal(about.url(), live + "index.html");
+      await about.locator('#toggle-play:enabled').waitFor({ state: "attached" });
+      await about.locator("a[href='about/index.html']").click();
+      assert.equal(about.url(), live + "about/index.html");
+    }
     assert.equal(messages.length, after);
   } finally {
     await context.close();
@@ -272,6 +326,17 @@ async function checkIcons(page) {
     await test(browser, { width: 768, height: 1024 }, true,
       "utm_source=note&utm_source=chatgpt.com&utm_medium=referral", { medium: "referral" });
     console.log("PASS: desktop, 320×420 portrait, 568×320 landscape and tablet viewports, CSP, icons and intercepted transport.");
+
+    const fixture = buildFixture();
+    try {
+      const preview = buildPreview(previewEnv, fixture.root);
+      await test(browser, { width: 390, height: 844 }, true,
+        "utm_source=chatgpt.com&utm_medium=referral&private=person%40example.com#private",
+        { source: "chatgpt.com", medium: "referral" }, preview);
+      console.log("PASS: preview analytics, all nine events, preview-only links and inactive aliases.");
+    } finally {
+      fs.rmSync(fixture.root, { recursive: true, force: true });
+    }
 
     const local = await browser.newContext({ serviceWorkers: "block" });
     try {
