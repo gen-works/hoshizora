@@ -81,6 +81,57 @@ globalThis.Atmosphere = (() => {
     return mix(visibleInDay, visibleAtNight, darkness) * smooth(0, 4, altitude);
   }
 
+  // Relative visual effect, not a sky-brightness or limiting-magnitude prediction.
+  // Keep the optical inputs independent of the drawn Sun/Moon disc sizes.
+  function moonlight(sunAltitude, moon) {
+    const strength = moon.illuminated ** 2 * smooth(0, 20, moon.altitude)
+      * (1 - smooth(-18, 0, sunAltitude));
+    const { x, y, z } = moon.vector;
+    return (nx, ny, nz) => {
+      const toward = clamp((1 + nx * x + ny * y + nz * z) / 2);
+      return strength * (0.22 + 0.46 * toward ** 3 + 0.32 * toward ** 24);
+    };
+  }
+
+  function litStarOpacity(base, magnitude, light) {
+    return base * (1 - smooth(0.5, 6.5, magnitude) * smooth(0, 0.70, light));
+  }
+
+  // The deep-night base stays cached. Reproject only the small translucent
+  // light layer, including when the Moon is outside the field of view.
+  function createMoonPainter(surface) {
+    const paint = surface.getContext("2d");
+    let image;
+    return (context, camera, light) => {
+      const { width, height, halfX, halfY, sinAz, cosAz, sinAlt, cosAlt } = camera;
+      const columns = 36, rows = 28;
+      if (!image) {
+        surface.width = columns;
+        surface.height = rows;
+        image = paint.createImageData(columns, rows);
+        for (let i = 0; i < image.data.length; i += 4) {
+          image.data[i] = 108;
+          image.data[i + 1] = 150;
+          image.data[i + 2] = 198;
+        }
+      }
+      for (let row = 0; row < rows; row++) {
+        const up = halfY * (1 - 2 * (row + 0.5) / rows);
+        const forward = cosAlt - up * sinAlt;
+        const z = sinAlt + up * cosAlt;
+        for (let col = 0; col < columns; col++) {
+          const right = halfX * (2 * (col + 0.5) / columns - 1);
+          const inv = 1 / Math.sqrt(1 + right * right + up * up);
+          const x = forward * cosAz - right * sinAz;
+          const y = -forward * sinAz - right * cosAz;
+          image.data[4 * (row * columns + col) + 3] = 85 * light(x * inv, y * inv, z * inv);
+        }
+      }
+      paint.putImageData(image, 0, 0);
+      context.drawImage(surface, 0, 0, width, height);
+    };
+  }
+
   function createPainter(surface) {
     const paint = surface.getContext("2d");
     let image;
@@ -125,5 +176,5 @@ globalThis.Atmosphere = (() => {
     };
   }
 
-  return { skyState, skyColor, createPainter, starOpacity, constellationOpacity, planetOpacity, moonOpacity };
+  return { skyState, skyColor, createPainter, moonlight, litStarOpacity, createMoonPainter, starOpacity, constellationOpacity, planetOpacity, moonOpacity };
 })();

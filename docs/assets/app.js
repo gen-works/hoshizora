@@ -94,6 +94,7 @@
   const bodiesAt = solar.create();
   const classifyDay = conditions.createDayClassifier();
   const stateLabel = element("sky-state");
+  const drawMoonlight = atmosphere.createMoonPainter(document.createElement("canvas"));
   const drawSky = atmosphere.createPainter(document.createElement("canvas"));
   let place = observation.readLocation();
   let orientation = place.kind === "pole"
@@ -361,7 +362,10 @@
     const stage = labels.skyStates[conditions.twilight(sun.altitude)];
     const status = daily ? stage + " · " + labels.skyStates[daily] : stage;
     if (stateLabel.textContent !== status) stateLabel.textContent = status;
+    const moon = bodies[1];
+    const light = moon.altitude > 0 && sun.altitude < 0 ? atmosphere.moonlight(sun.altitude, moon) : null;
     drawSky(context, camera, air);
+    if (light) drawMoonlight(context, camera, light);
     drawHorizon(camera, air.daylight);
 
     const guideOpacity = atmosphere.constellationOpacity(sun.altitude);
@@ -382,7 +386,10 @@
         if (isEndpoint) directions.set(star.id, { ...view.toCamera(x, y, z, camera), up: z });
         if (index < stars.length && z >= 0 && opacity > 0.004) {
           const point = view.point(x, y, z, camera);
-          if (point) visibleStars.push({ star, point, opacity });
+          if (point) {
+            const alpha = light ? atmosphere.litStarOpacity(opacity, star.magnitude, light(x, y, z)) : opacity;
+            if (alpha > 0.004) visibleStars.push({ star, point, opacity: alpha });
+          }
         }
       }
     }
@@ -418,7 +425,7 @@
     drawPoles(camera, taken, polaris?.point);
     const starLabels = [];
     for (const { star, point, opacity } of visibleStars) {
-      if (!air.dark) context.globalAlpha = opacity;
+      if (!air.dark || light) context.globalAlpha = opacity;
       drawStar(star, point.x, point.y);
       if (starsInput.checked && star.label) starLabels.push({ text: star.label, point, opacity });
     }

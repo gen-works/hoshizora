@@ -38,3 +38,28 @@ for (const sign of [1, -1]) {
   }
 }
 console.log("PASS: five sky states, local days, grazing crossings, polar twilight and seasons.");
+
+const air = globalThis.Atmosphere;
+const light = (illuminated, altitude, sun = -20, angularRadius = 0.004) =>
+  air.moonlight(sun, { illuminated, altitude, angularRadius, vector: { x: 1, y: 0, z: 0 } });
+for (const fn of [light(1, -1), light(1, 0), light(0, 20), light(1, 20, 0)]) assert.equal(fn(1, 0, 0), 0);
+assert(light(1, 0.001)(1, 0, 0) < 1e-7);
+const full = light(1, 50);
+assert(full(1, 0, 0) > full(0, 1, 0) && full(0, 1, 0) > full(-1, 0, 0));
+assert.equal(full(1, 0, 0), light(1, 50, -20, 0.016)(1, 0, 0));
+for (const dim of [light(0.5, 50), light(1, 5), light(1, 50, -6)]) assert(dim(1, 0, 0) < full(1, 0, 0));
+assert.equal(air.litStarOpacity(1, 6.5, 0), 1);
+assert.equal(air.litStarOpacity(1, 6.5, full(1, 0, 0)), 0);
+assert(air.litStarOpacity(1, 1, 0.5) > air.litStarOpacity(1, 5, 0.5));
+let center;
+const paint = air.createMoonPainter({ getContext: () => ({
+  createImageData: (w, h) => ({ data: new Uint8ClampedArray(4 * w * h), w, h }),
+  putImageData: ({ data, w, h }) => { center = data[4 * (h/2 * w + w/2) + 3]; },
+}) });
+const draw = (az, fn) => {
+  paint({ drawImage() {} }, SkyView.camera(SkyView.orientation(az, 0), 390, 430), fn);
+  return center;
+};
+assert(draw(0, full) > draw(180, full));
+assert.equal(draw(0, light(0, 50)), 0);
+console.log("PASS: moonlight follows phase, altitude, separation and twilight independently of disc size.");

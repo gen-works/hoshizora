@@ -32,6 +32,7 @@ function startApp({ missingScript, mobile = false, fullscreen = false, reducedMo
   let bitmaps = 0;
   let arc;
   let transforms;
+  let baseSurface;
   const imageContext = {
     createImageData: (w, h) => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4) }),
     putImageData(image) { this.image = image; bitmaps += 1; },
@@ -46,7 +47,10 @@ function startApp({ missingScript, mobile = false, fullscreen = false, reducedMo
     };
   }
   const drawing = {
-    drawImage() { draws += 1; points = []; labels = []; lineSegments = []; horizonSegments = []; bodyMarks = []; },
+    drawImage(surface) {
+      baseSurface ??= surface;
+      if (surface !== baseSurface) return;
+      draws += 1; points = []; labels = []; lineSegments = []; horizonSegments = []; bodyMarks = []; },
     arc(x, y, radius) { arc = { x, y, radius }; },
     ellipse(x, y, radiusX, radiusY, rotation, from, to, reverse) {
       if (arc) arc.phase = (reverse ? -1 : 1) * radiusX / radiusY;
@@ -107,7 +111,16 @@ function startApp({ missingScript, mobile = false, fullscreen = false, reducedMo
   const document = {
     body: { classList: classList() },
     getElementById: element,
-    createElement: (tag) => tag === "canvas" ? { getContext: () => imageContext } : {},
+    createElement(tag) {
+      if (tag !== "canvas") return {};
+      const surface = { getContext: () => ({
+        createImageData: imageContext.createImageData,
+        putImageData(image) {
+          if (!baseSurface || surface === baseSurface) imageContext.putImageData(image);
+        },
+      }) };
+      return surface;
+    },
     fullscreenEnabled: fullscreen,
     fullscreenElement: null,
     addEventListener(type, action) { this[type] = action; },
