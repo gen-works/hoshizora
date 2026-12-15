@@ -31,6 +31,8 @@ function startApp({ missingScript, mobile = false, fullscreen = false, reducedMo
   let bodyMarks = [];
   let bitmaps = 0;
   let arc;
+  let halo;
+  let starHalos = [];
   let transforms;
   let baseSurface;
   const imageContext = {
@@ -50,14 +52,17 @@ function startApp({ missingScript, mobile = false, fullscreen = false, reducedMo
     drawImage(surface) {
       baseSurface ??= surface;
       if (surface !== baseSurface) return;
-      draws += 1; points = []; labels = []; lineSegments = []; horizonSegments = []; bodyMarks = []; },
+      draws += 1; starHalos = []; halo = null; points = []; labels = []; lineSegments = []; horizonSegments = []; bodyMarks = []; },
     arc(x, y, radius) { arc = { x, y, radius }; },
     ellipse(x, y, radiusX, radiusY, rotation, from, to, reverse) {
       if (arc) arc.phase = (reverse ? -1 : 1) * radiusX / radiusY;
     },
     fillText(text, x, y) { labels.push({ text, x, y, style: this.fillStyle }); },
     measureText: (label) => ({ width: 11 * label.length }),
-    createRadialGradient: () => ({ addColorStop() {} }),
+    createRadialGradient: (x, y, inner, cx, cy, reach) => ({ x, y, cx, cy, reach, addColorStop() {} }),
+    fillRect(left, top, w, h) {
+      if (typeof this.fillStyle === "object") halo = { ...this.fillStyle, left, top, w, h };
+    },
     beginPath() { pathSegments = []; arc = null; },
     moveTo(x, y) { pen = [x, y]; },
     lineTo(x, y) { pathSegments.push([pen, [x, y]]); pen = [x, y]; },
@@ -67,8 +72,11 @@ function startApp({ missingScript, mobile = false, fullscreen = false, reducedMo
     },
     fill() {
       if (!arc) return;
-      if (this.fillStyle.startsWith("rgba(")) points.push(arc);
-      else bodyMarks.push({ ...arc, fill: this.fillStyle, angle: this.angle });
+      if (this.fillStyle.startsWith("rgba(")) {
+        points.push(arc);
+        if (halo) starHalos.push({ halo, star: arc });
+      } else bodyMarks.push({ ...arc, fill: this.fillStyle, angle: this.angle });
+      halo = null;
     },
     save() { transforms ??= []; transforms.push({ x: this.x, y: this.y, angle: this.angle, alpha: this.globalAlpha }); },
     restore() {
@@ -77,7 +85,7 @@ function startApp({ missingScript, mobile = false, fullscreen = false, reducedMo
     },
     translate(x, y) { this.x = x; this.y = y; },
     rotate(angle) { this.angle = angle; },
-    scale() {}, setTransform() {}, setLineDash() {}, fillRect() {}, strokeText() {}, rect() {}, clip() {}, closePath() {},
+    scale() {}, setTransform() {}, setLineDash() {}, strokeText() {}, rect() {}, clip() {}, closePath() {},
   };
   function element(id) {
     if (!elements.has(id)) {
@@ -166,6 +174,7 @@ function startApp({ missingScript, mobile = false, fullscreen = false, reducedMo
   return {
     context, element, document, events,
     points: () => points,
+    starHalos: () => starHalos,
     labels: () => labels,
     segments: () => lineSegments,
     horizon: () => horizonSegments[0],
@@ -241,6 +250,21 @@ assert(starLabels().some(({ text }) => text === "フォーマルハウト"));
 assert(constellationLabels().some(({ text }) => text === "くじら座"));
 assert(segments().length > 0);
 const initialPoints = points();
+
+// A gradient centred correctly but clipped by a rectangle at the canvas
+// origin is invisible. Check both against the actual projected star.
+function checkStarHalos() {
+  const halos = app.starHalos();
+  assert(halos.some(({ star }) => star.x > 20 && star.y > 20));
+  for (const { halo, star } of halos) {
+    const reach = star.radius * 4;
+    assert.deepEqual([halo.x, halo.y, halo.cx, halo.cy, halo.reach],
+      [star.x, star.y, star.x, star.y, reach]);
+    assert.deepEqual([halo.left, halo.top, halo.w, halo.h],
+      [star.x - reach, star.y - reach, 2 * reach, 2 * reach], "star glow rectangle");
+  }
+}
+checkStarHalos();
 
 for (const [id, current, others] of [
   ["show-lines", segments, [starLabels, constellationLabels]],
@@ -347,6 +371,7 @@ assert.equal(element("sky").width, 716);
 assert.equal(element("sky").height, 860);
 assert(points().length > 100);
 assert(points().every(({ x, y }) => x >= 0 && x <= 358 && y >= 0 && y <= 430));
+checkStarHalos();
 assert(segments().flat().every(([x, y]) => x >= -1e-8 && x <= 358 + 1e-8 && y >= -1e-8 && y <= 430 + 1e-8));
 assert(labels().every(({ x, y, text }) => x >= 0 && x + 11 * text.length <= 358 && y >= 0 && y <= 430));
 assert.equal(sky.relativeFlux(0) / sky.relativeFlux(5), 100);

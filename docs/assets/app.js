@@ -182,7 +182,7 @@
       glow.addColorStop(0, star.glowInner);
       glow.addColorStop(1, star.glowOuter);
       context.fillStyle = glow;
-      context.fillRect(-reach, -reach, 2 * reach, 2 * reach);
+      context.fillRect(x - reach, y - reach, 2 * reach, 2 * reach);
     }
     context.beginPath();
     context.arc(x, y, star.radius, 0, 2 * Math.PI);
