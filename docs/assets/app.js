@@ -182,7 +182,7 @@
       glow.addColorStop(0, star.glowInner);
       glow.addColorStop(1, star.glowOuter);
       context.fillStyle = glow;
-      context.fillRect(x - reach, y - reach, 2 * reach, 2 * reach);
+      context.fillRect(-reach, -reach, 2 * reach, 2 * reach);
     }
     context.beginPath();
     context.arc(x, y, star.radius, 0, 2 * Math.PI);
@@ -240,31 +240,35 @@
     drawLabels(names, camera.width, camera.height, occupied, "pole");
   }
 
+  let discScale = 1; // Provisional until visual review.
   function drawDisc(body, point, camera, opacity, daylight) {
-    const { x, y } = point;
-    const { vector } = body;
-    const depth = view.toCamera(vector.x, vector.y, vector.z, camera).depth;
-    const pixels = camera.focal * Math.tan(body.angularRadius) / depth;
-    // Keep small discs legible on phones while retaining their relative angular size.
-    const radius = Math.min(17, Math.max(body.key === "Sun" ? 6 : 7, pixels));
+    const { radius, stretch, rotation } = solar.discGeometry(body, camera, discScale);
+    context.save();
+    context.translate(point.x, point.y);
+    context.rotate(rotation);
+    context.scale(stretch, 1);
     context.globalAlpha = opacity;
     if (body.key === "Sun") {
       const reach = radius * 6.5;
-      const glow = context.createRadialGradient(x, y, radius * 0.6, x, y, reach);
+      const glow = context.createRadialGradient(0, 0, radius * 0.6, 0, 0, reach);
       glow.addColorStop(0, "rgba(255, 236, 187, 0.86)");
       glow.addColorStop(0.22, "rgba(255, 214, 153, 0.34)");
       glow.addColorStop(0.57, "rgba(255, 204, 144, 0.12)");
       glow.addColorStop(1, "rgba(255, 218, 166, 0)");
       context.fillStyle = glow;
-      context.fillRect(x - reach, y - reach, 2 * reach, 2 * reach);
+      context.fillRect(-reach, -reach, 2 * reach, 2 * reach);
       context.beginPath();
-      context.arc(x, y, radius, 0, 2 * Math.PI);
+      context.arc(0, 0, radius, 0, 2 * Math.PI);
       context.fillStyle = "#fff9df";
       context.fill();
     } else {
       context.fillStyle = daylight > 0.4 ? "#eaf1e8" : "#f4eddb";
-      solar.litDisc(context, x, y, radius, body.illuminated, solar.lightAngle(body, camera));
+      const angle = solar.lightAngle(body, camera) - rotation;
+      solar.litDisc(context, 0, 0, radius, body.illuminated,
+        Math.atan2(Math.sin(angle), Math.cos(angle) / stretch));
     }
+    context.restore();
+    return radius * stretch;
   }
 
   function drawPlanet(body, { x, y }, opacity) {
@@ -300,7 +304,7 @@
         : body.key === "Moon" ? atmosphere.moonOpacity(sunAltitude, body)
           : atmosphere.planetOpacity(sunAltitude, body);
       if (opacity < 0.004) continue;
-      if (body.angularRadius) drawDisc(body, point, camera, opacity, air.daylight);
+      if (body.angularRadius) point.radius = drawDisc(body, point, camera, opacity, air.daylight);
       else drawPlanet(body, point, opacity);
       if (bodiesInput.checked) names.push({ text: labels.bodies[body.key], point, opacity });
     }
@@ -850,6 +854,42 @@
     observer.observe(element("command-deck"));
   }
   window.addEventListener("resize", resize);
+  // The comparison panel exists only in the isolated PR build.
+  const review = document.querySelector?.("#disc-review");
+  if (review) {
+    const cases = review.querySelector("select");
+    cases.addEventListener("change", () => {
+      const sample = cases.selectedOptions[0];
+      if (!sample.value) return;
+      pause();
+      place = observation.locations.tokyo;
+      observer = sky.createObserver(place.latitude, place.longitude);
+      timeRange = boundsFor(place);
+      simulatedTime = Date.parse(sample.value);
+      const { date, time } = observation.fieldValues(simulatedTime, place.timeZone);
+      setFields(date, time);
+      showLocationFields();
+      updateLocation();
+      showNotice("");
+      turn = null;
+      const target = bodiesAt(simulatedTime, observer).find(body => body.key === sample.dataset.body);
+      const { azimuth, altitude } = sky.horizontalCoordinates(target.vector);
+      orientation = view.orientation(azimuth, altitude);
+      cases.selectedIndex = 0;
+      refresh();
+    });
+    const buttons = review.querySelectorAll("[data-scale]");
+    for (const button of buttons) {
+      button.addEventListener("click", () => {
+        pause();
+        turn = null;
+        const scale = button.dataset.scale;
+        discScale = scale === "legacy" ? scale : Number(scale);
+        for (const item of buttons) item.setAttribute("aria-pressed", String(item === button));
+        refresh();
+      });
+    }
+  }
   regionInput.replaceChildren(...observation.regions.map((id) => option(id, labels.regions[id])));
   showLocationFields();
   setFields(opening.date, observation.initial.time);

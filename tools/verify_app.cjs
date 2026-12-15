@@ -77,7 +77,7 @@ function startApp({ missingScript, mobile = false, fullscreen = false, reducedMo
     },
     translate(x, y) { this.x = x; this.y = y; },
     rotate(angle) { this.angle = angle; },
-    setTransform() {}, setLineDash() {}, fillRect() {}, strokeText() {}, rect() {}, clip() {}, closePath() {},
+    scale() {}, setTransform() {}, setLineDash() {}, fillRect() {}, strokeText() {}, rect() {}, clip() {}, closePath() {},
   };
   function element(id) {
     if (!elements.has(id)) {

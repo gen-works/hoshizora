@@ -64,6 +64,7 @@ function test() {
     assert.match(top, /<link rel="canonical" href="https:\/\/gen-works\.github\.io\/hoshizora\/"/);
     assert.match(about, /<link rel="canonical" href="https:\/\/gen-works\.github\.io\/hoshizora\/about\/"/);
     assert.match(top, /<meta name="google-site-verification"/);
+    assert.doesNotMatch(top, /disc-review/);
     assert.doesNotMatch(top + about, /\bnoindex\b/);
     assert(!fs.existsSync(path.join(docs, "_headers")));
     assert(fs.existsSync(path.join(docs, "sitemap.xml")));
@@ -76,6 +77,7 @@ function test() {
     assert(read("_headers").includes(`Content-Security-Policy: ${applicationPolicy.split('"')[3]}\n`));
     for (const page of ["index.html", "about/index.html", "privacy.html", "404.html"]) {
       const html = read(page);
+      assert.equal(html.includes('id="disc-review"'), page === "index.html");
       assert.match(html, /<meta name="robots" content="noindex, nofollow">/);
       assert.match(html, /開発プレビュー.*PR #42/);
       assert.match(html, new RegExp(env.COMMIT_REF));

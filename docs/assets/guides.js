@@ -50,12 +50,13 @@ globalThis.SkyGuides = (() => {
     const padding = 3;
     const box = { width: textWidth + 2 * padding, height: 17 };
     if (box.width > width - 4 || box.height > height - 4) return null;
-    const x = centered ? point.x - box.width / 2 : point.x + 7;
+    const gap = Math.max(7, (point.radius || 0) + 2);
+    const x = centered ? point.x - box.width / 2 : point.x + gap;
     const candidates = [
       [x, point.y - box.height / 2],
-      [point.x - box.width - 7, point.y - box.height / 2],
-      [point.x - box.width / 2, point.y - box.height - 5],
-      [point.x - box.width / 2, point.y + 5],
+      [point.x - box.width - gap, point.y - box.height / 2],
+      [point.x - box.width / 2, point.y - box.height - gap + 2],
+      [point.x - box.width / 2, point.y + gap - 2],
     ];
     for (const [left, top] of candidates) {
       const rect = {

@@ -63,3 +63,45 @@ const draw = (az, fn) => {
 assert(draw(0, full) > draw(180, full));
 assert.equal(draw(0, light(0, 50)), 0);
 console.log("PASS: moonlight follows phase, altitude, separation and twilight independently of disc size.");
+
+const tokyo = locations.tokyo;
+const viewer = NightSky.createObserver(tokyo.latitude, tokyo.longitude);
+const bodiesAt = SolarSystem.create();
+const samples = ["2026-09-27T01:49:32", "2026-03-21T18:30:00", "2026-10-29T03:04:11", "2025-03-18T01:38:00",
+  "2026-01-04T12:00:00", "2026-07-07T12:00:00"].map(s => Date.parse(s + "+09:00"));
+const bodies = samples.map(t => bodiesAt(t, viewer));
+assert(bodies[0][1].illuminated > 0.999 && bodies[1][1].illuminated < 0.08);
+for (const kind of [0, 1]) {
+  const t = samples[kind + 2];
+  const apsis = A.SearchLunarApsis(new Date(t - 2 * 86400000));
+  assert.equal(apsis.kind, kind);
+  assert(Math.abs(apsis.time.date.getTime() - t) < 1000);
+}
+let maxError = 0;
+for (const [w, h] of [[356, 430], [730, 640], [1190, 529]]) {
+  for (const scale of [1, 3, 4]) {
+    const radius = body => {
+      const camera = SkyView.camera(NightSky.horizontalCoordinates(body.vector), w, h);
+      const projected = SolarSystem.discGeometry(body, camera, scale);
+      assert(Math.abs(projected.radius - scale * camera.focal * Math.tan(body.angularRadius)) < 1e-10);
+      assert.equal(SolarSystem.discGeometry(body, camera, "legacy").radius, body.key === "Sun" ? 6 : 7);
+      return projected.radius;
+    };
+    for (const [a, b] of [...bodies.map(pair => pair.slice(0, 2)), [bodies[2][1], bodies[3][1]], [bodies[4][0], bodies[5][0]]]) {
+      const error = Math.abs((radius(a) / radius(b)) / (a.angularRadius / b.angularRadius) - 1);
+      maxError = Math.max(maxError, error);
+      assert(error < 0.01);
+    }
+    assert(radius(bodies[2][1]) > radius(bodies[3][1]));
+    assert(radius(bodies[4][0]) > radius(bodies[5][0]));
+    // Compare the radial diameter to independently projected limb endpoints.
+    const theta = Math.PI / 6;
+    const body = { ...bodies[0][1], vector: { x: Math.cos(theta), y: -Math.sin(theta), z: 0 } };
+    const cam = SkyView.camera(SkyView.orientation(0, 0), w, h);
+    const limb = a => SkyView.point(Math.cos(a), -Math.sin(a), 0, cam).x;
+    const exact = limb(theta + body.angularRadius) - limb(theta - body.angularRadius);
+    const projected = SolarSystem.discGeometry(body, cam, scale);
+    assert(Math.abs(2 * projected.radius * projected.stretch / (scale * exact) - 1) < 0.0001);
+  }
+}
+console.log("PASS: lunar apsides, Sun/Moon sizes, off-axis limbs. Max ratio error %:", maxError * 100);
