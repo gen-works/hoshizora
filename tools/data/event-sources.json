@@ -1,0 +1,20 @@
+{
+  "imo2027": {
+    "title": "IMO Meteor Shower Calendar 2027",
+    "url": "https://www.imo.net/files/data/calendar/cal2027.pdf",
+    "published": "2026-07-06",
+    "retrieved": "2026-12-15",
+    "terms": "https://www.imo.net/about/using-imo-data/",
+    "credit": "Source: International Meteor Organization (IMO) – www.imo.net",
+    "reuse": "数値の抜粋のみ。出典表示時に https://www.imo.net へのリンクと版を付け、加工を明記。全データの再配布、ロゴ、記事、火球報告は含めない。"
+  },
+  "horizons": {
+    "title": "JPL Horizons Observer Table",
+    "url": "https://ssd.jpl.nasa.gov/horizons/app.html",
+    "published": null,
+    "retrieved": "2026-12-15",
+    "terms": "https://ssd.jpl.nasa.gov/faq.html",
+    "credit": "NASA/JPL Solar System Dynamics",
+    "reuse": "提供データはパブリックドメイン。資料名・取得日・URL・加工方法を記載。公認を示唆しない。取得時は https://ssd-api.jpl.nasa.gov/doc/ に従う。"
+  }
+}

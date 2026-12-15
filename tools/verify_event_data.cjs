@@ -1,0 +1,141 @@
+"use strict";
+
+// Offline master contract. Nothing in tools/data is served by Pages or Netlify.
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+require("../docs/assets/locations.js");
+require("../docs/assets/observation.js");
+const { locations, fieldValues, withinBounds } = globalThis.Observation;
+const read = name => JSON.parse(fs.readFileSync(path.join(__dirname, "data", name + ".json"), "utf8"));
+const id = s => assert(typeof s === "string" && /^[a-z0-9_-]+$/i.test(s), "invalid ID");
+const nonempty = s => assert(typeof s === "string" && s.trim(), "missing text");
+const num = (n, lo, hi) => assert(Number.isFinite(n) && n >= lo && n <= hi, "out of range");
+const angle = n => { num(n, 0, 360); assert(n < 360); };
+function instant(s) {
+  const ms = Date.parse(s);
+  assert(Number.isFinite(ms) && new Date(ms).toISOString() === s, "expected canonical UTC");
+  return ms;
+}
+const date = s => instant(s + "T00:00:00.000Z");
+function unique(rows, keys) {
+  const seen = new Set();
+  for (const row of rows) {
+    const key = keys.map(k => row[k]).join("/");
+    assert(!seen.has(key), "duplicate " + key);
+    seen.add(key);
+  }
+  return seen;
+}
+function validate({ sources, showers, annual, comets, events }) {
+  for (const [key, source] of Object.entries(sources)) {
+    id(key);
+    for (const field of ["title", "credit", "reuse"]) nonempty(source[field]);
+    for (const field of ["url", "terms"]) assert.equal(new URL(source[field]).protocol, "https:");
+    const retrieved = date(source.retrieved);
+    if (source.published !== null) assert(date(source.published) <= retrieved);
+  }
+  const groups = unique(showers, ["showerId"]);
+  unique(annual, ["showerId", "year", "peakId", "revision"]);
+  const returns = unique(comets, ["cometId", "apparitionId"]);
+  unique(events, ["eventId"]);
+  for (const row of [...showers, ...annual, ...comets, ...events]) {
+    assert.equal(row.approved, true, "unapproved data");
+    // A row default may be overridden by field, e.g. measured time and estimated brightness.
+    for (const field of Object.keys(row).filter(k => !["origin", "approved"].includes(k))) {
+      const meta = row.origin[field] ?? row.origin.default;
+      assert(Object.hasOwn(sources, meta.source), "unknown source");
+      assert(["observed", "forecast", "standard", "effect", "calculated"].includes(meta.kind));
+      nonempty(meta.unit);
+      nonempty(meta.method);
+      if (row[field] === null) nonempty(row.origin[field]?.reason);
+    }
+  }
+  for (const s of showers) {
+    id(s.showerId);
+    for (const v of [s.startDeg, s.peakDeg, s.endDeg, s.raDeg]) angle(v);
+    assert((s.peakDeg - s.startDeg + 360) % 360 <= (s.endDeg - s.startDeg + 360) % 360);
+    assert(s.startDeg !== s.endDeg);
+    num(s.decDeg, -90, 90);
+    num(s.speedKmS, 0, 100);
+    num(s.zhr, 0, Number.MAX_VALUE);
+    for (const field of ["equinox", "radiantFrame", "curve", "features"]) nonempty(s[field]);
+  }
+  for (const a of annual) {
+    assert(groups.has(a.showerId));
+    id(a.peakId); id(a.revision);
+    assert(Number.isInteger(a.year)); num(a.year, 1900, 2100);
+    const peak = instant(a.peakUtc);
+    assert.equal(new Date(peak).getUTCFullYear(), a.year);
+    assert(instant(a.fromUtc) <= peak && peak < instant(a.untilUtc));
+    for (const rate of [a.hr, a.zhr]) if (rate !== null) num(rate, 0, Number.MAX_VALUE);
+    assert(a.hr !== null || a.zhr !== null);
+    nonempty(a.conditions);
+    assert(a.fields.length && a.fields.every(k => ["peakUtc", "hr", "zhr"].includes(k) && a[k] !== null));
+  }
+  for (const c of comets) {
+    id(c.cometId); id(c.apparitionId);
+    for (const key of ["solution", "frame", "timeScale", "tail"]) nonempty(c[key]);
+    const first = instant(c.fromUtc), last = instant(c.untilUtc);
+    assert(first < last && c.samples.length >= 2);
+    num(c.maxGapSeconds, 1, 86400);
+    let prior;
+    for (const [utc, ra, dec, au] of c.samples) {
+      const t = instant(utc);
+      assert(t >= first && t <= last);
+      if (prior !== undefined) assert(t > prior && t - prior <= 1000 * c.maxGapSeconds);
+      prior = t;
+      angle(ra); num(dec, -90, 90); num(au, Number.MIN_VALUE, Number.MAX_VALUE);
+    }
+    assert(instant(c.samples[0][0]) === first && prior === last);
+    if (c.magnitude !== null) num(c.magnitude, -40, 100);
+  }
+  for (const e of events) {
+    id(e.eventId);
+    assert(["annual", "special"].includes(e.kind)); nonempty(e.description);
+    const comet = comets.find(c => c.cometId + "/" + c.apparitionId === e.target);
+    assert(groups.has(e.target) || returns.has(e.target), "unknown target");
+    num(e.recommendations.length, 1, 3);
+    unique(e.recommendations, ["locationId"]);
+    for (const r of e.recommendations) {
+      assert(Object.hasOwn(locations, r.locationId));
+      const t = instant(r.utc);
+      assert(withinBounds(fieldValues(t, locations[r.locationId].timeZone).date));
+      if (comet) assert(instant(comet.fromUtc) <= t && t <= instant(comet.untilUtc));
+      angle(r.azDeg); num(r.altDeg, 0, 90); nonempty(r.reason);
+    }
+  }
+}
+validate({ sources: read("event-sources"), showers: read("showers"), annual: read("shower-years"),
+  comets: read("comets"), events: read("events") });
+
+// Only synthetic records exercise the contract in A. Never ship fixture values.
+const meta = { source: "fixture", kind: "standard", unit: "see field suffix", method: "test" };
+const base = { approved: true, origin: { default: meta } };
+const fromUtc = "2000-01-01T00:00:00.000Z", untilUtc = "2000-01-01T01:00:00.000Z";
+const sample = {
+  sources: { fixture: { title: "Test", credit: "Test", reuse: "Test only", published: null,
+    retrieved: "2000-01-01", url: "https://example.org", terms: "https://example.org" } },
+  showers: [{ ...base, showerId: "a", startDeg: 355, peakDeg: 1, endDeg: 20, raDeg: 11, decDeg: -21,
+    equinox: "J2000", radiantFrame: "EQJ", speedKmS: 20, zhr: 10, curve: "test", features: "test" }],
+  annual: [{ ...base, showerId: "a", peakId: "p", revision: "r", year: 2000, fromUtc, untilUtc,
+    peakUtc: fromUtc, hr: 8, zhr: 10, fields: ["hr"], conditions: "test" }],
+  comets: [{ ...base, cometId: "b", apparitionId: "c", solution: "test", frame: "ICRF", timeScale: "UTC",
+    fromUtc, untilUtc, samples: [[fromUtc, 359, 10, 1], [untilUtc, 1, 10, 1]], maxGapSeconds: 3600,
+    magnitude: null, origin: { default: meta, magnitude: { ...meta, reason: "missing" } }, tail: "test" }],
+  events: [{ ...base, eventId: "d", kind: "special", target: "b/c", description: "test",
+    recommendations: [{ locationId: "naha", utc: fromUtc, azDeg: 0, altDeg: 88, reason: "test" }] }],
+};
+validate(sample);
+for (const change of [
+  d => d.showers.push(d.showers[0]), d => d.showers[0].decDeg = NaN, d => d.showers[0].peakDeg = 200,
+  d => d.annual[0].year = 2101, d => d.annual[0].peakUtc = untilUtc, d => d.annual[0].approved = false,
+  d => d.events[0].recommendations[0].locationId = "unknown", d => d.events[0].target = "unknown",
+  d => d.comets[0].maxGapSeconds = 60, d => delete d.comets[0].origin.magnitude,
+  d => d.sources.fixture.reuse = "", d => d.showers[0].origin.default.source = "missing",
+]) {
+  const bad = structuredClone(sample);
+  change(bad);
+  assert.throws(() => validate(bad));
+}
+console.log("PASS: four offline masters, provenance, missing data and 12 invalid fixtures.");
