@@ -48,6 +48,7 @@
   const linesInput = element("show-lines");
   const constellationsInput = element("show-constellations");
   const starsInput = element("show-stars");
+  const polesInput = element("show-poles");
   const bodiesInput = element("show-bodies");
   const controls = [playButton, resetButton, nowButton, tonightButton, speedInput, modeButton, ...shortcuts,
     element("observation-fields"), element("guide-fields")];
@@ -196,7 +197,7 @@
     context.lineWidth = 3;
     context.lineJoin = "round";
     context.strokeStyle = "#091528";
-    context.fillStyle = isConstellation ? "#91cff2" : kind === "body" ? "#fff0c8" : "#e0ebfc";
+    context.fillStyle = isConstellation ? "#91cff2" : kind === "pole" ? "#94e4d4" : kind === "body" ? "#fff0c8" : "#e0ebfc";
     for (const { text, point, opacity } of items) {
       const position = guides.placeLabel(point, context.measureText(text).width,
         width, height, occupied, isConstellation);
@@ -206,6 +207,36 @@
       context.fillText(text, position.x, position.y);
     }
     context.globalAlpha = 1;
+  }
+
+  function drawPoles(camera, occupied, polaris) {
+    if (!polesInput.checked) return;
+    const poles = view.celestialPoles(place.latitude, camera);
+    const names = [];
+    for (const { key, point } of poles) {
+      const { x, y } = point;
+      const close = polaris && Math.hypot(polaris.x - x, polaris.y - y) < 9;
+      // Leave the centre open near Polaris. Stars are drawn on top.
+      const gap = close ? 2 : 0;
+      const arm = close ? 5 : 4;
+      context.beginPath();
+      for (const dx of [-1, 1]) {
+        for (const dy of [-1, 1]) {
+          context.moveTo(x + gap * dx, y + gap * dy);
+          context.lineTo(x + arm * dx, y + arm * dy);
+        }
+      }
+      context.strokeStyle = "rgba(4,20,39,.8)";
+      context.lineWidth = 3;
+      context.stroke();
+      context.strokeStyle = "#94e4d4";
+      context.lineWidth = 1.2;
+      context.stroke();
+      occupied.push({ x: x - arm, y: y - arm, width: 2 * arm, height: 2 * arm });
+      if (close) occupied.push({ x: polaris.x - 3, y: polaris.y - 3, width: 6, height: 6 });
+      names.push({ text: labels.poles[key], point, opacity: 1 });
+    }
+    drawLabels(names, camera.width, camera.height, occupied, "pole");
   }
 
   function drawDisc(body, point, camera, opacity, daylight) {
@@ -382,6 +413,9 @@
       context.globalAlpha = 1;
     }
 
+    const taken = occupied.slice();
+    const polaris = visibleStars.find(({ star }) => star.name === "Polaris");
+    drawPoles(camera, taken, polaris?.point);
     const starLabels = [];
     for (const { star, point, opacity } of visibleStars) {
       if (!air.dark) context.globalAlpha = opacity;
@@ -391,7 +425,6 @@
     context.globalAlpha = 1;
     const bodyLabels = drawBodies(bodies, camera, air);
     if (starLabels.length || constellationLabels.length || bodyLabels.length) {
-      const taken = occupied.slice();
       drawLabels(bodyLabels, width, height, taken, "body");
       drawLabels(starLabels.reverse(), width, height, taken, "star");
       drawLabels(constellationLabels.sort((a, b) => b.length - a.length), width, height, taken, "constellation");
@@ -795,7 +828,7 @@
   document.addEventListener("visibilitychange", syncAfterReturn);
   window.addEventListener("pageshow", syncAfterReturn);
 
-  for (const input of [linesInput, constellationsInput, starsInput, bodiesInput]) {
+  for (const input of [linesInput, constellationsInput, starsInput, bodiesInput, polesInput]) {
     let checked = input.checked;
     input.addEventListener("change", () => {
       if (checked === input.checked) return;

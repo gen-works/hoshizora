@@ -37,6 +37,7 @@ globalThis.HoshizoraJapanese = {
     south_pole: ["南極点"],
   },
   bodies: { Sun: "太陽", Moon: "月", Mercury: "水星", Venus: "金星", Mars: "火星", Jupiter: "木星", Saturn: "土星" },
+  poles: { north: "天の北極", south: "天の南極" },
   skyStates: {
     day: "昼", civil: "市民薄明", nautical: "航海薄明", astronomical: "天文薄明", night: "夜",
     polarDay: "白夜", polarNight: "極夜",

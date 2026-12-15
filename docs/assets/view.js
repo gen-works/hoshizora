@@ -66,6 +66,19 @@ globalThis.SkyView = (() => {
     return screen(oriented.x, oriented.y, depth, camera);
   }
 
+  // Local horizontal axes are north, west, up. Earth's rotation axis
+  // is fixed in this frame, including at the zenith (no azimuth needed).
+  function celestialPoles(latitude, camera) {
+    const phi = latitude * radians;
+    const results = [];
+    for (const sign of [1, -1]) {
+      if (sign * latitude < 0) continue;
+      const position = point(sign * Math.cos(phi), 0, sign * Math.sin(phi), camera);
+      if (position) results.push({ key: sign === 1 ? "north" : "south", point: position });
+    }
+    return results;
+  }
+
   function clipLine(a, b, camera) {
     // Positive combinations of two star vectors trace their minor great-circle arc.
     // Clip that arc against the horizon and camera frustum before perspective division.
@@ -97,5 +110,5 @@ globalThis.SkyView = (() => {
   }
 
   return { initial, wrap, orientation, polarBearing, interpolate, drag,
-    camera, toCamera, point, clipLine, horizon };
+    camera, toCamera, point, celestialPoles, clipLine, horizon };
 })();

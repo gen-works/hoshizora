@@ -452,3 +452,4 @@ body.is-immersive { overflow: hidden; }
   .analytics-consent { display: grid; padding: 11px 12px; }
   .analytics-choices { width: 100%; }
 }
+.pole-key { color: #94e4d4; line-height: 9px; font-size: 1rem; }

@@ -158,3 +158,23 @@ for (const [city, date] of [
 }
 assert(maxError < 0.0001);
 console.log(`PASS: perspective, real north seam, horizon clipping, zenith, polar rotation, and 30-second interpolation (max ${maxError.toFixed(8)}°).`);
+
+for (const latitude of [-90, -44, -0.001, 0, 0.001, 26, 90]) {
+  for (const sign of [1, -1]) {
+    const camera = view.camera(view.orientation(sign > 0 ? 0 : 180, Math.abs(latitude)), 820, 470);
+    const marks = view.celestialPoles(latitude, camera).filter(p => p.key === (sign > 0 ? "north" : "south"));
+    assert.equal(marks.length, sign * latitude >= 0 ? 1 : 0);
+    if (!marks.length) continue;
+    const { x, y } = marks[0].point;
+    assert(Math.hypot(x - 410, y - 235) < 1e-6);
+    const A = context.Astronomy;
+    for (const year of [1900, 2000, 2100]) {
+      const t = sky.observingFrame(Date.UTC(year, 5, 21), observer).time;
+      const rot = A.Rotation_EQD_HOR(t, sky.createObserver(latitude, 132));
+      const v = A.RotateVector(rot, new A.Vector(0, 0, sign, t));
+      const point = view.point(v.x, v.y, v.z, camera);
+      assert(Math.hypot(x - point.x, y - point.y) < 0.5);
+    }
+  }
+}
+console.log("PASS: true poles at equator, both hemispheres and zenith, 1900/2000/2100.");

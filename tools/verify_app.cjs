@@ -765,4 +765,19 @@ for (const file of ["assets/hyg-v4.1-stars.js", "assets/guide-data.js", "assets/
   assert.equal(missing.element("toggle-play").disabled, true);
   assert.equal(missing.points().length, 0);
 }
-console.log("PASS: real data, 4 independent guides, animation regression, 5 speeds, pause and reset, 5 cities, 1900–2100 dates, DST, pointer input, fullscreen/viewport immersion, responsive drawing, daytime Sun/Moon, planets and independent body labels, and missing data.");
+console.log("PASS: real data, 5 independent guides, animation regression, 5 speeds, pause and reset, 5 cities, 1900–2100 dates, DST, pointer input, fullscreen/viewport immersion, responsive drawing, daytime Sun/Moon, planets and independent body labels, and missing data.");
+
+const north = startApp({ inspectEvents: true, reducedMotion: true });
+north.element("toggle-play").click();
+north.element("look-north").click();
+north.advance(60);
+const mark = north.labels().find(item => item.text === "天の北極");
+const polaris = north.labels().find(item => item.text === "北極星");
+assert(mark && polaris);
+assert(Math.abs(mark.y - polaris.y) >= 17 || Math.abs(mark.x - polaris.x) > 44);
+const beforeToggle = north.points();
+north.element("show-poles").checked = false;
+north.element("show-poles").change();
+assert.deepEqual(north.points(), beforeToggle);
+assert(!north.labels().some(item => item.text === "天の北極"));
+assert.deepEqual(north.events.at(-1), ["guide_toggle"]);
