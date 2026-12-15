@@ -77,9 +77,18 @@ for (const kind of [0, 1]) {
   assert.equal(apsis.kind, kind);
   assert(Math.abs(apsis.time.date.getTime() - t) < 1000);
 }
+assert.equal(SolarSystem.adaptiveDiscScale(260), 6);
+assert.equal(SolarSystem.adaptiveDiscScale(390), 5);
+assert.equal(SolarSystem.adaptiveDiscScale(520), 4);
+for (let edge = 150; edge <= 1200; edge++) {
+  const value = SolarSystem.adaptiveDiscScale(edge);
+  const next = SolarSystem.adaptiveDiscScale(edge + 1);
+  assert(value >= 4 && value <= 6 && value >= next && value - next < 0.012);
+  assert(edge * value <= (edge + 1) * next, "growing the plot must never shrink a disc");
+}
 let maxError = 0;
 for (const [w, h] of [[356, 430], [730, 640], [1190, 529]]) {
-  for (const scale of [1, 3, 4]) {
+  for (const scale of [1, 3, 4, 5, 6, SolarSystem.adaptiveDiscScale(Math.min(w, h))]) {
     const radius = body => {
       const camera = SkyView.camera(NightSky.horizontalCoordinates(body.vector), w, h);
       const projected = SolarSystem.discGeometry(body, camera, scale);

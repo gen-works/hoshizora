@@ -86,6 +86,13 @@ globalThis.SolarSystem = (() => {
     };
   }
 
+  // Preview candidate only. Ease in CSS pixels with flat endpoints so that
+  // crossing either limit never causes a size jump. Both discs use one value.
+  function adaptiveDiscScale(shortEdge) {
+    const t = clamp((520 - shortEdge) / (520 - 260), 0, 1);
+    return 4 + 2 * t * t * (3 - 2 * t);
+  }
+
   // Project the angular limb in the tangent plane. Perspective stretches
   // the radial axis by another 1/depth away from the optical centre.
   function discGeometry(body, camera, mode) {
@@ -130,5 +137,5 @@ globalThis.SolarSystem = (() => {
     context.restore();
   }
 
-  return { observe, describe, create, discGeometry, lightAngle, phaseEdge, litDisc };
+  return { observe, describe, create, adaptiveDiscScale, discGeometry, lightAngle, phaseEdge, litDisc };
 })();

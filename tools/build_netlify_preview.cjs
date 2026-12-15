@@ -32,22 +32,37 @@ const comparison = `<section id="disc-review" aria-label="開発用の描画比�
         <option data-body="Sun" value="2026-07-07T12:00:00+09:00">太陽（7月）</option>
       </select>
       <div role="group" aria-label="太陽・月の描画サイズ">
-        <button type="button" data-scale="legacy" aria-pressed="false">現行</button>
-        <button type="button" data-scale="1" aria-pressed="true">1倍</button>
-        <button type="button" data-scale="3" aria-pressed="false">3倍</button>
-        <button type="button" data-scale="4" aria-pressed="false">4倍</button>
+        <button type="button" data-scale="4" aria-pressed="true">4倍</button>
+        <button type="button" data-scale="5" aria-pressed="false">5倍</button>
+        <button type="button" data-scale="6" aria-pressed="false">6倍</button>
+        <button type="button" data-scale="auto" aria-pressed="false">自動（仮）</button>
       </div>
+      <div role="group" aria-label="前回の比較サイズ">
+        <button type="button" data-scale="legacy" aria-pressed="false">現行</button>
+        <button type="button" data-scale="1" aria-pressed="false">1倍</button>
+        <button type="button" data-scale="3" aria-pressed="false">3倍</button>
+      </div>
+      <output aria-label="星空の短辺と日月の表示倍率"></output>
       <small>太陽・月の比較用 · 操作で一時停止</small>
     </section>`;
 const previewStyle = `
 #disc-review, #disc-review div { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
 #disc-review { margin:0 0 14px; gap:8px 15px; }
+#disc-review output { font-size:.8125rem; color:#9ee4db; font-variant-numeric:tabular-nums; }
 #disc-review small { color:#b6c9df; font-size:.75rem; }
 #disc-review button, #disc-review select {
   color:#deebff; border:1px solid #385575; background:#122137; border-radius:8px;
-  min-height:40px; padding:5px 12px; font-size:.875rem; cursor:pointer;
+  min-height:44px; padding:5px 10px; font-size:.875rem; cursor:pointer;
 }
 #disc-review button[aria-pressed=true] { background:#b3e9de; color:#10202a; }
+@media (max-width:540px) {
+  #disc-review { gap:6px 10px; }
+  #disc-review div:first-of-type { width:100%; }
+  #disc-review div:first-of-type button { flex:1 0 auto; padding-inline:4px; }
+  #disc-review div:last-of-type button { padding-inline:8px; }
+  #disc-review output { font-size:.75rem; }
+  #disc-review small { display:none; }
+}
 .is-immersive #disc-review { display:none; }
 .development-preview {
   margin: 0;

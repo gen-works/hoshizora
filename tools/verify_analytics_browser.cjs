@@ -186,6 +186,10 @@ async function test(browser, viewport, mobile, query, campaign = {}, preview) {
     assert.equal(page.url(), live);
     assert.equal(await page.evaluate(() => document.referrer), safeOrigin);
     assert.equal(await page.evaluate(() => sessionStorage.length), 0);
+    if (preview) {
+      await page.selectOption("#disc-case", { label: "三日月" });
+      for (const scale of ["5", "6", "auto", "4"]) await page.click('[data-scale="' + scale + '"]');
+    }
     await Promise.all([hit("speed_change"), page.locator("#speed").selectOption("120")]);
     await page.locator("#speed").selectOption("120");
     await Promise.all([hit("date_change"), page.locator("#date").fill("2030-03-20")]);
