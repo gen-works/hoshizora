@@ -121,6 +121,7 @@ h1 { margin: 0; font-size: clamp(1.5rem, 3vw, 2.05rem); line-height: 1.25; lette
   border-radius: 12px;
   background: var(--panel);
 }
+.sky-state { color: var(--accent); font-size: .76rem; letter-spacing: .07em; }
 .clock-label { margin-bottom: 3px; color: var(--muted); font-size: .74rem; letter-spacing: .08em; }
 .timezone { white-space: nowrap; margin-left: 5px; color: var(--accent); font-size: .65rem; }
 .clock time { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 13px; }

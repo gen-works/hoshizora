@@ -8,6 +8,7 @@
   const view = globalThis.SkyView;
   const frames = globalThis.SkyFrames;
   const solar = globalThis.SolarSystem;
+  const conditions = globalThis.SkyConditions;
   const atmosphere = globalThis.Atmosphere;
   const guideData = globalThis.SKY_GUIDE_DATA;
   const record = globalThis.HoshizoraAnalytics?.record ?? (() => {});
@@ -52,7 +53,7 @@
     element("observation-fields"), element("guide-fields")];
 
   let failed = false;
-  if (!globalThis.Astronomy || !sky || !observation || !labels || !view || !frames || !guides || !guideData || !solar || !atmosphere ||
+  if (!globalThis.Astronomy || !sky || !observation || !labels || !view || !frames || !guides || !guideData || !solar || !conditions || !atmosphere ||
       !Array.isArray(globalThis.HYG_STARS) || !globalThis.HYG_STARS.length) {
     showError(labels?.missingData ?? "ZIP全体を展開したフォルダから開いてください。");
     return;
@@ -90,6 +91,8 @@
   const endpoint = allStars.map(({ id }) => endpointIds.has(id));
   const positionsAt = frames.create(allStars);
   const bodiesAt = solar.create();
+  const classifyDay = conditions.createDayClassifier();
+  const stateLabel = element("sky-state");
   const drawSky = atmosphere.createPainter(document.createElement("canvas"));
   let place = observation.readLocation();
   let orientation = place.kind === "pole"
@@ -323,6 +326,10 @@
     const bodies = bodiesAt(milliseconds, observer);
     const sun = bodies[0];
     const air = atmosphere.skyState(sun);
+    const daily = classifyDay(milliseconds, place, observer);
+    const stage = labels.skyStates[conditions.twilight(sun.altitude)];
+    const status = daily ? stage + " · " + labels.skyStates[daily] : stage;
+    if (stateLabel.textContent !== status) stateLabel.textContent = status;
     drawSky(context, camera, air);
     drawHorizon(camera, air.daylight);
 

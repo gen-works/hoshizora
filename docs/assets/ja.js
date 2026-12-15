@@ -37,6 +37,10 @@ globalThis.HoshizoraJapanese = {
     south_pole: ["南極点"],
   },
   bodies: { Sun: "太陽", Moon: "月", Mercury: "水星", Venus: "金星", Mars: "火星", Jupiter: "木星", Saturn: "土星" },
+  skyStates: {
+    day: "昼", civil: "市民薄明", nautical: "航海薄明", astronomical: "天文薄明", night: "夜",
+    polarDay: "白夜", polarNight: "極夜",
+  },
   missingData: "恒星・星座・観測地点・天体計算のデータを読み込めませんでした。ZIP全体を展開したフォルダから開いてください。",
   noCanvas: "このブラウザでは Canvas を利用できません。",
   drawFailed: "星空の計算または描画に失敗しました。ページを開き直してください。",
