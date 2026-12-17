@@ -86,23 +86,13 @@ globalThis.SolarSystem = (() => {
     };
   }
 
-  // Preview candidate only. Ease in CSS pixels with flat endpoints so that
-  // crossing either limit never causes a size jump. Both discs use one value.
-  function adaptiveDiscScale(shortEdge) {
-    const t = clamp((520 - shortEdge) / (520 - 260), 0, 1);
-    return 4 + 2 * t * t * (3 - 2 * t);
-  }
-
-  // Project the angular limb in the tangent plane. Perspective stretches
-  // the radial axis by another 1/depth away from the optical centre.
-  function discGeometry(body, camera, mode) {
+  // Project the angular limb in the tangent plane, then magnify both discs
+  // by the same factor. Perspective stretches the radial axis off-centre.
+  function discGeometry(body, camera) {
     const { x, y, z } = body.vector;
     const center = view.toCamera(x, y, z, camera);
-    const pixels = camera.focal * Math.tan(body.angularRadius) / center.depth;
-    if (mode === "legacy") {
-      return { radius: Math.min(17, Math.max(body.key === "Sun" ? 6 : 7, pixels)), stretch: 1, rotation: 0 };
-    }
-    return { radius: pixels * mode, stretch: 1 / center.depth, rotation: Math.atan2(-center.y, center.x) };
+    const radius = 3 * camera.focal * Math.tan(body.angularRadius) / center.depth;
+    return { radius, stretch: 1 / center.depth, rotation: Math.atan2(-center.y, center.x) };
   }
 
   function lightAngle(moon, camera) {
@@ -137,5 +127,5 @@ globalThis.SolarSystem = (() => {
     context.restore();
   }
 
-  return { observe, describe, create, adaptiveDiscScale, discGeometry, lightAngle, phaseEdge, litDisc };
+  return { observe, describe, create, discGeometry, lightAngle, phaseEdge, litDisc };
 })();

@@ -59,9 +59,13 @@ function startApp({ missingScript, mobile = false, fullscreen = false, reducedMo
     },
     fillText(text, x, y) { labels.push({ text, x, y, style: this.fillStyle }); },
     measureText: (label) => ({ width: 11 * label.length }),
-    createRadialGradient: (x, y, inner, cx, cy, reach) => ({ x, y, cx, cy, reach, addColorStop() {} }),
+    createRadialGradient(x, y, inner, cx, cy, reach) {
+      return { x, y, cx, cy, reach, addColorStop(position, color) {
+        if (position === 0) this.moonlight = color.startsWith("rgba(108, 150, 198,");
+      } };
+    },
     fillRect(left, top, w, h) {
-      if (typeof this.fillStyle === "object") halo = { ...this.fillStyle, left, top, w, h };
+      if (typeof this.fillStyle === "object" && !this.fillStyle.moonlight) halo = { ...this.fillStyle, left, top, w, h };
     },
     beginPath() { pathSegments = []; arc = null; },
     moveTo(x, y) { pen = [x, y]; },

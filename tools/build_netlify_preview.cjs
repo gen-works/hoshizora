@@ -21,9 +21,9 @@ const prNumber = /^[1-9][0-9]{0,9}$/;
 const robots = '<meta name="robots" content="noindex, nofollow">';
 const noScriptPolicy = "default-src 'none'; base-uri 'none'; form-action 'none'";
 const headers = "/*\n  X-Robots-Tag: noindex, nofollow\n  Referrer-Policy: no-referrer\n";
-const comparison = `<section id="disc-review" aria-label="開発用の描画比較">
+const discReview = `<section id="disc-review" aria-label="太陽・月の確認条件">
       <select id="disc-case" aria-label="東京で対象を中央に表示して一時停止">
-        <option value="">東京で比較する ▸ 条件を選択</option>
+        <option value="">東京で確認する ▸ 条件を選択</option>
         <option data-body="Moon" value="2026-09-27T01:49:32+09:00">満月</option>
         <option data-body="Moon" value="2026-03-21T18:30:00+09:00">三日月</option>
         <option data-body="Moon" value="2026-10-29T03:04:11+09:00">近地点</option>
@@ -31,37 +31,14 @@ const comparison = `<section id="disc-review" aria-label="開発用の描画比�
         <option data-body="Sun" value="2026-01-04T12:00:00+09:00">太陽（1月）</option>
         <option data-body="Sun" value="2026-07-07T12:00:00+09:00">太陽（7月）</option>
       </select>
-      <div role="group" aria-label="太陽・月の描画サイズ">
-        <button type="button" data-scale="4" aria-pressed="true">4倍</button>
-        <button type="button" data-scale="5" aria-pressed="false">5倍</button>
-        <button type="button" data-scale="6" aria-pressed="false">6倍</button>
-        <button type="button" data-scale="auto" aria-pressed="false">自動（仮）</button>
-      </div>
-      <div role="group" aria-label="前回の比較サイズ">
-        <button type="button" data-scale="legacy" aria-pressed="false">現行</button>
-        <button type="button" data-scale="1" aria-pressed="false">1倍</button>
-        <button type="button" data-scale="3" aria-pressed="false">3倍</button>
-      </div>
-      <output aria-label="星空の短辺と日月の表示倍率"></output>
-      <small>太陽・月の比較用 · 操作で一時停止</small>
+      <small>太陽・月は3倍表示 · 条件を選ぶと一時停止</small>
     </section>`;
 const previewStyle = `
-#disc-review, #disc-review div { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
-#disc-review { margin:0 0 14px; gap:8px 15px; }
-#disc-review output { font-size:.8125rem; color:#9ee4db; font-variant-numeric:tabular-nums; }
+#disc-review { display:flex; flex-wrap:wrap; align-items:center; margin:0 0 14px; gap:8px 15px; }
 #disc-review small { color:#b6c9df; font-size:.75rem; }
-#disc-review button, #disc-review select {
+#disc-review select {
   color:#deebff; border:1px solid #385575; background:#122137; border-radius:8px;
   min-height:44px; padding:5px 10px; font-size:.875rem; cursor:pointer;
-}
-#disc-review button[aria-pressed=true] { background:#b3e9de; color:#10202a; }
-@media (max-width:540px) {
-  #disc-review { gap:6px 10px; }
-  #disc-review div:first-of-type { width:100%; }
-  #disc-review div:first-of-type button { flex:1 0 auto; padding-inline:4px; }
-  #disc-review div:last-of-type button { padding-inline:8px; }
-  #disc-review output { font-size:.75rem; }
-  #disc-review small { display:none; }
 }
 .is-immersive #disc-review { display:none; }
 .development-preview {
@@ -208,7 +185,7 @@ function buildPreview(env = process.env, root = projectRoot) {
         let source = fs.readFileSync(path.join(docs, file), "utf8");
         if (file === "index.html") {
           const marker = '<figure class="sky-view"';
-          source = replaceOne(source, marker, comparison + "\n    " + marker);
+          source = replaceOne(source, marker, discReview + "\n    " + marker);
           const csp = source.match(/<meta http-equiv="Content-Security-Policy" content="([^"\r\n]+)">/);
           if (!csp) throw new Error("Cannot preserve the application Content Security Policy.");
           // Send the app policy before HTML to cover injected markup preceding the meta policy.

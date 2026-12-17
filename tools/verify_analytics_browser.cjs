@@ -188,7 +188,7 @@ async function test(browser, viewport, mobile, query, campaign = {}, preview) {
     assert.equal(await page.evaluate(() => sessionStorage.length), 0);
     if (preview) {
       await page.selectOption("#disc-case", { label: "三日月" });
-      for (const scale of ["5", "6", "auto", "4"]) await page.click('[data-scale="' + scale + '"]');
+      await page.selectOption("#disc-case", { label: "満月" });
     }
     await Promise.all([hit("speed_change"), page.locator("#speed").selectOption("120")]);
     await page.locator("#speed").selectOption("120");

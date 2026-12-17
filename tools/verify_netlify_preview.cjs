@@ -78,6 +78,7 @@ function test() {
     for (const page of ["index.html", "about/index.html", "privacy.html", "404.html"]) {
       const html = read(page);
       assert.equal(html.includes('id="disc-review"'), page === "index.html");
+      assert.doesNotMatch(html, /data-scale=/);
       assert.match(html, /<meta name="robots" content="noindex, nofollow">/);
       assert.match(html, /開発プレビュー.*PR #42/);
       assert.match(html, new RegExp(env.COMMIT_REF));

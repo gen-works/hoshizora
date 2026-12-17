@@ -42,27 +42,55 @@ console.log("PASS: five sky states, local days, grazing crossings, polar twiligh
 const air = globalThis.Atmosphere;
 const light = (illuminated, altitude, sun = -20, angularRadius = 0.004) =>
   air.moonlight(sun, { illuminated, altitude, angularRadius, vector: { x: 1, y: 0, z: 0 } });
-for (const fn of [light(1, -1), light(1, 0), light(0, 20), light(1, 20, 0)]) assert.equal(fn(1, 0, 0), 0);
-assert(light(1, 0.001)(1, 0, 0) < 1e-7);
+for (const effect of [light(1, -1), light(1, 0), light(0, 20), light(1, 20, 0)]) assert.equal(effect, null);
+assert(light(1, 0.001).haloAlpha < 1e-7);
 const full = light(1, 50);
-assert(full(1, 0, 0) > full(0, 1, 0) && full(0, 1, 0) > full(-1, 0, 0));
-assert.equal(full(1, 0, 0), light(1, 50, -20, 0.016)(1, 0, 0));
-for (const dim of [light(0.5, 50), light(1, 5), light(1, 50, -6)]) assert(dim(1, 0, 0) < full(1, 0, 0));
+assert(full.sample(1, 0, 0) > full.sample(0, 1, 0) && full.sample(0, 1, 0) > full.sample(-1, 0, 0));
+const differentDisc = light(1, 50, -20, 0.016);
+assert.equal(full.sample(1, 0, 0), differentDisc.sample(1, 0, 0));
+assert.equal(full.haloAlpha, differentDisc.haloAlpha);
+for (const dim of [light(0.5, 50), light(1, 5), light(1, 50, -6)]) {
+  assert(dim.sample(1, 0, 0) < full.sample(1, 0, 0));
+  assert(dim.haloAlpha < full.haloAlpha);
+}
+const broadPeak = (85 / 255) * full.sample(1, 0, 0);
+assert(Math.abs(broadPeak + (1 - broadPeak) * full.haloAlpha - (broadPeak + 0.075)) < 1e-12);
 assert.equal(air.litStarOpacity(1, 6.5, 0), 1);
-assert.equal(air.litStarOpacity(1, 6.5, full(1, 0, 0)), 0);
+assert.equal(air.litStarOpacity(1, 6.5, full.sample(1, 0, 0)), 0);
 assert(air.litStarOpacity(1, 1, 0.5) > air.litStarOpacity(1, 5, 0.5));
 let center;
 const paint = air.createMoonPainter({ getContext: () => ({
   createImageData: (w, h) => ({ data: new Uint8ClampedArray(4 * w * h), w, h }),
   putImageData: ({ data, w, h }) => { center = data[4 * (h/2 * w + w/2) + 3]; },
 }) });
-const draw = (az, fn) => {
-  paint({ drawImage() {} }, SkyView.camera(SkyView.orientation(az, 0), 390, 430), fn);
-  return center;
+const draw = (az, effect, width = 390) => {
+  const operations = [];
+  paint({
+    drawImage() { operations.push("sky"); },
+    createRadialGradient(x, y, inner, cx, cy, reach) {
+      const stops = [];
+      operations.push({ x, y, inner, cx, cy, reach, stops });
+      return { addColorStop(position, color) { stops.push([position, Number(color.split(", ").at(-1).slice(0, -1))]); } };
+    },
+    fillRect(x, y, w, h) { operations.push({ x, y, w, h }); },
+  }, SkyView.camera(SkyView.orientation(az, 0), width, 430), effect);
+  return { center, operations };
 };
-assert(draw(0, full) > draw(180, full));
-assert.equal(draw(0, light(0, 50)), 0);
-console.log("PASS: moonlight follows phase, altitude, separation and twilight independently of disc size.");
+const straight = draw(0, full);
+assert(straight.center > draw(180, full).center);
+assert.deepEqual(draw(180, full).operations, ["sky"]);
+const [background, halo, rect] = straight.operations;
+assert.equal(background, "sky");
+assert.equal(halo.x, 195);
+assert.equal(halo.y, 215);
+assert.deepEqual(halo.stops.map(([stop]) => stop), [0, 0.18, 0.5, 0.78, 1]);
+for (let i = 1; i < halo.stops.length; i++) assert(halo.stops[i][1] < halo.stops[i - 1][1]);
+assert.deepEqual(halo.stops, draw(0, full, 1000).operations[1].stops);
+assert.deepEqual(halo.stops, draw(0, differentDisc).operations[1].stops);
+assert(rect.w < 50 && rect.h < 50);
+assert.deepEqual(draw(0, light(0.05, 50)).operations, ["sky"]);
+assert.equal(draw(37, full).operations[2].x, 0, "a moon just outside the viewport still lights its edge");
+console.log("PASS: lunar phase, altitude and twilight tune one bounded halo independently of disc scale.");
 
 const tokyo = locations.tokyo;
 const viewer = NightSky.createObserver(tokyo.latitude, tokyo.longitude);
@@ -77,40 +105,28 @@ for (const kind of [0, 1]) {
   assert.equal(apsis.kind, kind);
   assert(Math.abs(apsis.time.date.getTime() - t) < 1000);
 }
-assert.equal(SolarSystem.adaptiveDiscScale(260), 6);
-assert.equal(SolarSystem.adaptiveDiscScale(390), 5);
-assert.equal(SolarSystem.adaptiveDiscScale(520), 4);
-for (let edge = 150; edge <= 1200; edge++) {
-  const value = SolarSystem.adaptiveDiscScale(edge);
-  const next = SolarSystem.adaptiveDiscScale(edge + 1);
-  assert(value >= 4 && value <= 6 && value >= next && value - next < 0.012);
-  assert(edge * value <= (edge + 1) * next, "growing the plot must never shrink a disc");
-}
 let maxError = 0;
 for (const [w, h] of [[356, 430], [730, 640], [1190, 529]]) {
-  for (const scale of [1, 3, 4, 5, 6, SolarSystem.adaptiveDiscScale(Math.min(w, h))]) {
-    const radius = body => {
-      const camera = SkyView.camera(NightSky.horizontalCoordinates(body.vector), w, h);
-      const projected = SolarSystem.discGeometry(body, camera, scale);
-      assert(Math.abs(projected.radius - scale * camera.focal * Math.tan(body.angularRadius)) < 1e-10);
-      assert.equal(SolarSystem.discGeometry(body, camera, "legacy").radius, body.key === "Sun" ? 6 : 7);
-      return projected.radius;
-    };
-    for (const [a, b] of [...bodies.map(pair => pair.slice(0, 2)), [bodies[2][1], bodies[3][1]], [bodies[4][0], bodies[5][0]]]) {
-      const error = Math.abs((radius(a) / radius(b)) / (a.angularRadius / b.angularRadius) - 1);
-      maxError = Math.max(maxError, error);
-      assert(error < 0.01);
-    }
-    assert(radius(bodies[2][1]) > radius(bodies[3][1]));
-    assert(radius(bodies[4][0]) > radius(bodies[5][0]));
-    // Compare the radial diameter to independently projected limb endpoints.
-    const theta = Math.PI / 6;
-    const body = { ...bodies[0][1], vector: { x: Math.cos(theta), y: -Math.sin(theta), z: 0 } };
-    const cam = SkyView.camera(SkyView.orientation(0, 0), w, h);
-    const limb = a => SkyView.point(Math.cos(a), -Math.sin(a), 0, cam).x;
-    const exact = limb(theta + body.angularRadius) - limb(theta - body.angularRadius);
-    const projected = SolarSystem.discGeometry(body, cam, scale);
-    assert(Math.abs(2 * projected.radius * projected.stretch / (scale * exact) - 1) < 0.0001);
+  const radius = body => {
+    const camera = SkyView.camera(NightSky.horizontalCoordinates(body.vector), w, h);
+    const projected = SolarSystem.discGeometry(body, camera);
+    assert(Math.abs(projected.radius - 3 * camera.focal * Math.tan(body.angularRadius)) < 1e-10);
+    return projected.radius;
+  };
+  for (const [a, b] of [...bodies.map(pair => pair.slice(0, 2)), [bodies[2][1], bodies[3][1]], [bodies[4][0], bodies[5][0]]]) {
+    const error = Math.abs((radius(a) / radius(b)) / (a.angularRadius / b.angularRadius) - 1);
+    maxError = Math.max(maxError, error);
+    assert(error < 0.01);
   }
+  assert(radius(bodies[2][1]) > radius(bodies[3][1]));
+  assert(radius(bodies[4][0]) > radius(bodies[5][0]));
+  // Compare the radial diameter to independently projected limb endpoints.
+  const theta = Math.PI / 6;
+  const body = { ...bodies[0][1], vector: { x: Math.cos(theta), y: -Math.sin(theta), z: 0 } };
+  const cam = SkyView.camera(SkyView.orientation(0, 0), w, h);
+  const limb = a => SkyView.point(Math.cos(a), -Math.sin(a), 0, cam).x;
+  const exact = limb(theta + body.angularRadius) - limb(theta - body.angularRadius);
+  const projected = SolarSystem.discGeometry(body, cam);
+  assert(Math.abs(2 * projected.radius * projected.stretch / (3 * exact) - 1) < 0.0001);
 }
 console.log("PASS: lunar apsides, Sun/Moon sizes, off-axis limbs. Max ratio error %:", maxError * 100);

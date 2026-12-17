@@ -9,31 +9,51 @@ const { firefox } = require("playwright-core");
 const { buildFixture, env } = require("./verify_netlify_preview.cjs");
 const { buildPreview } = require("./build_netlify_preview.cjs");
 
-const modes = ["legacy", "1", "3", "4", "5", "6", "auto"];
+function observeRendering() {
+  const project = SolarSystem.discGeometry;
+  SolarSystem.discGeometry = (body, camera) => {
+    const disc = project(body, camera);
+    const { x, y, z } = body.vector;
+    const { depth } = SkyView.toCamera(x, y, z, camera);
+    window.lastDisc = {
+      key: body.key, w: camera.width, h: camera.height, diameter: 2 * disc.radius,
+      factor: disc.radius * depth / (camera.focal * Math.tan(body.angularRadius)),
+      degrees: body.angularRadius * 360 / Math.PI, illuminated: body.illuminated, altitude: body.altitude,
+    };
+    return disc;
+  };
+
+  const halos = new WeakSet();
+  const addColorStop = CanvasGradient.prototype.addColorStop;
+  CanvasGradient.prototype.addColorStop = function (offset, color) {
+    if (offset === 0 && color.startsWith("rgba(108, 150, 198, ")) halos.add(this);
+    return addColorStop.call(this, offset, color);
+  };
+  const fillRect = CanvasRenderingContext2D.prototype.fillRect;
+  CanvasRenderingContext2D.prototype.fillRect = function (x, y, width, height) {
+    if (halos.has(this.fillStyle)) {
+      window.haloRect = { x, y, width, height };
+      if (window.skipMoonHalo) return;
+    }
+    return fillRect.call(this, x, y, width, height);
+  };
+}
 
 async function checkOrientation(page) {
   await page.selectOption("#disc-case", { label: "満月" });
-  await page.click('[data-scale="auto"]');
   const instant = await page.locator("#clock-time").getAttribute("datetime");
-  await page.evaluate(() => {
-    window.scaleCalls = 0;
-    const scale = SolarSystem.adaptiveDiscScale;
-    SolarSystem.adaptiveDiscScale = edge => { window.scaleCalls++; return scale(edge); };
-  });
-  async function verify(width, height, mode, immersive) {
+  async function verify(width, height, immersive) {
     const viewport = page.viewportSize();
     if (viewport.width !== width || viewport.height !== height) await page.setViewportSize({ width, height });
-    await page.waitForFunction(({ mode, immersive }) => {
+    await page.waitForFunction(immersive => {
       const { width, height } = document.querySelector("#sky").getBoundingClientRect();
-      const s = Math.min(width, height);
       const last = window.lastDisc;
-      if (!last || last.w !== width || last.h !== height || last.key !== "Moon") return false;
-      if (document.body.classList.contains("is-immersive") !== immersive) return false;
-      if (immersive && (width !== innerWidth || height !== innerHeight)) return false;
-      return last.multiplier === (mode === "auto" ? window.referenceScale(s) : Number(mode));
-    }, { mode, immersive }, { timeout: 5000 });
+      return last?.key === "Moon" && last.w === width && last.h === height &&
+        Math.abs(last.factor - 3) < 1e-9 &&
+        document.body.classList.contains("is-immersive") === immersive &&
+        (!immersive || (width === innerWidth && height === innerHeight));
+    }, immersive, { timeout: 5000 });
     assert.equal(await page.locator("#clock-time").getAttribute("datetime"), instant);
-    assert.equal(await page.locator('#disc-review [aria-pressed="true"]').getAttribute("data-scale"), mode);
     assert.equal(await page.isVisible("#disc-review"), !immersive);
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     assert(await page.evaluate(() => {
@@ -42,38 +62,63 @@ async function checkOrientation(page) {
     }));
   }
   // Firefox exits native fullscreen when Playwright resizes its viewport.
-  // Test a normal entry/exit first, then rotate the CSS fallback in place.
   await page.click("#toggle-immersive");
-  await verify(390, 844, "auto", true);
+  await verify(390, 844, true);
   console.log("Native fullscreen:", await page.evaluate(() => Boolean(document.fullscreenElement)));
   await page.click("#toggle-immersive");
-  await verify(390, 844, "auto", false);
+  await verify(390, 844, false);
   await page.evaluate(() => Object.defineProperty(document, "fullscreenEnabled", { value: false }));
-  for (const mode of ["6", "auto"]) {
-    await page.click('[data-scale="' + mode + '"]');
-    await verify(390, 844, mode, false);
-    await verify(844, 390, mode, false);
-    await page.click("#toggle-immersive");
-    await verify(844, 390, mode, true);
-    await verify(390, 844, mode, true);
-    await page.click("#toggle-immersive");
-    await verify(390, 844, mode, false);
-    await verify(320, 568, mode, false);
-    await verify(820, 1180, mode, false);
-    await verify(1280, 850, mode, false);
-    await verify(390, 844, mode, false);
-  }
-  const calls = await page.evaluate(() => window.scaleCalls);
-  assert(calls > 0);
-  // Changing the longer side, panning, and playback do not change the scale.
-  await verify(390, 900, "auto", false);
+  await verify(844, 390, false);
+  await page.click("#toggle-immersive");
+  await verify(844, 390, true);
+  await verify(390, 844, true);
+  await page.click("#toggle-immersive");
+  await verify(390, 844, false);
+  await verify(320, 568, false);
+  await verify(820, 1180, false);
+  await verify(1280, 850, false);
+  await verify(390, 900, false);
   await page.selectOption("#speed", "120");
   await page.click("#toggle-play");
   await page.locator("#sky").press("ArrowUp");
   await page.waitForFunction(t => Date.parse(document.querySelector("#clock-time").dateTime) - Date.parse(t) >= 30000, instant);
   await page.click("#toggle-play");
-  assert.equal(await page.evaluate(() => window.scaleCalls), calls);
-  console.log("PASS: fixed/auto rotation, immersion, resize, retained time, no rescale during playback.");
+  assert(Math.abs((await page.evaluate(() => window.lastDisc.factor)) - 3) < 1e-9);
+  console.log("PASS: 3× through rotation, immersion, resizing, and panning at 120× playback.");
+}
+
+async function checkHalo(page, sample) {
+  await page.evaluate(() => {
+    const canvas = document.querySelector("#sky");
+    window.withHalo = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height);
+    window.skipMoonHalo = true;
+  });
+  await page.selectOption("#disc-case", sample.instant);
+  const result = await page.evaluate(() => {
+    const canvas = document.querySelector("#sky");
+    const { width, height } = canvas;
+    const { width: cssWidth, height: cssHeight } = canvas.getBoundingClientRect();
+    const { x, y, width: haloWidth, height: haloHeight } = window.haloRect;
+    const without = canvas.getContext("2d").getImageData(0, 0, width, height).data;
+    const withHalo = window.withHalo.data;
+    const rx = width / cssWidth, ry = height / cssHeight;
+    const left = Math.floor(x * rx), right = Math.ceil((x + haloWidth) * rx);
+    const top = Math.floor(y * ry), bottom = Math.ceil((y + haloHeight) * ry);
+    let changed = 0, outside = 0, outsideDisc = 0;
+    for (let i = 0; i < withHalo.length; i += 4) {
+      if (withHalo[i] === without[i] && withHalo[i + 1] === without[i + 1] && withHalo[i + 2] === without[i + 2]) continue;
+      changed++;
+      const px = (i / 4) % width, py = Math.floor(i / 4 / width);
+      if (px < left || px >= right || py < top || py >= bottom) outside++;
+      if (Math.hypot((px - width / 2) / rx, (py - height / 2) / ry) > window.lastDisc.diameter / 2 + 1) outsideDisc++;
+    }
+    window.skipMoonHalo = false;
+    delete window.withHalo;
+    return { changed, outside, outsideDisc };
+  });
+  assert(result.changed > 0 && result.outsideDisc > 0, "Halo must extend beyond the disc");
+  assert.equal(result.outside, 0, "Pixels outside the halo changed");
+  return result;
 }
 
 async function capture(destination) {
@@ -92,80 +137,35 @@ async function capture(destination) {
       await page.goto(pathToFileURL(path.join(dir, "index.html")).href);
       await page.evaluate(() => document.fonts.ready);
       assert(await page.isChecked("#show-poles"));
-      assert.equal(await page.locator('#disc-review [aria-pressed="true"]').getAttribute("data-scale"), "4");
-      await page.evaluate(() => {
-        window.referenceScale = SolarSystem.adaptiveDiscScale;
-        const project = window.referenceProject = SolarSystem.discGeometry;
-        SolarSystem.discGeometry = (body, camera, multiplier) => {
-          const { width: w, height: h } = camera;
-          window.lastDisc = { key: body.key, w, h, multiplier };
-          return project(body, camera, multiplier);
-        };
-      });
+      assert.equal(await page.locator("[data-scale]").count(), 0);
+      await page.evaluate(observeRendering);
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       const cases = await page.locator("#disc-case option[data-body]").evaluateAll(items =>
         items.map(o => ({ name: o.textContent, instant: o.value, key: o.dataset.body })));
       assert.equal(cases.length, 6);
-      // Keep labels and lines out of phase comparisons.
       for (const input of await page.locator("#guide-fields input").all()) await input.uncheck();
       for (const [index, sample] of cases.entries()) {
         await page.selectOption("#disc-case", sample.instant);
-        let before;
-        for (const mode of modes) {
-          await page.click('[data-scale="' + mode + '"]');
-          const result = await page.evaluate(({ sample, mode }) => {
-            const canvas = document.querySelector("#sky");
-            const { width: w, height: h } = canvas.getBoundingClientRect();
-            const { latitude, longitude } = Observation.locations.tokyo;
-            const t = Date.parse(sample.instant);
-            const body = SolarSystem.create()(t, NightSky.createObserver(latitude, longitude)).find(b => b.key === sample.key);
-            const camera = SkyView.camera(NightSky.horizontalCoordinates(body.vector), w, h);
-            const multiplier = mode === "auto" ? window.referenceScale(Math.min(w, h))
-              : mode === "legacy" ? mode : Number(mode);
-            const rendered = window.lastDisc?.multiplier;
-            const disc = window.referenceProject(body, camera, multiplier);
-            const { width, height } = canvas;
-            const pixels = canvas.getContext("2d").getImageData(0, 0, width, height).data;
-            const margin = Math.ceil(16 * width / w);
-            let changes = 0, outside = 0;
-            if (mode !== "legacy" && sample.key === "Moon") {
-              for (let i = 0; i < pixels.length; i += 4) {
-                if (pixels[i] === window.reference[i] && pixels[i+1] === window.reference[i+1] &&
-                    pixels[i+2] === window.reference[i+2]) continue;
-                changes++;
-                if (Math.abs(i/4 % width - width/2) > margin ||
-                    Math.abs(Math.floor(i/4 / width) - height/2) > margin) outside++;
-              }
-            } else window.reference = pixels;
-            return { w, h, changes, outside, multiplier, rendered, diameter: 2 * disc.radius, degrees: body.angularRadius * 360 / Math.PI,
-              illuminated: body.illuminated, altitude: body.altitude, instant: document.querySelector("#clock-time").dateTime,
-              active: document.querySelector('#disc-review [aria-pressed="true"]').dataset.scale,
-              view: document.querySelector("#view-direction").textContent };
-          }, { sample, mode });
-          assert.equal(result.active, mode);
-          assert.equal(result.rendered, result.multiplier);
-          assert.equal(Date.parse(result.instant), Date.parse(sample.instant));
-          assert(result.altitude > 0);
-          const framing = [result.w, result.h, result.view];
-          if (before) assert.deepEqual(framing, before);
-          before = framing;
-          if (mode !== "legacy" && sample.key === "Moon") {
-            assert(result.changes > 0);
-            assert.equal(result.outside, 0, "Pixels outside the Moon changed");
-          }
-          const file = width + "-" + index + "-" + mode + ".png";
-          await page.locator("#sky").screenshot({ path: path.join(destination, file), animations: "disabled" });
-          records.push({ width, height, dpr, file, mode, ...sample, ...result });
-        }
+        const result = await page.evaluate(() => window.lastDisc);
+        const instant = await page.locator("#clock-time").getAttribute("datetime");
+        assert.equal(result.key, sample.key);
+        assert.equal(Date.parse(instant), Date.parse(sample.instant));
+        assert(result.altitude > 0);
+        assert(Math.abs(result.factor - 3) < 1e-9);
+        const file = width + "-" + index + ".png";
+        await page.locator("#sky").screenshot({ path: path.join(destination, file), animations: "disabled" });
+        const halo = sample.name === "満月" ? await checkHalo(page, sample) : undefined;
+        records.push({ width, height, dpr, file, ...sample, ...result, halo });
       }
       if (width === 390) await checkOrientation(page);
       await page.close();
-      console.log(width, "px:", cases.length * modes.length, "captures");
+      console.log(width, "px:", cases.length, "captures");
     }
-    assert.equal(records.length, 3 * 6 * modes.length);
+    assert.equal(records.length, 18);
+    assert.equal(records.filter(record => record.halo).length, 3);
     assert.deepEqual(errors, []);
     fs.writeFileSync(path.join(destination, "captures.json"), JSON.stringify({ firefox: browser.version(), records }, null, 2));
-    console.log("PASS:", records.length, "screenshots, fixed framing and time, invariant lunar background, no network or page errors.");
+    console.log("PASS:", records.length, "screenshots, localized halo, no network or page errors.");
   } finally {
     await browser?.close();
     fs.rmSync(root, { recursive: true, force: true });

@@ -241,23 +241,8 @@
   }
 
   const review = document.querySelector?.("#disc-review");
-  let discMode = "4"; // Provisional until device review.
-  let discScale = 4;
-  let lastEdge;
-  function updateDiscScale(width, height) {
-    const edge = Math.min(width, height);
-    if (edge === lastEdge) return;
-    lastEdge = edge;
-    discScale = discMode === "auto" ? solar.adaptiveDiscScale(edge)
-      : discMode === "legacy" ? "legacy" : Number(discMode);
-    if (review) {
-      const size = discScale === "legacy" ? "現行" : discScale.toFixed(2) + "倍";
-      review.querySelector("output").textContent = "短辺 " + Math.round(edge) + " px ・ " + size;
-    }
-  }
-
   function drawDisc(body, point, camera, opacity, daylight) {
-    const { radius, stretch, rotation } = solar.discGeometry(body, camera, discScale);
+    const { radius, stretch, rotation } = solar.discGeometry(body, camera);
     context.save();
     context.translate(point.x, point.y);
     context.rotate(rotation);
@@ -331,7 +316,6 @@
     const plotRect = plot.getBoundingClientRect();
     const { width, height } = plotRect;
     if (!width || !height) return null;
-    updateDiscScale(width, height);
     const scale = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(2_400_000 / (width * height)));
     const pixelWidth = Math.max(1, Math.round(width * scale));
     const pixelHeight = Math.max(1, Math.round(height * scale));
@@ -407,7 +391,7 @@
         if (index < stars.length && z >= 0 && opacity > 0.004) {
           const point = view.point(x, y, z, camera);
           if (point) {
-            const alpha = light ? atmosphere.litStarOpacity(opacity, star.magnitude, light(x, y, z)) : opacity;
+            const alpha = light ? atmosphere.litStarOpacity(opacity, star.magnitude, light.sample(x, y, z)) : opacity;
             if (alpha > 0.004) visibleStars.push({ star, point, opacity: alpha });
           }
         }
@@ -893,20 +877,6 @@
       cases.selectedIndex = 0;
       refresh();
     });
-    const buttons = review.querySelectorAll("[data-scale]");
-    for (const button of buttons) {
-      button.addEventListener("click", () => {
-        pause();
-        turn = null;
-        if (discMode !== button.dataset.scale) {
-          discMode = button.dataset.scale;
-          lastEdge = undefined;
-          if (geometry) updateDiscScale(geometry.width, geometry.height);
-        }
-        for (const item of buttons) item.setAttribute("aria-pressed", String(item === button));
-        refresh();
-      });
-    }
   }
   regionInput.replaceChildren(...observation.regions.map((id) => option(id, labels.regions[id])));
   showLocationFields();
