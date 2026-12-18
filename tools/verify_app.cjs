@@ -59,6 +59,7 @@ function startApp({ missingScript, mobile = false, fullscreen = false, reducedMo
     },
     fillText(text, x, y) { labels.push({ text, x, y, style: this.fillStyle }); },
     measureText: (label) => ({ width: 11 * label.length }),
+    createLinearGradient() { return { addColorStop() {} }; },
     createRadialGradient(x, y, inner, cx, cy, reach) {
       return { x, y, cx, cy, reach, addColorStop(position, color) {
         if (position === 0) this.moonlight = color.startsWith("rgba(108, 150, 198,");

@@ -10,6 +10,7 @@
   const solar = globalThis.SolarSystem;
   const conditions = globalThis.SkyConditions;
   const atmosphere = globalThis.Atmosphere;
+  const meteors = globalThis.HoshizoraMeteors;
   const guideData = globalThis.SKY_GUIDE_DATA;
   const record = globalThis.HoshizoraAnalytics?.record ?? (() => {});
   const element = (id) => document.getElementById(id);
@@ -49,6 +50,7 @@
   const constellationsInput = element("show-constellations");
   const starsInput = element("show-stars");
   const polesInput = element("show-poles");
+  const radiantsInput = element("show-radiants");
   const bodiesInput = element("show-bodies");
   const controls = [playButton, resetButton, nowButton, tonightButton, speedInput, modeButton, ...shortcuts,
     element("observation-fields"), element("guide-fields")];
@@ -94,6 +96,11 @@
   const bodiesAt = solar.create();
   const classifyDay = conditions.createDayClassifier();
   const stateLabel = element("sky-state");
+  const meteorStatus = element("meteor-status");
+  const meteorActivity = element("meteor-activity");
+  const meteorShow = meteors && globalThis.HoshizoraMeteorCatalog ? meteors.create(globalThis.Astronomy) : null;
+  let lastMeteorStatus = "";
+  let lastMeteorScene;
   const drawMoonlight = atmosphere.createMoonPainter(document.createElement("canvas"));
   const drawSky = atmosphere.createPainter(document.createElement("canvas"));
   let place = observation.readLocation();
@@ -240,6 +247,52 @@
     drawLabels(names, camera.width, camera.height, occupied, "pole");
   }
 
+  function drawRadiants(active, camera, occupied) {
+    if (!radiantsInput.checked) return;
+    const markers = [];
+    for (const { shower, radiant } of active) {
+      if (radiant.z <= 0) continue;
+      const point = view.point(radiant.x, radiant.y, radiant.z, camera);
+      if (!point) continue;
+      const { x, y } = point;
+      context.strokeStyle = "#f0cea1";
+      context.lineWidth = 1;
+      context.beginPath();
+      context.moveTo(x, y - 4);
+      context.lineTo(x + 4, y);
+      context.lineTo(x, y + 4);
+      context.lineTo(x - 4, y);
+      context.closePath();
+      context.stroke();
+      occupied.push({ x: x - 4, y: y - 4, width: 8, height: 8 });
+      markers.push({ text: shower.name, point, opacity: 1 });
+    }
+    drawLabels(markers, camera.width, camera.height, occupied, "radiant");
+  }
+
+  function updateMeteorStatus(active) {
+    if (active === lastMeteorScene) return;
+    lastMeteorScene = active;
+    const signature = active.map(({ shower, nearPeak, special }) =>
+      shower.showerId + (nearPeak ? ":peak" : "") + (special ? ":special" : "")).join("/");
+    if (signature === lastMeteorStatus) return;
+    lastMeteorStatus = signature;
+    meteorStatus.textContent = active.length
+      ? active.map(({ shower, nearPeak, special }) =>
+        (special ? "2001年しし座流星嵐" : shower.name) + (nearPeak ? "（極大付近）" : "")).join("・")
+      : "流星群と出典";
+    meteorActivity.hidden = !active.length;
+    meteorActivity.replaceChildren(...active.map(({ shower, special }) => {
+      const item = document.createElement("li");
+      const dates = [shower.startDate, shower.endDate].map(date =>
+        date.split("-").map(Number).join("月") + "日").join("〜");
+      item.textContent = special
+        ? "2001年しし座流星嵐。日本では1時間に1,000個を超える観測報告。主極大は11月19日3時25分ごろ（日本時間）。"
+        : `${shower.name}（${dates}ごろ、標準ZHR ${shower.zhr}、速度 ${shower.speedKmS} km/s）。${shower.features}`;
+      return item;
+    }));
+  }
+
   const review = document.querySelector?.("#disc-review");
   function drawDisc(body, point, camera, opacity, daylight) {
     const { radius, stretch, rotation } = solar.discGeometry(body, camera);
@@ -353,7 +406,7 @@
     }
   }
 
-  function draw(milliseconds) {
+  function draw(milliseconds, tick) {
     updateReadout();
     geometry ??= measurePlot();
     if (!geometry) return;
@@ -368,6 +421,15 @@
     if (stateLabel.textContent !== status) stateLabel.textContent = status;
     const moon = bodies[1];
     const light = moon.altitude > 0 && sun.altitude < 0 ? atmosphere.moonlight(sun.altitude, moon) : null;
+    const activeShowers = meteorShow?.skyAt(milliseconds, observer) ?? [];
+    updateMeteorStatus(activeShowers);
+    const advancing = runningSince !== null && milliseconds < timeRange.last &&
+      (!followClock || milliseconds > timeRange.first);
+    if (meteorShow && advancing && !document.hidden && !reducedMotion.matches) {
+      meteorShow.advance(tick, camera, sun, light, activeShowers, speed);
+    } else {
+      meteorShow?.reset();
+    }
     drawSky(context, camera, air);
     if (light) drawMoonlight(context, camera, light);
     drawHorizon(camera, air.daylight);
@@ -435,6 +497,8 @@
     }
     context.globalAlpha = 1;
     const bodyLabels = drawBodies(bodies, camera, air);
+    meteorShow?.paint(context, camera, tick);
+    if (sun.altitude < 0) drawRadiants(activeShowers, camera, taken);
     if (starLabels.length || constellationLabels.length || bodyLabels.length) {
       drawLabels(bodyLabels, width, height, taken, "body");
       drawLabels(starLabels.reverse(), width, height, taken, "star");
@@ -483,7 +547,7 @@
     try {
       const instant = timeAt(now);
       advanceTurn(now);
-      draw(instant);
+      draw(instant, now);
       lastDraw = now;
       if (runningSince !== null && (instant === timeRange.last || (followClock && instant === timeRange.first))) {
         pause(now);
@@ -527,6 +591,7 @@
 
   function pause(now = performance.now()) {
     simulatedTime = timeAt(now);
+    meteorShow?.reset();
     runningSince = null;
     followClock = false;
     updatePlayButton();
@@ -731,6 +796,7 @@
       showNotice(labels.invalidDateTime, true);
       return;
     }
+    meteorShow?.reset();
     simulatedTime = now;
     setFields(date, time);
     setSpeed(1);
@@ -749,6 +815,7 @@
     }
     const now = performance.now();
     followClock = false;
+    meteorShow?.reset();
     simulatedTime = result.instant;
     if (runningSince !== null) runningSince = now;
     setFields(date, observation.initial.time);
@@ -786,6 +853,7 @@
     place = next;
     observer = sky.createObserver(place.latitude, place.longitude);
     timeRange = boundsFor(place);
+    meteorShow?.reset();
     simulatedTime = result.instant;
     if (runningSince !== null) runningSince = now;
     setFields(nextFields.date, nextFields.time);
@@ -812,6 +880,7 @@
     }
     const now = performance.now();
     followClock = false;
+    meteorShow?.reset();
     simulatedTime = result.instant;
     if (runningSince !== null) runningSince = now;
     setFields(dateInput.value, timeInput.value);
@@ -833,13 +902,14 @@
   timeInput.addEventListener("change", updateDateTime);
 
   function syncAfterReturn() {
-    if (followClock && !document.hidden) requestDraw();
+    meteorShow?.reset();
+    if (!document.hidden && runningSince !== null) requestDraw();
   }
 
   document.addEventListener("visibilitychange", syncAfterReturn);
   window.addEventListener("pageshow", syncAfterReturn);
 
-  for (const input of [linesInput, constellationsInput, starsInput, bodiesInput, polesInput]) {
+  for (const input of [linesInput, constellationsInput, starsInput, bodiesInput, polesInput, radiantsInput]) {
     let checked = input.checked;
     input.addEventListener("change", () => {
       if (checked === input.checked) return;
@@ -854,28 +924,42 @@
     observer.observe(element("command-deck"));
   }
   window.addEventListener("resize", resize);
-  // The comparison panel exists only in the isolated PR build.
+  // These presets exist only in the isolated PR build.
+  function setTokyoReview(instant) {
+    pause();
+    place = observation.locations.tokyo;
+    observer = sky.createObserver(place.latitude, place.longitude);
+    timeRange = boundsFor(place);
+    simulatedTime = instant;
+    const { date, time } = observation.fieldValues(instant, place.timeZone);
+    setFields(date, time);
+    showLocationFields();
+    updateLocation();
+    showNotice("");
+    turn = null;
+  }
   if (review) {
     const cases = review.querySelector("select");
     cases.addEventListener("change", () => {
       const sample = cases.selectedOptions[0];
       if (!sample.value) return;
-      pause();
-      place = observation.locations.tokyo;
-      observer = sky.createObserver(place.latitude, place.longitude);
-      timeRange = boundsFor(place);
-      simulatedTime = Date.parse(sample.value);
-      const { date, time } = observation.fieldValues(simulatedTime, place.timeZone);
-      setFields(date, time);
-      showLocationFields();
-      updateLocation();
-      showNotice("");
-      turn = null;
+      setTokyoReview(Date.parse(sample.value));
       const target = bodiesAt(simulatedTime, observer).find(body => body.key === sample.dataset.body);
       const { azimuth, altitude } = sky.horizontalCoordinates(target.vector);
       orientation = view.orientation(azimuth, altitude);
       cases.selectedIndex = 0;
       refresh();
+    });
+  }
+  const meteorReview = document.querySelector?.("#meteor-case");
+  if (meteorReview) {
+    meteorReview.addEventListener("change", () => {
+      if (!meteorReview.value) return;
+      setTokyoReview(Date.parse(meteorReview.value));
+      orientation = view.orientation(110, 48);
+      meteorReview.selectedIndex = 0;
+      setSpeed(120);
+      start();
     });
   }
   regionInput.replaceChildren(...observation.regions.map((id) => option(id, labels.regions[id])));

@@ -43,7 +43,9 @@ for (const page of [index, policy]) {
       assert(whole.startsWith("href=")); // The HTML never auto-loads a remote URL.
       continue;
     }
-    assert(!value.startsWith("/") && fs.existsSync(path.join(docs, value)), value);
+    const [local, fragment] = value.split("#");
+    assert(!value.startsWith("/") && fs.existsSync(path.join(docs, local)), value);
+    if (fragment) assert(read(local).includes('id="' + fragment + '"'), value);
   }
 }
 for (const id of ["city", "date", "local-time"]) {
@@ -64,7 +66,7 @@ assert.match(index, /<fieldset id="observation-fields"[^>]+disabled/);
 assert.match(policy, /mailto:gen_works@icloud\.com/);
 assert.match(policy, /ユーザーレベル・イベントレベルのデータ保持期間は2か月/);
 
-for (const script of ["app", "analytics", "view", "observation", "sky", "sky-frames", "sky-conditions", "guides", "atmosphere", "solar-system"]) {
+for (const script of ["app", "analytics", "view", "observation", "sky", "sky-frames", "sky-conditions", "guides", "atmosphere", "solar-system", "meteors", "meteor-catalog"]) {
   const source = read("assets", script + ".js");
   assert(!/\b(?:innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval)\b/.test(source), script);
 }

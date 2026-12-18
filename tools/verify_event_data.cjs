@@ -57,9 +57,16 @@ function validate({ sources, showers, annual, comets, events }) {
     assert((s.peakDeg - s.startDeg + 360) % 360 <= (s.endDeg - s.startDeg + 360) % 360);
     assert(s.startDeg !== s.endDeg);
     num(s.decDeg, -90, 90);
-    num(s.speedKmS, 0, 100);
-    num(s.zhr, 0, Number.MAX_VALUE);
-    for (const field of ["equinox", "radiantFrame", "curve", "features"]) nonempty(s[field]);
+    num(s.speedKmS, 1, 100);
+    num(s.zhr, 1, Number.MAX_VALUE);
+    num(s.populationIndex, 1, 10);
+    assert.equal(s.equinox, "J2000");
+    assert.equal(s.radiantFrame, "EQJ");
+    for (const field of ["name", "features"]) nonempty(s[field]);
+    date(s.startDate); date(s.endDate);
+    num(s.curve.beforeDeg, 0.01, 180); num(s.curve.afterDeg, 0.01, 180);
+    for (const value of [s.raDrift, s.decDrift]) if (value !== null) num(value, -20, 20);
+    assert.equal(typeof s.fireballs, "boolean");
   }
   for (const a of annual) {
     assert(groups.has(a.showerId));
@@ -71,6 +78,10 @@ function validate({ sources, showers, annual, comets, events }) {
     for (const rate of [a.hr, a.zhr]) if (rate !== null) num(rate, 0, Number.MAX_VALUE);
     assert(a.hr !== null || a.zhr !== null);
     nonempty(a.conditions);
+    assert.equal(typeof a.fireballs, "boolean");
+    assert(["lower", "estimate", "measured", null].includes(a.hrBound));
+    assert.equal(a.hr === null, a.hrBound === null);
+    assert(new Set(a.fields).size === a.fields.length);
     assert(a.fields.length && a.fields.every(k => ["peakUtc", "hr", "zhr"].includes(k) && a[k] !== null));
   }
   for (const c of comets) {
@@ -117,9 +128,11 @@ const sample = {
   sources: { fixture: { title: "Test", credit: "Test", reuse: "Test only", published: null,
     retrieved: "2000-01-01", url: "https://example.org", terms: "https://example.org" } },
   showers: [{ ...base, showerId: "a", startDeg: 355, peakDeg: 1, endDeg: 20, raDeg: 11, decDeg: -21,
-    equinox: "J2000", radiantFrame: "EQJ", speedKmS: 20, zhr: 10, curve: "test", features: "test" }],
+    equinox: "J2000", radiantFrame: "EQJ", speedKmS: 20, zhr: 10, populationIndex: 2.1, name: "test",
+    startDate: "1999-12-27", endDate: "2000-01-17", raDrift: 1, decDrift: 0, fireballs: false,
+    curve: { beforeDeg: 2, afterDeg: 3 }, features: "test" }],
   annual: [{ ...base, showerId: "a", peakId: "p", revision: "r", year: 2000, fromUtc, untilUtc,
-    peakUtc: fromUtc, hr: 8, zhr: 10, fields: ["hr"], conditions: "test" }],
+    peakUtc: fromUtc, hr: 8, hrBound: "measured", zhr: 10, fields: ["hr"], conditions: "test", fireballs: false }],
   comets: [{ ...base, cometId: "b", apparitionId: "c", solution: "test", frame: "ICRF", timeScale: "UTC",
     fromUtc, untilUtc, samples: [[fromUtc, 359, 10, 1], [untilUtc, 1, 10, 1]], maxGapSeconds: 3600,
     magnitude: null, origin: { default: meta, magnitude: { ...meta, reason: "missing" } }, tail: "test" }],
@@ -130,6 +143,7 @@ validate(sample);
 for (const change of [
   d => d.showers.push(d.showers[0]), d => d.showers[0].decDeg = NaN, d => d.showers[0].peakDeg = 200,
   d => d.annual[0].year = 2101, d => d.annual[0].peakUtc = untilUtc, d => d.annual[0].approved = false,
+  d => d.annual[0].fields.push("hr"), d => d.annual[0].hrBound = null, d => d.showers[0].curve.beforeDeg = -5,
   d => d.events[0].recommendations[0].locationId = "unknown", d => d.events[0].target = "unknown",
   d => d.comets[0].maxGapSeconds = 60, d => delete d.comets[0].origin.magnitude,
   d => d.sources.fixture.reuse = "", d => d.showers[0].origin.default.source = "missing",
@@ -138,4 +152,4 @@ for (const change of [
   change(bad);
   assert.throws(() => validate(bad));
 }
-console.log("PASS: four offline masters, provenance, missing data and 12 invalid fixtures.");
+console.log("PASS: four offline masters, provenance, missing data and 15 invalid fixtures.");

@@ -33,14 +33,22 @@ const discReview = `<section id="disc-review" aria-label="太陽・月の確認�
       </select>
       <small>太陽・月は3倍表示 · 条件を選ぶと一時停止</small>
     </section>`;
+const meteorReview = `<section id="meteor-review" aria-label="流星群の確認条件">
+      <select id="meteor-case" aria-label="東京の流星群を選んで120倍速で再生">
+        <option value="">流星群を確認する ▸ 条件を選択</option>
+        <option value="2026-11-18T03:25:00+09:00">通常年のしし座（2026年）</option>
+        <option value="2001-11-19T03:25:00+09:00">2001年のしし座流星嵐</option>
+      </select>
+      <small>東京・120倍で再生 · 一時停止で軌跡を消去</small>
+    </section>`;
 const previewStyle = `
-#disc-review { display:flex; flex-wrap:wrap; align-items:center; margin:0 0 14px; gap:8px 15px; }
-#disc-review small { color:#b6c9df; font-size:.75rem; }
-#disc-review select {
+#disc-review, #meteor-review { display:flex; flex-wrap:wrap; align-items:center; margin:0 0 14px; gap:8px 15px; }
+#disc-review small, #meteor-review small { color:#b6c9df; font-size:.75rem; }
+#disc-review select, #meteor-review select {
   color:#deebff; border:1px solid #385575; background:#122137; border-radius:8px;
   min-height:44px; padding:5px 10px; font-size:.875rem; cursor:pointer;
 }
-.is-immersive #disc-review { display:none; }
+.is-immersive #disc-review, .is-immersive #meteor-review { display:none; }
 .development-preview {
   margin: 0;
   padding: 8px 16px;
@@ -185,7 +193,7 @@ function buildPreview(env = process.env, root = projectRoot) {
         let source = fs.readFileSync(path.join(docs, file), "utf8");
         if (file === "index.html") {
           const marker = '<figure class="sky-view"';
-          source = replaceOne(source, marker, discReview + "\n    " + marker);
+          source = replaceOne(source, marker, discReview + "\n    " + meteorReview + "\n    " + marker);
           const csp = source.match(/<meta http-equiv="Content-Security-Policy" content="([^"\r\n]+)">/);
           if (!csp) throw new Error("Cannot preserve the application Content Security Policy.");
           // Send the app policy before HTML to cover injected markup preceding the meta policy.

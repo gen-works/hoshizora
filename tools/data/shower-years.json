@@ -1,1 +1,72 @@
-[]
+[
+  {
+    "approved": true,
+    "showerId": "leo",
+    "year": 2001,
+    "peakId": "japan-main",
+    "revision": "sources-20261218",
+    "fromUtc": "2001-11-18T17:17:00.000Z",
+    "peakUtc": "2001-11-18T18:25:00.000Z",
+    "untilUtc": "2001-11-18T20:20:00.000Z",
+    "hr": 1000,
+    "hrBound": "lower",
+    "zhr": null,
+    "fields": [
+      "peakUtc",
+      "hr"
+    ],
+    "fireballs": true,
+    "conditions": "日本の主極大。国立天文台は1時間に1,000個超を報告。広視野テレビ観測の時間範囲と主極大を採用。",
+    "origin": {
+      "default": {
+        "source": "leo2001Japan",
+        "kind": "observed",
+        "unit": "label",
+        "method": "Main peak over Japan in the TV observation abstract."
+      },
+      "year": {
+        "source": "leo2001Japan",
+        "kind": "observed",
+        "unit": "year",
+        "method": "Times in the wide-field TV observation abstract, converted to ISO UTC."
+      },
+      "fromUtc": {
+        "source": "leo2001Japan",
+        "kind": "observed",
+        "unit": "UTC",
+        "method": "Times in the wide-field TV observation abstract, converted to ISO UTC."
+      },
+      "peakUtc": {
+        "source": "leo2001Japan",
+        "kind": "observed",
+        "unit": "UTC",
+        "method": "Times in the wide-field TV observation abstract, converted to ISO UTC."
+      },
+      "untilUtc": {
+        "source": "leo2001Japan",
+        "kind": "observed",
+        "unit": "UTC",
+        "method": "Times in the wide-field TV observation abstract, converted to ISO UTC."
+      },
+      "hr": {
+        "source": "naoMajor",
+        "kind": "observed",
+        "unit": "meteors/h",
+        "method": "Lower bound of the observed hourly count reported for Japan. Not a ZHR or a measured count of exactly 1000."
+      },
+      "hrBound": {
+        "source": "naoMajor",
+        "kind": "observed",
+        "unit": "label",
+        "method": "NAOJ gives more than 1000 meteors per hour."
+      },
+      "zhr": {
+        "source": "leo2001Japan",
+        "kind": "observed",
+        "unit": "meteors/h",
+        "method": "Times in the wide-field TV observation abstract, converted to ISO UTC.",
+        "reason": "Video influx and the observational hourly lower bound do not establish an exact ZHR."
+      }
+    }
+  }
+]

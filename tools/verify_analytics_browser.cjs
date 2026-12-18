@@ -218,6 +218,32 @@ async function test(browser, viewport, mobile, query, campaign = {}, preview) {
     assert(await page.locator("#clock-seconds").isVisible());
     await checkIcons(page);
 
+    if (preview) {
+      await page.evaluate(() => {
+        window.meteorLines = 0;
+        const gradient = CanvasRenderingContext2D.prototype.createLinearGradient;
+        CanvasRenderingContext2D.prototype.createLinearGradient = function (...args) {
+          if (this.canvas.id === "sky") window.meteorLines++;
+          return gradient.apply(this, args);
+        };
+      });
+      await page.selectOption("#meteor-case", { label: "通常年のしし座（2026年）" });
+      assert.doesNotMatch(await page.locator("#meteor-status").textContent(), /流星嵐/);
+      await page.selectOption("#meteor-case", { label: "2001年のしし座流星嵐" });
+      assert.match(await page.locator("#meteor-status").textContent(), /2001年しし座流星嵐.*極大付近/);
+      assert.equal(await page.locator("#speed").inputValue(), "120");
+      assert(!(await page.isChecked("#show-radiants")));
+      await page.waitForFunction(() => window.meteorLines > 0, null, { timeout: 15000 });
+      await page.locator("#toggle-play").click();
+      const pausedLines = await page.evaluate(() => window.meteorLines);
+      await page.locator("#sky").press("ArrowUp");
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      assert.equal(await page.evaluate(() => window.meteorLines), pausedLines);
+      await page.locator("#toggle-play").click();
+      await page.waitForFunction(count => window.meteorLines > count, pausedLines, { timeout: 15000 });
+      await page.locator("#toggle-play").click();
+    }
+
     assert.equal(messages.filter(({ kind }) => kind === "tag").length, 1);
     assert(!messages.find(({ kind }) => kind === "tag").headers.referer);
     const hits = messages.filter(({ kind }) => kind === "hit");
@@ -337,7 +363,7 @@ async function checkIcons(page) {
       await test(browser, { width: 390, height: 844 }, true,
         "utm_source=chatgpt.com&utm_medium=referral&private=person%40example.com#private",
         { source: "chatgpt.com", medium: "referral" }, preview);
-      console.log("PASS: preview analytics, all nine events, preview-only links and inactive aliases.");
+      console.log("PASS: preview analytics, all nine events, both meteor presets, meteor pause/resume, and inactive aliases.");
     } finally {
       fs.rmSync(fixture.root, { recursive: true, force: true });
     }
