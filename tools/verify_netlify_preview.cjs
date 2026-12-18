@@ -64,7 +64,7 @@ function test() {
     assert.match(top, /<link rel="canonical" href="https:\/\/gen-works\.github\.io\/hoshizora\/"/);
     assert.match(about, /<link rel="canonical" href="https:\/\/gen-works\.github\.io\/hoshizora\/about\/"/);
     assert.match(top, /<meta name="google-site-verification"/);
-    assert.doesNotMatch(top, /disc-review|meteor-review/);
+    assert.doesNotMatch(top, /disc-review|meteor-review|comet-review/);
     assert.doesNotMatch(top + about, /\bnoindex\b/);
     assert(!fs.existsSync(path.join(docs, "_headers")));
     assert(fs.existsSync(path.join(docs, "sitemap.xml")));
@@ -79,6 +79,7 @@ function test() {
       const html = read(page);
       assert.equal(html.includes('id="disc-review"'), page === "index.html");
       assert.equal(html.includes('id="meteor-case"'), page === "index.html");
+      assert.equal(html.includes('id="comet-case"'), page === "index.html");
       assert.equal(html.includes('id="meteor-review-status"'), page === "index.html");
       if (page === "index.html") assert.match(html, /value="2001-11-18T18:25:00Z" data-hold/);
       assert.doesNotMatch(html, /data-scale=/);

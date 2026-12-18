@@ -94,6 +94,7 @@
   const endpoint = allStars.map(({ id }) => endpointIds.has(id));
   const positionsAt = frames.create(allStars);
   const bodiesAt = solar.create();
+  const cometSky = globalThis.SkyComets?.create();
   const classifyDay = conditions.createDayClassifier();
   const stateLabel = element("sky-state");
   const meteorStatus = element("meteor-status");
@@ -505,6 +506,12 @@
     }
     context.globalAlpha = 1;
     const bodyLabels = drawBodies(bodies, camera, air);
+    if (cometSky && sun.altitude < 0) {
+      for (const item of cometSky(milliseconds, observer)) {
+        const label = globalThis.SkyComets.paint(context, item, sun, light, camera);
+        if (label && bodiesInput.checked) bodyLabels.push({ text: item.record.name, ...label });
+      }
+    }
     meteorShow?.paint(context, camera, tick);
     if (sun.altitude < 0) drawRadiants(activeShowers, camera, taken);
     if (starLabels.length || constellationLabels.length || bodyLabels.length) {
@@ -938,10 +945,10 @@
   }
   window.addEventListener("resize", resize);
   // These presets exist only in the isolated PR build.
-  function setTokyoReview(instant) {
+  function setReview(instant, site = observation.locations.tokyo) {
     pause();
     setMeteorPeakHold(false);
-    place = observation.locations.tokyo;
+    place = site;
     observer = sky.createObserver(place.latitude, place.longitude);
     timeRange = boundsFor(place);
     simulatedTime = instant;
@@ -957,7 +964,7 @@
     cases.addEventListener("change", () => {
       const sample = cases.selectedOptions[0];
       if (!sample.value) return;
-      setTokyoReview(Date.parse(sample.value));
+      setReview(Date.parse(sample.value));
       const target = bodiesAt(simulatedTime, observer).find(body => body.key === sample.dataset.body);
       const { azimuth, altitude } = sky.horizontalCoordinates(target.vector);
       orientation = view.orientation(azimuth, altitude);
@@ -969,12 +976,31 @@
     meteorReview.addEventListener("change", () => {
       const sample = meteorReview.selectedOptions[0];
       if (!sample.value) return;
-      setTokyoReview(Date.parse(sample.value));
+      setReview(Date.parse(sample.value));
       setMeteorPeakHold(sample.hasAttribute("data-hold"));
       orientation = view.orientation(110, 48);
       meteorReview.selectedIndex = 0;
       setSpeed(120);
       start();
+    });
+  }
+  const cometReview = document.querySelector?.("#comet-case");
+  if (cometReview && cometSky) {
+    cometReview.addEventListener("change", () => {
+      const sample = cometReview.selectedOptions[0];
+      if (!sample.value || !Object.hasOwn(observation.locations, sample.dataset.site)) return;
+      const instant = Date.parse(sample.value);
+      const site = observation.locations[sample.dataset.site];
+      if (!Number.isFinite(instant)) return;
+      setReview(instant, site);
+      const target = cometSky(instant, observer).find(item => item.record.apparitionId === sample.dataset.comet);
+      if (target) {
+        const { azimuth, altitude } = sky.horizontalCoordinates(target.vector);
+        orientation = view.orientation(azimuth, altitude);
+        if (altitude <= 0) showNotice("この地点では彗星の核が地平線より下にあります。");
+      }
+      cometReview.selectedIndex = 0;
+      refresh();
     });
   }
   regionInput.replaceChildren(...observation.regions.map((id) => option(id, labels.regions[id])));

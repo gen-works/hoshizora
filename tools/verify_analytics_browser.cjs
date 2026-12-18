@@ -262,6 +262,24 @@ async function test(browser, viewport, mobile, query, campaign = {}, preview) {
       assert(!(await page.locator("#meteor-review-status").isVisible()));
       await page.waitForFunction(peak => document.querySelector("#clock-time").dateTime !== peak, peakClock);
       await page.locator("#toggle-play").click();
+      await page.evaluate(() => {
+        window.cometLabel = null;
+        const text = CanvasRenderingContext2D.prototype.fillText;
+        CanvasRenderingContext2D.prototype.fillText = function (label, ...args) {
+          if (this.canvas.id === "sky" && label.includes("彗星")) window.cometLabel = label;
+          return text.call(this, label, ...args);
+        };
+      });
+      await page.selectOption("#comet-case", { label: "ハレー2061年・東京（予測）" });
+      assert.equal(await page.evaluate(() => window.cometLabel), "ハレー彗星（予測）");
+      await page.selectOption("#comet-case", { label: "ヘール・ボップ・札幌" });
+      assert.equal(await page.evaluate(() => window.cometLabel), "ヘール・ボップ彗星");
+      await page.selectOption("#comet-case", { label: "ハレー1986年・テカポ" });
+      const southernClock = await page.locator("#clock-time").getAttribute("datetime");
+      assert.equal(await page.evaluate(() => window.cometLabel), "ハレー彗星");
+      await page.selectOption("#comet-case", { label: "ハレー1986年・東京（同時刻）" });
+      assert.equal(await page.locator("#clock-time").getAttribute("datetime"), southernClock);
+      assert.match(await page.locator("#observation-notice").textContent(), /地平線より下/);
     }
 
     assert.equal(messages.filter(({ kind }) => kind === "tag").length, 1);

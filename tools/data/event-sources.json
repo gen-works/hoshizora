@@ -12,10 +12,19 @@
     "title": "JPL Horizons Observer Table",
     "url": "https://ssd.jpl.nasa.gov/horizons/app.html",
     "published": null,
-    "retrieved": "2026-12-15",
+    "retrieved": "2026-12-18",
     "terms": "https://ssd.jpl.nasa.gov/faq.html",
     "credit": "NASA/JPL Solar System Dynamics",
     "reuse": "提供データはパブリックドメイン。資料名・取得日・URL・加工方法を記載。公認を示唆しない。取得時は https://ssd-api.jpl.nasa.gov/doc/ に従う。"
+  },
+  "cobs": {
+    "title": "COBS Comet Observation Database",
+    "url": "https://cobs.si/help/cobs_api/observation_list_api/",
+    "published": null,
+    "retrieved": "2026-12-18",
+    "terms": "https://cobs.si/help/data_policy/",
+    "credit": "Credit: COBS Comet Observation Database – CC BY-NC-SA 4.0",
+    "reuse": "眼視の日別中央値・件数を分離。加工データはCC BY-NC-SA 4.0で配布。観測者情報は同梱しない。"
   },
   "naoMajor": {
     "title": "国立天文台 主な流星群（しし座流星群）",

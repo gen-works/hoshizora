@@ -86,17 +86,27 @@ function validate({ sources, showers, annual, comets, events }) {
   }
   for (const c of comets) {
     id(c.cometId); id(c.apparitionId);
-    for (const key of ["solution", "frame", "timeScale", "tail"]) nonempty(c[key]);
+    for (const key of ["solution", "frame", "timeScale"]) nonempty(c[key]);
     const first = instant(c.fromUtc), last = instant(c.untilUtc);
     assert(first < last && c.samples.length >= 2);
     num(c.maxGapSeconds, 1, 86400);
+    if (c.photometry) {
+      assert(["model", "observed", "hold"].includes(c.photometry));
+      assert.equal(typeof c.predicted, "boolean");
+      for (const name of ["ionDeg", "dustDeg"]) num(c.tail[name], 0, 40);
+      num(c.tail.fan, 0, 1);
+    }
     let prior;
-    for (const [utc, ra, dec, au] of c.samples) {
+    for (const [utc, ra, dec, au, r, mag] of c.samples) {
       const t = instant(utc);
       assert(t >= first && t <= last);
       if (prior !== undefined) assert(t > prior && t - prior <= 1000 * c.maxGapSeconds);
       prior = t;
       angle(ra); num(dec, -90, 90); num(au, Number.MIN_VALUE, Number.MAX_VALUE);
+      if (c.photometry) {
+        num(r, Number.MIN_VALUE, Number.MAX_VALUE);
+        if (mag !== null) num(mag, -40, 100);
+      }
     }
     assert(instant(c.samples[0][0]) === first && prior === last);
     if (c.magnitude !== null) num(c.magnitude, -40, 100);

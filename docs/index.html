@@ -38,6 +38,9 @@
   <script defer src="assets/atmosphere.js"></script>
   <script defer src="assets/meteor-catalog.js"></script>
   <script defer src="assets/meteors.js"></script>
+  <script defer src="assets/comet-catalog.js"></script>
+  <script defer src="assets/comet-photometry-cobs.js"></script>
+  <script defer src="assets/comets.js"></script>
   <script defer src="assets/analytics.js"></script>
   <script defer src="assets/app.js"></script>
 </head>
@@ -172,7 +175,7 @@
             <label><input type="checkbox" id="show-lines" checked><span class="guide-key line-key" aria-hidden="true"></span>星座線</label>
             <label><input type="checkbox" id="show-constellations" checked><span class="guide-key name-key" aria-hidden="true"></span>星座名</label>
             <label><input type="checkbox" id="show-stars" checked><span class="guide-key star-key" aria-hidden="true"></span>恒星名</label>
-            <label title="太陽・月・惑星の名前"><input type="checkbox" id="show-bodies" aria-label="太陽・月・惑星名" checked><span class="guide-key body-key" aria-hidden="true"></span>天体名</label>
+            <label title="太陽・月・惑星・彗星の名前"><input type="checkbox" id="show-bodies" aria-label="太陽・月・惑星・彗星名" checked><span class="guide-key body-key" aria-hidden="true"></span>天体名</label>
             <label><input type="checkbox" id="show-poles" checked><span class="guide-key pole-key" aria-hidden="true">×</span>天の極</label>
             <label title="流星群の放射点"><input type="checkbox" id="show-radiants" aria-label="流星群の放射点"><span class="guide-key pole-key" aria-hidden="true">◇</span>放射点</label>
           </div>
@@ -189,6 +192,7 @@
       <p lang="en">Source: International Meteor Organization (IMO) – <a href="https://www.imo.net">www.imo.net</a>（<a href="https://www.imo.net/files/data/calendar/cal2027.pdf">2027年版</a>）</p>
     </details>
     <footer class="footer">
+      <p>彗星の光度資料 <a href="licenses/comet-photometry-cobs.md" lang="en">Credit: COBS Comet Observation Database · CC BY-NC-SA 4.0</a> · <a href="about/index.html#comets">彗星の表示と出典</a></p>
       <p id="star-count">恒星データを読み込み中</p>
       <p><a href="https://github.com/astronexus/HYG-Database/tree/c7f7f883fe678cc7680169a50ccd7dcc49b060ce/hyg/CURRENT">HYG Database v4.1</a> <a href="licenses/HYG-CC-BY-SA-4.0.txt">CC BY-SA 4.0</a><span class="source-divider" aria-hidden="true">·</span><a href="https://github.com/Stellarium/stellarium/tree/8149c83cd436133d50b093721e875d8027da50ad/skycultures/modern">Stellarium Modern</a> <a href="licenses/Stellarium-Modern-CC-BY-SA-4.0.txt">CC BY-SA 4.0</a><span class="source-divider" aria-hidden="true">·</span><a href="https://github.com/cosinekitty/astronomy/tree/v2.1.19">Astronomy Engine 2.1.19</a> <a href="licenses/astronomy-engine-MIT.txt">MIT</a></p>
       <p class="privacy-links">
