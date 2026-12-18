@@ -125,6 +125,14 @@
   let speed = observation.initial.speed;
   let runningSince = null;
   let followClock = false;
+  const meteorReview = document.querySelector?.("#meteor-case");
+  const meteorReviewStatus = meteorReview ? element("meteor-review-status") : null;
+  let holdMeteorPeak = false;
+
+  function setMeteorPeakHold(enabled) {
+    holdMeteorPeak = enabled;
+    if (meteorReviewStatus) meteorReviewStatus.hidden = !enabled;
+  }
   let nextFrame = null;
   let lastDraw = -Infinity;
   let dirty = false;
@@ -139,7 +147,7 @@
 
   function timeAt(tick) {
     if (followClock) return Math.min(timeRange.last, Math.max(timeRange.first, Date.now()));
-    const elapsed = runningSince === null ? 0 : Math.max(0, tick - runningSince);
+    const elapsed = runningSince === null || holdMeteorPeak ? 0 : Math.max(0, tick - runningSince);
     return Math.min(timeRange.last, simulatedTime + elapsed * speed);
   }
 
@@ -265,7 +273,7 @@
       context.closePath();
       context.stroke();
       occupied.push({ x: x - 4, y: y - 4, width: 8, height: 8 });
-      markers.push({ text: shower.name, point, opacity: 1 });
+      markers.push({ text: shower.name + "流星群", point, opacity: 1 });
     }
     drawLabels(markers, camera.width, camera.height, occupied, "radiant");
   }
@@ -771,6 +779,7 @@
   resetButton.addEventListener("click", () => {
     pause();
     const initial = openingObservation();
+    setMeteorPeakHold(false);
     simulatedTime = initial.instant;
     setFields(initial.date, observation.initial.time);
     showNotice("");
@@ -797,6 +806,7 @@
       return;
     }
     meteorShow?.reset();
+    setMeteorPeakHold(false);
     simulatedTime = now;
     setFields(date, time);
     setSpeed(1);
@@ -816,6 +826,7 @@
     const now = performance.now();
     followClock = false;
     meteorShow?.reset();
+    setMeteorPeakHold(false);
     simulatedTime = result.instant;
     if (runningSince !== null) runningSince = now;
     setFields(date, observation.initial.time);
@@ -854,6 +865,7 @@
     observer = sky.createObserver(place.latitude, place.longitude);
     timeRange = boundsFor(place);
     meteorShow?.reset();
+    setMeteorPeakHold(false);
     simulatedTime = result.instant;
     if (runningSince !== null) runningSince = now;
     setFields(nextFields.date, nextFields.time);
@@ -881,6 +893,7 @@
     const now = performance.now();
     followClock = false;
     meteorShow?.reset();
+    setMeteorPeakHold(false);
     simulatedTime = result.instant;
     if (runningSince !== null) runningSince = now;
     setFields(dateInput.value, timeInput.value);
@@ -927,6 +940,7 @@
   // These presets exist only in the isolated PR build.
   function setTokyoReview(instant) {
     pause();
+    setMeteorPeakHold(false);
     place = observation.locations.tokyo;
     observer = sky.createObserver(place.latitude, place.longitude);
     timeRange = boundsFor(place);
@@ -951,11 +965,12 @@
       refresh();
     });
   }
-  const meteorReview = document.querySelector?.("#meteor-case");
   if (meteorReview) {
     meteorReview.addEventListener("change", () => {
-      if (!meteorReview.value) return;
-      setTokyoReview(Date.parse(meteorReview.value));
+      const sample = meteorReview.selectedOptions[0];
+      if (!sample.value) return;
+      setTokyoReview(Date.parse(sample.value));
+      setMeteorPeakHold(sample.hasAttribute("data-hold"));
       orientation = view.orientation(110, 48);
       meteorReview.selectedIndex = 0;
       setSpeed(120);

@@ -221,6 +221,12 @@ async function test(browser, viewport, mobile, query, campaign = {}, preview) {
     if (preview) {
       await page.evaluate(() => {
         window.meteorLines = 0;
+        window.radiantLabel = null;
+        const fillText = CanvasRenderingContext2D.prototype.fillText;
+        CanvasRenderingContext2D.prototype.fillText = function (label, ...args) {
+          if (this.canvas.id === "sky" && label === "しし座流星群") window.radiantLabel = this.font;
+          return fillText.call(this, label, ...args);
+        };
         const gradient = CanvasRenderingContext2D.prototype.createLinearGradient;
         CanvasRenderingContext2D.prototype.createLinearGradient = function (...args) {
           if (this.canvas.id === "sky") window.meteorLines++;
@@ -233,7 +239,17 @@ async function test(browser, viewport, mobile, query, campaign = {}, preview) {
       assert.match(await page.locator("#meteor-status").textContent(), /2001年しし座流星嵐.*極大付近/);
       assert.equal(await page.locator("#speed").inputValue(), "120");
       assert(!(await page.isChecked("#show-radiants")));
-      await page.waitForFunction(() => window.meteorLines > 0, null, { timeout: 15000 });
+      assert(!(await page.locator("#meteor-review-status").isVisible()));
+      await page.selectOption("#meteor-case", { label: "2001年の流星嵐（極大時刻を固定）" });
+      assert(await page.locator("#meteor-review-status").isVisible());
+      const peakClock = "2001-11-18T18:25:00.000Z";
+      await page.evaluate(() => {
+        window.meteorLines = 0;
+        document.querySelector("#show-radiants").checked = true;
+      });
+      await page.waitForFunction(() => window.meteorLines > 0 && window.radiantLabel, null, { timeout: 15000 });
+      assert.match(await page.evaluate(() => window.radiantLabel), /12px/);
+      assert.equal(await page.locator("#clock-time").getAttribute("datetime"), peakClock);
       await page.locator("#toggle-play").click();
       const pausedLines = await page.evaluate(() => window.meteorLines);
       await page.locator("#sky").press("ArrowUp");
@@ -241,6 +257,10 @@ async function test(browser, viewport, mobile, query, campaign = {}, preview) {
       assert.equal(await page.evaluate(() => window.meteorLines), pausedLines);
       await page.locator("#toggle-play").click();
       await page.waitForFunction(count => window.meteorLines > count, pausedLines, { timeout: 15000 });
+      assert.equal(await page.locator("#clock-time").getAttribute("datetime"), peakClock);
+      await page.selectOption("#meteor-case", { label: "2001年のしし座流星嵐" });
+      assert(!(await page.locator("#meteor-review-status").isVisible()));
+      await page.waitForFunction(peak => document.querySelector("#clock-time").dateTime !== peak, peakClock);
       await page.locator("#toggle-play").click();
     }
 
@@ -363,7 +383,7 @@ async function checkIcons(page) {
       await test(browser, { width: 390, height: 844 }, true,
         "utm_source=chatgpt.com&utm_medium=referral&private=person%40example.com#private",
         { source: "chatgpt.com", medium: "referral" }, preview);
-      console.log("PASS: preview analytics, all nine events, both meteor presets, meteor pause/resume, and inactive aliases.");
+      console.log("PASS: preview analytics, all nine events, meteor review presets, peak hold, pause/resume, radiant label, and inactive aliases.");
     } finally {
       fs.rmSync(fixture.root, { recursive: true, force: true });
     }

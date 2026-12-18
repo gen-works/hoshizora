@@ -157,11 +157,23 @@ globalThis.HoshizoraMeteors = (() => {
         const start = ray(camera, x, y);
         if (start.z <= 0 || random() > withMoon(light, start) * (1 + x * x + y * y) ** -1.5) continue;
         const radiant = source.radiant ?? ray(camera, (2 * random() - 1) * 6, (2 * random() - 1) * 6);
-        const duration = 0.2 + 0.6 * random();
+        const storm = Boolean(source.special);
+        const duration = (storm ? 0.67 : 0.55) + 0.45 * random();
         const path = track(start, radiant, source.shower.speedKmS / 155, duration);
         if (!path) continue;
+
+        // Reject paths that are too short or already outside the frustum at
+        // maximum brightness. This check uses CSS pixels and runs once per birth.
+        const brightAge = duration * 0.58;
+        const head = path(brightAge);
+        const headPoint = view.point(head.x, head.y, head.z, camera);
+        if (!headPoint) continue;
+        const tailAge = Math.max(0, brightAge - 0.43);
+        const points = view.clipLine(projectedTrack(path(tailAge), camera), projectedTrack(head, camera), camera);
+        if (!points || Math.hypot(points[0].x - headPoint.x, points[0].y - headPoint.y) < 7) continue;
+
         const fireball = (source.special?.fireballs ?? source.shower.fireballs) && random() < 0.035;
-        const brightness = 0.30 + 0.62 * random() ** (source.shower.populationIndex - 1);
+        const brightness = (storm ? 0.75 : 0.58) + 0.20 * random() ** (source.shower.populationIndex - 1);
         trails.push({ now, duration, path, brightness, fireball });
         return;
       }
@@ -172,7 +184,7 @@ globalThis.HoshizoraMeteors = (() => {
       const elapsed = lastTick === null ? 0 : (now - lastTick) / 1000;
       lastTick = now;
       const dark = smooth((-air.altitude - 4) / 14);
-      if (!dark || elapsed > 0.25 || elapsed < 0) {
+      if (!dark || elapsed > 1 || elapsed < 0) {
         trails.length = 0;
         remaining = null;
         return trails;
@@ -185,14 +197,18 @@ globalThis.HoshizoraMeteors = (() => {
       const candidates = [{ shower: sporadic, rate: 5 }];
       let hourly = 5;
       for (const source of active) {
-        const rate = source.rate * Math.max(0, source.radiant.z);
+        // Boost the display, not the source activity. Blend the additional
+        // storm emphasis in and out as the historical activity changes.
+        const displayGain = 1.8 + (source.special ? smooth((source.rate - 80) / 500) : 0);
+        const rate = source.rate * displayGain * Math.max(0, source.radiant.z);
         if (rate > 0) {
           hourly += rate;
           candidates.push({ ...source, rate });
         }
       }
       remaining ??= wait();
-      remaining -= elapsed * appearancesPerSecond(hourly * fieldFraction(camera, light) * dark, speed);
+      // Integrate through slow frames without emitting a backlog after a stall.
+      remaining -= Math.min(elapsed, 0.1) * appearancesPerSecond(hourly * fieldFraction(camera, light) * dark, speed);
       if (remaining <= 0) {
         remaining += wait();
         // Drop suppressed appearances rather than releasing them as a burst.
@@ -214,20 +230,21 @@ globalThis.HoshizoraMeteors = (() => {
         const age = Math.max(0, (now - trail.now) / 1000);
         const progress = age / trail.duration;
         if (progress >= 1) continue;
-        const tail = projectedTrack(trail.path(Math.max(0, age - Math.min(0.25, trail.duration / 2))), camera);
+        const tail = projectedTrack(trail.path(Math.max(0, age - Math.min(0.43, trail.duration * 0.74))), camera);
         const head = projectedTrack(trail.path(age), camera);
         const points = view.clipLine(tail, head, camera);
         if (!points) continue;
         const [a, b] = points;
         if (Math.hypot(a.x - b.x, a.y - b.y) < 0.5) continue;
-        const strength = smooth(progress / 0.18) * (1 - smooth((progress - 0.35) / 0.65));
+        const strength = smooth(progress / 0.15) * (1 - smooth((progress - 0.57) / 0.43));
         const glow = context.createLinearGradient(a.x, a.y, b.x, b.y);
         glow.addColorStop(0, "rgba(204,228,255,0)");
-        glow.addColorStop(0.8, "rgba(219,235,255,.65)");
+        glow.addColorStop(0.58, "rgba(219,235,255,.42)");
+        glow.addColorStop(0.86, "rgba(235,245,255,.86)");
         glow.addColorStop(1, "#f6faff");
         context.globalAlpha = strength * (trail.fireball ? 0.98 : trail.brightness);
         context.strokeStyle = glow;
-        context.lineWidth = trail.fireball ? 2.2 : 1.05;
+        context.lineWidth = trail.fireball ? 2.45 : 1.55;
         context.beginPath();
         context.moveTo(a.x, a.y);
         context.lineTo(b.x, b.y);

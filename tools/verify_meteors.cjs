@@ -99,13 +99,16 @@ const high = simulate(storm);
 const low = simulate(ordinary);
 const scattered = simulate([], { duration: 600000 });
 const moonlight = simulate(storm, { light: fullMoon });
-const slow = simulate(storm, { speed: 1 });
+const speedCounts = [1, 10, 30, 60, 120].map(speed => simulate(storm, { speed }).count);
+assert(speedCounts.every((count, i) => count > 0 && (i === 0 || count > speedCounts[i - 1])));
+const coarseFrames = simulate(storm, { fps: 3 });
+assert(coarseFrames.count > 0 && coarseFrames.count < high.count);
 const day = simulate(storm, { sun: { altitude: 15 } });
 const twilight = simulate(storm, { sun: { altitude: -6 } });
 const hidden = simulate(storm.map(source => ({ ...source, radiant: { ...source.radiant, z: -0.2 } })),
   { duration: 600000 });
 assert(high.count > 4 * low.count);
-assert(high.count > 4 * slow.count);
+assert(high.count > 4 * speedCounts[0]);
 assert(high.count > moonlight.count && moonlight.count > twilight.count);
 assert.equal(day.count, 0);
 assert.equal(hidden.count, scattered.count);
@@ -126,4 +129,4 @@ assert.equal(timeline.advance(at + 30100, plot, night, null, storm, 120).length,
 console.log("PASS: 11 real showers, J2000 peak times, wrap, annual bounds, drift, radiant, natural arrival intervals,",
   "storm vs ordinary, bright trails, moonlight, twilight, sporadics, widths, frame rate, and reset.");
 console.log({ storm: high.count, ordinary: low.count, sporadic: scattered.count, fullMoon: moonlight.count,
-  twilight: twilight.count, fireballs: high.fireballs });
+  twilight: twilight.count, fireballs: high.fireballs, speedCounts, coarseFrames: coarseFrames.count });

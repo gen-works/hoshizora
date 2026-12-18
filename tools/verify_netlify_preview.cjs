@@ -79,6 +79,8 @@ function test() {
       const html = read(page);
       assert.equal(html.includes('id="disc-review"'), page === "index.html");
       assert.equal(html.includes('id="meteor-case"'), page === "index.html");
+      assert.equal(html.includes('id="meteor-review-status"'), page === "index.html");
+      if (page === "index.html") assert.match(html, /value="2001-11-18T18:25:00Z" data-hold/);
       assert.doesNotMatch(html, /data-scale=/);
       assert.match(html, /<meta name="robots" content="noindex, nofollow">/);
       assert.match(html, /開発プレビュー.*PR #42/);

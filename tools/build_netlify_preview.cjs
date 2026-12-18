@@ -38,8 +38,11 @@ const meteorReview = `<section id="meteor-review" aria-label="流星群の確認
         <option value="">流星群を確認する ▸ 条件を選択</option>
         <option value="2026-11-18T03:25:00+09:00">通常年のしし座（2026年）</option>
         <option value="2001-11-19T03:25:00+09:00">2001年のしし座流星嵐</option>
+        <option value="2001-11-18T18:25:00Z" data-hold>2001年の流星嵐（極大時刻を固定）</option>
       </select>
-      <small>東京・120倍で再生 · 一時停止で軌跡を消去</small>
+      <small>東京・120倍で開始 · 一時停止で軌跡を消去</small>
+      <small id="meteor-review-status" hidden>極大時刻を固定中 · 再生速度は流星の頻度に反映</small>
+      <small class="meteor-reduced-motion">端末の動きを減らす設定により、流星の軌跡を省いています。</small>
     </section>`;
 const previewStyle = `
 #disc-review, #meteor-review { display:flex; flex-wrap:wrap; align-items:center; margin:0 0 14px; gap:8px 15px; }
@@ -47,6 +50,11 @@ const previewStyle = `
 #disc-review select, #meteor-review select {
   color:#deebff; border:1px solid #385575; background:#122137; border-radius:8px;
   min-height:44px; padding:5px 10px; font-size:.875rem; cursor:pointer;
+}
+#meteor-review-status { color:#9ee4db; }
+#meteor-review .meteor-reduced-motion { display:none; }
+@media (prefers-reduced-motion: reduce) {
+  #meteor-review .meteor-reduced-motion { display:block; }
 }
 .is-immersive #disc-review, .is-immersive #meteor-review { display:none; }
 .development-preview {
