@@ -274,6 +274,24 @@ async function test(browser, viewport, mobile, query, campaign = {}, preview) {
       assert.equal(await page.evaluate(() => window.cometLabel), "ハレー彗星（予測）");
       await page.selectOption("#comet-case", { label: "ヘール・ボップ・札幌" });
       assert.equal(await page.evaluate(() => window.cometLabel), "ヘール・ボップ彗星");
+      await page.evaluate(() => {
+        window.cometFanFills = 0;
+        const gradient = CanvasRenderingContext2D.prototype.createLinearGradient;
+        const fill = CanvasRenderingContext2D.prototype.fill;
+        const fanGradients = new WeakSet();
+        CanvasRenderingContext2D.prototype.createLinearGradient = function (...args) {
+          const result = gradient.apply(this, args);
+          if (this.canvas.id === "sky") fanGradients.add(result);
+          return result;
+        };
+        CanvasRenderingContext2D.prototype.fill = function (...args) {
+          if (fanGradients.has(this.fillStyle)) window.cometFanFills++;
+          return fill.apply(this, args);
+        };
+      });
+      await page.selectOption("#comet-case", { label: "マックノート・テカポ" });
+      assert.equal(await page.evaluate(() => window.cometLabel), "マックノート彗星");
+      assert(await page.evaluate(() => window.cometFanFills >= 4));
       await page.selectOption("#comet-case", { label: "ハレー1986年・テカポ" });
       const southernClock = await page.locator("#clock-time").getAttribute("datetime");
       assert.equal(await page.evaluate(() => window.cometLabel), "ハレー彗星");

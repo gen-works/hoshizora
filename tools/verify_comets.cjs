@@ -19,14 +19,19 @@ assert.equal(catalog.length, 9);
 const at = C.create();
 const bodies = SolarSystem.create();
 for (const record of catalog) {
-  const { site, local, interpolation } = ref[record.apparitionId];
+  const { site, local, localExtended, interpolation } = ref[record.apparitionId];
   const place = Observation.locations[site];
   const observer = NightSky.createObserver(place.latitude, place.longitude);
   const max = Math.max(...interpolation.map(([time, ra, dec]) =>
     angle(C.interpolate(record, Date.parse(time)).position, vector(ra, dec))));
   const instant = Date.parse(local[0]);
   const actual = C.horizontal(C.interpolate(record, instant).position, instant, observer).vector;
-  const directional = angle(actual, vector(-local[1], local[2]));
+  assert.equal(localExtended.length, 2);
+  const directional = Math.max(...[local, ...localExtended].map(([time, az, altitude]) => {
+    const t = Date.parse(time);
+    const direction = C.horizontal(C.interpolate(record, t).position, t, observer).vector;
+    return angle(direction, vector(-az, altitude));
+  }));
   assert(max <= 0.01 && directional <= 0.05, record.apparitionId);
   console.log(record.apparitionId, max.toFixed(6), directional.toFixed(6));
   assert.equal(C.interpolate(record, record.from - 1), null);
@@ -47,20 +52,51 @@ for (const record of catalog) {
   const coordinates = NightSky.horizontalCoordinates(item.vector);
   for (const [w, h] of [[358, 410], [768, 560], [1100, 570]]) {
     const camera = SkyView.camera(coordinates, w, h);
-    let strokes = 0;
+    let strokes = 0, fanFills = 0;
+    const fanGradient = { addColorStop() {} };
     const ctx = {
       save() {}, restore() {}, beginPath() {}, moveTo() {}, lineTo() {},
       stroke() { assert(this.globalAlpha >= 0 && this.globalAlpha <= 1); strokes++; },
+      closePath() {},
+      createLinearGradient(...points) {
+        assert(points.every(Number.isFinite));
+        return fanGradient;
+      },
       createRadialGradient() { return { addColorStop() {} }; },
-      fillRect() {}, arc() {}, fill() {},
+      fillRect() {}, arc() {}, fill() {
+        if (this.fillStyle !== fanGradient) return;
+        assert(this.globalAlpha > 0 && this.globalAlpha < 0.4);
+        fanFills++;
+      },
     };
     assert(C.paint(ctx, item, sun, light, camera));
     assert(strokes > 0 && strokes <= 24);
+    assert.equal(fanFills, record.apparitionId === "mcnaught-2007" ? 4 : 0);
   }
   for (const speed of Observation.speeds) {
     const next = at(instant + speed * 1000, observer).find(x => x.record === record);
     assert(next && angle(next.vector, item.vector) < 0.7);
   }
+}
+const day = 86400000;
+for (const record of catalog) {
+  assert.equal(record.until - record.from, 28 * day);
+  assert.equal(record.samples.length, 113);
+  assert.equal(ref[record.apparitionId].interpolation.length, 112);
+  for (let i = 1; i < record.samples.length; i++) {
+    assert.equal(record.samples[i][0] - record.samples[i - 1][0], 21600000);
+  }
+  if (record.photometry !== "observed") continue;
+  const days = globalThis.COBSCometPhotometry[record.apparitionId];
+  assert.equal(days.length, 28);
+  for (let offset = 0; offset < 28; offset++) {
+    const t = record.from + offset * day + day / 2;
+    assert.equal(Date.parse(days[offset][0]) + day / 2, t);
+    assert(days[offset][2] >= 3);
+    assert.equal(C.observedMagnitude(days, t), days[offset][1]);
+  }
+  assert.equal(C.observedMagnitude(days, record.until), null);
+  assert(Math.abs(days.at(-1)[1] - days[0][1]) > 0.1);
 }
 const sample = { from: 0, until: 3600000, maxGapSeconds: 3600, samples:
   [[0, 359, 0, 1, 1, 2], [3600000, 1, 0, 1, 1, null]] };

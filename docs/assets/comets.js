@@ -96,6 +96,73 @@ globalThis.SkyComets = (() => {
       return result;
     };
   }
+  function fanPolygon(points, camera) {
+    const planes = [
+      v => v.up, v => v.depth - 1e-7,
+      v => v.depth * camera.halfX - v.x, v => v.depth * camera.halfX + v.x,
+      v => v.depth * camera.halfY - v.y, v => v.depth * camera.halfY + v.y,
+    ];
+    for (const distance of planes) {
+      if (!points.length) break;
+      const visible = [];
+      let last = points.at(-1), a = distance(last);
+      for (const point of points) {
+        const b = distance(point);
+        if ((a < 0) !== (b < 0)) {
+          const f = a / (a - b);
+          visible.push({ x: mix(last.x, point.x, f), y: mix(last.y, point.y, f),
+            depth: mix(last.depth, point.depth, f), up: mix(last.up, point.up, f) });
+        }
+        if (b >= 0) visible.push(point);
+        last = point;
+        a = b;
+      }
+      points = visible;
+    }
+    return points.map(v => ({ x: camera.width / 2 + camera.focal * v.x / v.depth,
+      y: camera.height / 2 - camera.focal * v.y / v.depth }));
+  }
+
+  function paintDustFan(context, head, dir, side, bend, extent, project, camera, intensity) {
+    function ray(f, spread) {
+      const curve = bend * 0.52 * f;
+      const width = (0.12 + 0.55 * Math.sin(f * Math.PI / 2)) * (1 - 0.26 * f);
+      const trail = unit(sum(dir, scale(side, curve + spread * width)));
+      return project(sum(scale(head, Math.cos(extent * f)), scale(trail, Math.sin(extent * f))));
+    }
+    const tip = ray(0, 0), far = ray(1, 0);
+    const center = view.clipLine(tip, far, camera);
+    if (!center) return;
+    const [start, end] = center;
+    // Preserve the longitudinal fade when part of the fan lies beyond the viewport.
+    const x = v => camera.width / 2 + camera.focal * v.x / v.depth;
+    const y = v => camera.height / 2 - camera.focal * v.y / v.depth;
+    const a = tip.depth > 0 ? { x: x(tip), y: y(tip) } : start;
+    const b = far.depth > 0 ? { x: x(far), y: y(far) } : end;
+    const glow = context.createLinearGradient(a.x, a.y, b.x, b.y);
+    glow.addColorStop(0, "rgba(230,219,190,0.68)");
+    glow.addColorStop(0.28, "rgba(230,219,190,0.47)");
+    glow.addColorStop(0.74, "rgba(230,219,190,0.12)");
+    glow.addColorStop(1, "rgba(230,219,190,0)");
+    context.fillStyle = glow;
+    for (const [spread, weight] of [[1, 0.17], [0.78, 0.18], [0.55, 0.24], [0.3, 0.36]]) {
+      const inner = [tip], outer = [];
+      for (let i = 1; i <= 12; i++) {
+        const f = i / 12;
+        inner.push(ray(f, -spread * 0.62));
+        outer.push(ray(f, spread));
+      }
+      const outline = fanPolygon(inner.concat(outer.reverse()), camera);
+      if (outline.length < 3) continue;
+      context.beginPath();
+      context.moveTo(outline[0].x, outline[0].y);
+      for (const point of outline.slice(1)) context.lineTo(point.x, point.y);
+      context.closePath();
+      context.globalAlpha = intensity * weight;
+      context.fill();
+    }
+  }
+
   function paint(context, item, sun, light, camera) {
     const { vector: head, motion, distance, magnitude, r, record } = item;
     const opacity = visibility(head, sun, light, magnitude);
@@ -132,7 +199,12 @@ globalThis.SkyComets = (() => {
       }
     }
     const { ionDeg, dustDeg, fan } = record.tail;
-    tail(dustDeg, bend * fan, 9 * fan, "#e2d4af", 0.63);
+    if (record.apparitionId === "mcnaught-2007") {
+      const extent = clamp(dustDeg * size * projection, 0, 35) * rad;
+      paintDustFan(context, head, dir, side, bend, extent, project, camera, opacity * brightness);
+    } else {
+      tail(dustDeg, bend * fan, 9 * fan, "#e2d4af", 0.63);
+    }
     tail(ionDeg, 0, 2, "#b2c9e3", 0.52);
     if (point) {
       const radius = clamp(6 + 5 * size * brightness, 6, 13);
