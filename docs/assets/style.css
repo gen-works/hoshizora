@@ -121,6 +121,7 @@ h1 { margin: 0; font-size: clamp(1.5rem, 3vw, 2.05rem); line-height: 1.25; lette
   border-radius: 12px;
   background: var(--panel);
 }
+.sky-state { color: var(--accent); font-size: .76rem; letter-spacing: .07em; }
 .clock-label { margin-bottom: 3px; color: var(--muted); font-size: .74rem; letter-spacing: .08em; }
 .timezone { white-space: nowrap; margin-left: 5px; color: var(--accent); font-size: .65rem; }
 .clock time { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 13px; }
@@ -152,6 +153,11 @@ button:disabled { opacity: .55; cursor: default; }
 .play-icon { width: 10px; border-inline: 3px solid currentColor; }
 .play-icon.is-paused { width: 11px; border: 0; background: currentColor; clip-path: polygon(7% 0, 100% 50%, 7% 100%); }
 .reset-icon { color: var(--accent); font-size: 1.17rem; line-height: .63; }
+.meteor-info { margin-top: 10px; padding: 8px 2px; color: var(--muted); font-size: .82rem; }
+.meteor-info summary { color: var(--accent); cursor: pointer; min-height: 32px; align-content: center; }
+.meteor-info p { margin: 6px 0; }
+.meteor-info a { color: inherit; text-underline-offset: .2em; }
+.is-immersive .meteor-info { display: none; }
 .footer { justify-content: space-between; flex-wrap: wrap; gap: 2px 15px; padding: 12px 2px 0; color: var(--muted); font-size: .71rem; }
 .footer p { margin: 0; }
 .footer a { color: inherit; text-underline-offset: .2em; }
@@ -385,6 +391,8 @@ body.is-immersive { overflow: hidden; }
   .is-immersive .controls { flex-wrap: nowrap; }
   .is-immersive .speed-control > span { display: none; }
   .is-immersive .guide-options { justify-content: flex-end; gap: 2px; margin-top: 0; }
+  .is-immersive .guide-options label { gap: 5px; padding-inline: 6px; }
+  .is-immersive .guide-key { display: none; }
   .is-immersive .guide-settings { margin: 0; }
   .is-immersive .guide-settings legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
@@ -451,3 +459,4 @@ body.is-immersive { overflow: hidden; }
   .analytics-consent { display: grid; padding: 11px 12px; }
   .analytics-choices { width: 100%; }
 }
+.pole-key { color: #94e4d4; line-height: 9px; font-size: 1rem; }

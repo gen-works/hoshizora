@@ -21,7 +21,57 @@ const prNumber = /^[1-9][0-9]{0,9}$/;
 const robots = '<meta name="robots" content="noindex, nofollow">';
 const noScriptPolicy = "default-src 'none'; base-uri 'none'; form-action 'none'";
 const headers = "/*\n  X-Robots-Tag: noindex, nofollow\n  Referrer-Policy: no-referrer\n";
+const discReview = `<section id="disc-review" aria-label="太陽・月の確認条件">
+      <select id="disc-case" aria-label="東京で対象を中央に表示して一時停止">
+        <option value="">東京で確認する ▸ 条件を選択</option>
+        <option data-body="Moon" value="2026-09-27T01:49:32+09:00">満月</option>
+        <option data-body="Moon" value="2026-03-21T18:30:00+09:00">三日月</option>
+        <option data-body="Moon" value="2026-10-29T03:04:11+09:00">近地点</option>
+        <option data-body="Moon" value="2025-03-18T01:38:00+09:00">遠地点</option>
+        <option data-body="Sun" value="2026-01-04T12:00:00+09:00">太陽（1月）</option>
+        <option data-body="Sun" value="2026-07-07T12:00:00+09:00">太陽（7月）</option>
+      </select>
+      <small>太陽・月は3倍表示 · 条件を選ぶと一時停止</small>
+    </section>`;
+const meteorReview = `<section id="meteor-review" aria-label="流星群の確認条件">
+      <select id="meteor-case" aria-label="東京の流星群を選んで120倍速で再生">
+        <option value="">流星群を確認する ▸ 条件を選択</option>
+        <option value="2026-11-18T03:25:00+09:00">通常年のしし座（2026年）</option>
+        <option value="2001-11-19T03:25:00+09:00">2001年のしし座流星嵐</option>
+        <option value="2001-11-18T18:25:00Z" data-hold>2001年の流星嵐（極大時刻を固定）</option>
+      </select>
+      <small>東京・120倍で開始 · 一時停止で軌跡を消去</small>
+      <small id="meteor-review-status" hidden>極大時刻を固定中 · 再生速度は流星の頻度に反映</small>
+      <small class="meteor-reduced-motion">端末の動きを減らす設定により、流星の軌跡を省いています。</small>
+    </section>`;
+const cometReview = `<section id="comet-review" aria-label="彗星の確認条件">
+      <select id="comet-case" aria-label="彗星の観測条件">
+        <option value="">彗星を確認する ▸ 条件を選択</option>
+        <option value="1910-05-28T12:00:00Z" data-site="tokyo" data-comet="halley-1910">ハレー1910年・東京</option>
+        <option value="1986-04-07T12:00:00Z" data-site="tekapo" data-comet="halley-1986">ハレー1986年・テカポ</option>
+        <option value="1986-04-07T12:00:00.000Z" data-site="tokyo" data-comet="halley-1986">ハレー1986年・東京（同時刻）</option>
+        <option value="2061-08-06T10:45:00Z" data-site="tokyo" data-comet="halley-2061">ハレー2061年・東京（予測）</option>
+        <option value="1996-03-25T18:00:00Z" data-site="sapporo" data-comet="hyakutake-1996">百武・札幌</option>
+        <option value="1997-04-05T11:10:00Z" data-site="sapporo" data-comet="hale-bopp-1997">ヘール・ボップ・札幌</option>
+        <option value="2007-01-20T09:00:00Z" data-site="tekapo" data-comet="mcnaught-2007">マックノート・テカポ</option>
+        <option value="2020-07-18T11:40:00Z" data-site="sapporo" data-comet="neowise-2020">ネオワイズ・札幌</option>
+        <option value="2024-10-14T09:00:00Z" data-site="tokyo" data-comet="tsuchinshan-atlas-2024">紫金山・アトラス・東京</option>
+      </select>
+      <small>観測地点と日時を選んで一時停止</small>
+    </section>`;
 const previewStyle = `
+#disc-review, #meteor-review, #comet-review { display:flex; flex-wrap:wrap; align-items:center; margin:0 0 14px; gap:8px 15px; }
+#disc-review small, #meteor-review small, #comet-review small { color:#b6c9df; font-size:.75rem; }
+#disc-review select, #meteor-review select, #comet-review select {
+  color:#deebff; border:1px solid #385575; background:#122137; border-radius:8px;
+  min-height:44px; padding:5px 10px; font-size:.875rem; cursor:pointer;
+}
+#meteor-review-status { color:#9ee4db; }
+#meteor-review .meteor-reduced-motion { display:none; }
+@media (prefers-reduced-motion: reduce) {
+  #meteor-review .meteor-reduced-motion { display:block; }
+}
+.is-immersive #disc-review, .is-immersive #meteor-review, .is-immersive #comet-review { display:none; }
 .development-preview {
   margin: 0;
   padding: 8px 16px;
@@ -165,6 +215,8 @@ function buildPreview(env = process.env, root = projectRoot) {
       for (const file of ["index.html", "about/index.html", "privacy.html"]) {
         let source = fs.readFileSync(path.join(docs, file), "utf8");
         if (file === "index.html") {
+          const marker = '<figure class="sky-view"';
+          source = replaceOne(source, marker, discReview + "\n    " + meteorReview + "\n    " + cometReview + "\n    " + marker);
           const csp = source.match(/<meta http-equiv="Content-Security-Policy" content="([^"\r\n]+)">/);
           if (!csp) throw new Error("Cannot preserve the application Content Security Policy.");
           // Send the app policy before HTML to cover injected markup preceding the meta policy.

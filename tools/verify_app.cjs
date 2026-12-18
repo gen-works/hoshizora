@@ -31,7 +31,10 @@ function startApp({ missingScript, mobile = false, fullscreen = false, reducedMo
   let bodyMarks = [];
   let bitmaps = 0;
   let arc;
+  let halo;
+  let starHalos = [];
   let transforms;
+  let baseSurface;
   const imageContext = {
     createImageData: (w, h) => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4) }),
     putImageData(image) { this.image = image; bitmaps += 1; },
@@ -46,14 +49,25 @@ function startApp({ missingScript, mobile = false, fullscreen = false, reducedMo
     };
   }
   const drawing = {
-    drawImage() { draws += 1; points = []; labels = []; lineSegments = []; horizonSegments = []; bodyMarks = []; },
+    drawImage(surface) {
+      baseSurface ??= surface;
+      if (surface !== baseSurface) return;
+      draws += 1; starHalos = []; halo = null; points = []; labels = []; lineSegments = []; horizonSegments = []; bodyMarks = []; },
     arc(x, y, radius) { arc = { x, y, radius }; },
     ellipse(x, y, radiusX, radiusY, rotation, from, to, reverse) {
       if (arc) arc.phase = (reverse ? -1 : 1) * radiusX / radiusY;
     },
     fillText(text, x, y) { labels.push({ text, x, y, style: this.fillStyle }); },
     measureText: (label) => ({ width: 11 * label.length }),
-    createRadialGradient: () => ({ addColorStop() {} }),
+    createLinearGradient() { return { addColorStop() {} }; },
+    createRadialGradient(x, y, inner, cx, cy, reach) {
+      return { x, y, cx, cy, reach, addColorStop(position, color) {
+        if (position === 0) this.moonlight = color.startsWith("rgba(108, 150, 198,");
+      } };
+    },
+    fillRect(left, top, w, h) {
+      if (typeof this.fillStyle === "object" && !this.fillStyle.moonlight) halo = { ...this.fillStyle, left, top, w, h };
+    },
     beginPath() { pathSegments = []; arc = null; },
     moveTo(x, y) { pen = [x, y]; },
     lineTo(x, y) { pathSegments.push([pen, [x, y]]); pen = [x, y]; },
@@ -63,8 +77,11 @@ function startApp({ missingScript, mobile = false, fullscreen = false, reducedMo
     },
     fill() {
       if (!arc) return;
-      if (this.fillStyle.startsWith("rgba(")) points.push(arc);
-      else bodyMarks.push({ ...arc, fill: this.fillStyle, angle: this.angle });
+      if (this.fillStyle.startsWith("rgba(")) {
+        points.push(arc);
+        if (halo) starHalos.push({ halo, star: arc });
+      } else bodyMarks.push({ ...arc, fill: this.fillStyle, angle: this.angle });
+      halo = null;
     },
     save() { transforms ??= []; transforms.push({ x: this.x, y: this.y, angle: this.angle, alpha: this.globalAlpha }); },
     restore() {
@@ -73,7 +90,7 @@ function startApp({ missingScript, mobile = false, fullscreen = false, reducedMo
     },
     translate(x, y) { this.x = x; this.y = y; },
     rotate(angle) { this.angle = angle; },
-    setTransform() {}, setLineDash() {}, fillRect() {}, strokeText() {}, rect() {}, clip() {}, closePath() {},
+    scale() {}, setTransform() {}, setLineDash() {}, strokeText() {}, rect() {}, clip() {}, closePath() {},
   };
   function element(id) {
     if (!elements.has(id)) {
@@ -107,7 +124,16 @@ function startApp({ missingScript, mobile = false, fullscreen = false, reducedMo
   const document = {
     body: { classList: classList() },
     getElementById: element,
-    createElement: (tag) => tag === "canvas" ? { getContext: () => imageContext } : {},
+    createElement(tag) {
+      if (tag !== "canvas") return {};
+      const surface = { getContext: () => ({
+        createImageData: imageContext.createImageData,
+        putImageData(image) {
+          if (!baseSurface || surface === baseSurface) imageContext.putImageData(image);
+        },
+      }) };
+      return surface;
+    },
     fullscreenEnabled: fullscreen,
     fullscreenElement: null,
     addEventListener(type, action) { this[type] = action; },
@@ -153,6 +179,7 @@ function startApp({ missingScript, mobile = false, fullscreen = false, reducedMo
   return {
     context, element, document, events,
     points: () => points,
+    starHalos: () => starHalos,
     labels: () => labels,
     segments: () => lineSegments,
     horizon: () => horizonSegments[0],
@@ -228,6 +255,21 @@ assert(starLabels().some(({ text }) => text === "フォーマルハウト"));
 assert(constellationLabels().some(({ text }) => text === "くじら座"));
 assert(segments().length > 0);
 const initialPoints = points();
+
+// A gradient centred correctly but clipped by a rectangle at the canvas
+// origin is invisible. Check both against the actual projected star.
+function checkStarHalos() {
+  const halos = app.starHalos();
+  assert(halos.some(({ star }) => star.x > 20 && star.y > 20));
+  for (const { halo, star } of halos) {
+    const reach = star.radius * 4;
+    assert.deepEqual([halo.x, halo.y, halo.cx, halo.cy, halo.reach],
+      [star.x, star.y, star.x, star.y, reach]);
+    assert.deepEqual([halo.left, halo.top, halo.w, halo.h],
+      [star.x - reach, star.y - reach, 2 * reach, 2 * reach], "star glow rectangle");
+  }
+}
+checkStarHalos();
 
 for (const [id, current, others] of [
   ["show-lines", segments, [starLabels, constellationLabels]],
@@ -334,6 +376,7 @@ assert.equal(element("sky").width, 716);
 assert.equal(element("sky").height, 860);
 assert(points().length > 100);
 assert(points().every(({ x, y }) => x >= 0 && x <= 358 && y >= 0 && y <= 430));
+checkStarHalos();
 assert(segments().flat().every(([x, y]) => x >= -1e-8 && x <= 358 + 1e-8 && y >= -1e-8 && y <= 430 + 1e-8));
 assert(labels().every(({ x, y, text }) => x >= 0 && x + 11 * text.length <= 358 && y >= 0 && y <= 430));
 assert.equal(sky.relativeFlux(0) / sky.relativeFlux(5), 100);
@@ -765,4 +808,19 @@ for (const file of ["assets/hyg-v4.1-stars.js", "assets/guide-data.js", "assets/
   assert.equal(missing.element("toggle-play").disabled, true);
   assert.equal(missing.points().length, 0);
 }
-console.log("PASS: real data, 4 independent guides, animation regression, 5 speeds, pause and reset, 5 cities, 1900–2100 dates, DST, pointer input, fullscreen/viewport immersion, responsive drawing, daytime Sun/Moon, planets and independent body labels, and missing data.");
+console.log("PASS: real data, 5 independent guides, animation regression, 5 speeds, pause and reset, 5 cities, 1900–2100 dates, DST, pointer input, fullscreen/viewport immersion, responsive drawing, daytime Sun/Moon, planets and independent body labels, and missing data.");
+
+const north = startApp({ inspectEvents: true, reducedMotion: true });
+north.element("toggle-play").click();
+north.element("look-north").click();
+north.advance(60);
+const mark = north.labels().find(item => item.text === "天の北極");
+const polaris = north.labels().find(item => item.text === "北極星");
+assert(mark && polaris);
+assert(Math.abs(mark.y - polaris.y) >= 17 || Math.abs(mark.x - polaris.x) > 44);
+const beforeToggle = north.points();
+north.element("show-poles").checked = false;
+north.element("show-poles").change();
+assert.deepEqual(north.points(), beforeToggle);
+assert(!north.labels().some(item => item.text === "天の北極"));
+assert.deepEqual(north.events.at(-1), ["guide_toggle"]);

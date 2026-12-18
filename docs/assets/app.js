@@ -8,7 +8,9 @@
   const view = globalThis.SkyView;
   const frames = globalThis.SkyFrames;
   const solar = globalThis.SolarSystem;
+  const conditions = globalThis.SkyConditions;
   const atmosphere = globalThis.Atmosphere;
+  const meteors = globalThis.HoshizoraMeteors;
   const guideData = globalThis.SKY_GUIDE_DATA;
   const record = globalThis.HoshizoraAnalytics?.record ?? (() => {});
   const element = (id) => document.getElementById(id);
@@ -47,12 +49,14 @@
   const linesInput = element("show-lines");
   const constellationsInput = element("show-constellations");
   const starsInput = element("show-stars");
+  const polesInput = element("show-poles");
+  const radiantsInput = element("show-radiants");
   const bodiesInput = element("show-bodies");
   const controls = [playButton, resetButton, nowButton, tonightButton, speedInput, modeButton, ...shortcuts,
     element("observation-fields"), element("guide-fields")];
 
   let failed = false;
-  if (!globalThis.Astronomy || !sky || !observation || !labels || !view || !frames || !guides || !guideData || !solar || !atmosphere ||
+  if (!globalThis.Astronomy || !sky || !observation || !labels || !view || !frames || !guides || !guideData || !solar || !conditions || !atmosphere ||
       !Array.isArray(globalThis.HYG_STARS) || !globalThis.HYG_STARS.length) {
     showError(labels?.missingData ?? "ZIP全体を展開したフォルダから開いてください。");
     return;
@@ -90,6 +94,15 @@
   const endpoint = allStars.map(({ id }) => endpointIds.has(id));
   const positionsAt = frames.create(allStars);
   const bodiesAt = solar.create();
+  const cometSky = globalThis.SkyComets?.create();
+  const classifyDay = conditions.createDayClassifier();
+  const stateLabel = element("sky-state");
+  const meteorStatus = element("meteor-status");
+  const meteorActivity = element("meteor-activity");
+  const meteorShow = meteors && globalThis.HoshizoraMeteorCatalog ? meteors.create(globalThis.Astronomy) : null;
+  let lastMeteorStatus = "";
+  let lastMeteorScene;
+  const drawMoonlight = atmosphere.createMoonPainter(document.createElement("canvas"));
   const drawSky = atmosphere.createPainter(document.createElement("canvas"));
   let place = observation.readLocation();
   let orientation = place.kind === "pole"
@@ -113,6 +126,14 @@
   let speed = observation.initial.speed;
   let runningSince = null;
   let followClock = false;
+  const meteorReview = document.querySelector?.("#meteor-case");
+  const meteorReviewStatus = meteorReview ? element("meteor-review-status") : null;
+  let holdMeteorPeak = false;
+
+  function setMeteorPeakHold(enabled) {
+    holdMeteorPeak = enabled;
+    if (meteorReviewStatus) meteorReviewStatus.hidden = !enabled;
+  }
   let nextFrame = null;
   let lastDraw = -Infinity;
   let dirty = false;
@@ -127,7 +148,7 @@
 
   function timeAt(tick) {
     if (followClock) return Math.min(timeRange.last, Math.max(timeRange.first, Date.now()));
-    const elapsed = runningSince === null ? 0 : Math.max(0, tick - runningSince);
+    const elapsed = runningSince === null || holdMeteorPeak ? 0 : Math.max(0, tick - runningSince);
     return Math.min(timeRange.last, simulatedTime + elapsed * speed);
   }
 
@@ -193,7 +214,7 @@
     context.lineWidth = 3;
     context.lineJoin = "round";
     context.strokeStyle = "#091528";
-    context.fillStyle = isConstellation ? "#91cff2" : kind === "body" ? "#fff0c8" : "#e0ebfc";
+    context.fillStyle = isConstellation ? "#91cff2" : kind === "pole" ? "#94e4d4" : kind === "body" ? "#fff0c8" : "#e0ebfc";
     for (const { text, point, opacity } of items) {
       const position = guides.placeLabel(point, context.measureText(text).width,
         width, height, occupied, isConstellation);
@@ -205,31 +226,111 @@
     context.globalAlpha = 1;
   }
 
+  function drawPoles(camera, occupied, polaris) {
+    if (!polesInput.checked) return;
+    const poles = view.celestialPoles(place.latitude, camera);
+    const names = [];
+    for (const { key, point } of poles) {
+      const { x, y } = point;
+      const close = polaris && Math.hypot(polaris.x - x, polaris.y - y) < 9;
+      // Leave the centre open near Polaris. Stars are drawn on top.
+      const gap = close ? 2 : 0;
+      const arm = close ? 5 : 4;
+      context.beginPath();
+      for (const dx of [-1, 1]) {
+        for (const dy of [-1, 1]) {
+          context.moveTo(x + gap * dx, y + gap * dy);
+          context.lineTo(x + arm * dx, y + arm * dy);
+        }
+      }
+      context.strokeStyle = "rgba(4,20,39,.8)";
+      context.lineWidth = 3;
+      context.stroke();
+      context.strokeStyle = "#94e4d4";
+      context.lineWidth = 1.2;
+      context.stroke();
+      occupied.push({ x: x - arm, y: y - arm, width: 2 * arm, height: 2 * arm });
+      if (close) occupied.push({ x: polaris.x - 3, y: polaris.y - 3, width: 6, height: 6 });
+      names.push({ text: labels.poles[key], point, opacity: 1 });
+    }
+    drawLabels(names, camera.width, camera.height, occupied, "pole");
+  }
+
+  function drawRadiants(active, camera, occupied) {
+    if (!radiantsInput.checked) return;
+    const markers = [];
+    for (const { shower, radiant } of active) {
+      if (radiant.z <= 0) continue;
+      const point = view.point(radiant.x, radiant.y, radiant.z, camera);
+      if (!point) continue;
+      const { x, y } = point;
+      context.strokeStyle = "#f0cea1";
+      context.lineWidth = 1;
+      context.beginPath();
+      context.moveTo(x, y - 4);
+      context.lineTo(x + 4, y);
+      context.lineTo(x, y + 4);
+      context.lineTo(x - 4, y);
+      context.closePath();
+      context.stroke();
+      occupied.push({ x: x - 4, y: y - 4, width: 8, height: 8 });
+      markers.push({ text: shower.name + "流星群", point, opacity: 1 });
+    }
+    drawLabels(markers, camera.width, camera.height, occupied, "radiant");
+  }
+
+  function updateMeteorStatus(active) {
+    if (active === lastMeteorScene) return;
+    lastMeteorScene = active;
+    const signature = active.map(({ shower, nearPeak, special }) =>
+      shower.showerId + (nearPeak ? ":peak" : "") + (special ? ":special" : "")).join("/");
+    if (signature === lastMeteorStatus) return;
+    lastMeteorStatus = signature;
+    meteorStatus.textContent = active.length
+      ? active.map(({ shower, nearPeak, special }) =>
+        (special ? "2001年しし座流星嵐" : shower.name) + (nearPeak ? "（極大付近）" : "")).join("・")
+      : "流星群と出典";
+    meteorActivity.hidden = !active.length;
+    meteorActivity.replaceChildren(...active.map(({ shower, special }) => {
+      const item = document.createElement("li");
+      const dates = [shower.startDate, shower.endDate].map(date =>
+        date.split("-").map(Number).join("月") + "日").join("〜");
+      item.textContent = special
+        ? "2001年しし座流星嵐。日本では1時間に1,000個を超える観測報告。主極大は11月19日3時25分ごろ（日本時間）。"
+        : `${shower.name}（${dates}ごろ、標準ZHR ${shower.zhr}、速度 ${shower.speedKmS} km/s）。${shower.features}`;
+      return item;
+    }));
+  }
+
+  const review = document.querySelector?.("#disc-review");
   function drawDisc(body, point, camera, opacity, daylight) {
-    const { x, y } = point;
-    const { vector } = body;
-    const depth = view.toCamera(vector.x, vector.y, vector.z, camera).depth;
-    const pixels = camera.focal * Math.tan(body.angularRadius) / depth;
-    // Keep small discs legible on phones while retaining their relative angular size.
-    const radius = Math.min(17, Math.max(body.key === "Sun" ? 6 : 7, pixels));
+    const { radius, stretch, rotation } = solar.discGeometry(body, camera);
+    context.save();
+    context.translate(point.x, point.y);
+    context.rotate(rotation);
+    context.scale(stretch, 1);
     context.globalAlpha = opacity;
     if (body.key === "Sun") {
       const reach = radius * 6.5;
-      const glow = context.createRadialGradient(x, y, radius * 0.6, x, y, reach);
+      const glow = context.createRadialGradient(0, 0, radius * 0.6, 0, 0, reach);
       glow.addColorStop(0, "rgba(255, 236, 187, 0.86)");
       glow.addColorStop(0.22, "rgba(255, 214, 153, 0.34)");
       glow.addColorStop(0.57, "rgba(255, 204, 144, 0.12)");
       glow.addColorStop(1, "rgba(255, 218, 166, 0)");
       context.fillStyle = glow;
-      context.fillRect(x - reach, y - reach, 2 * reach, 2 * reach);
+      context.fillRect(-reach, -reach, 2 * reach, 2 * reach);
       context.beginPath();
-      context.arc(x, y, radius, 0, 2 * Math.PI);
+      context.arc(0, 0, radius, 0, 2 * Math.PI);
       context.fillStyle = "#fff9df";
       context.fill();
     } else {
       context.fillStyle = daylight > 0.4 ? "#eaf1e8" : "#f4eddb";
-      solar.litDisc(context, x, y, radius, body.illuminated, solar.lightAngle(body, camera));
+      const angle = solar.lightAngle(body, camera) - rotation;
+      solar.litDisc(context, 0, 0, radius, body.illuminated,
+        Math.atan2(Math.sin(angle), Math.cos(angle) / stretch));
     }
+    context.restore();
+    return radius * stretch;
   }
 
   function drawPlanet(body, { x, y }, opacity) {
@@ -265,7 +366,7 @@
         : body.key === "Moon" ? atmosphere.moonOpacity(sunAltitude, body)
           : atmosphere.planetOpacity(sunAltitude, body);
       if (opacity < 0.004) continue;
-      if (body.angularRadius) drawDisc(body, point, camera, opacity, air.daylight);
+      if (body.angularRadius) point.radius = drawDisc(body, point, camera, opacity, air.daylight);
       else drawPlanet(body, point, opacity);
       if (bodiesInput.checked) names.push({ text: labels.bodies[body.key], point, opacity });
     }
@@ -314,7 +415,7 @@
     }
   }
 
-  function draw(milliseconds) {
+  function draw(milliseconds, tick) {
     updateReadout();
     geometry ??= measurePlot();
     if (!geometry) return;
@@ -323,7 +424,23 @@
     const bodies = bodiesAt(milliseconds, observer);
     const sun = bodies[0];
     const air = atmosphere.skyState(sun);
+    const daily = classifyDay(milliseconds, place, observer);
+    const stage = labels.skyStates[conditions.twilight(sun.altitude)];
+    const status = daily ? stage + " · " + labels.skyStates[daily] : stage;
+    if (stateLabel.textContent !== status) stateLabel.textContent = status;
+    const moon = bodies[1];
+    const light = moon.altitude > 0 && sun.altitude < 0 ? atmosphere.moonlight(sun.altitude, moon) : null;
+    const activeShowers = meteorShow?.skyAt(milliseconds, observer) ?? [];
+    updateMeteorStatus(activeShowers);
+    const advancing = runningSince !== null && milliseconds < timeRange.last &&
+      (!followClock || milliseconds > timeRange.first);
+    if (meteorShow && advancing && !document.hidden && !reducedMotion.matches) {
+      meteorShow.advance(tick, camera, sun, light, activeShowers, speed);
+    } else {
+      meteorShow?.reset();
+    }
     drawSky(context, camera, air);
+    if (light) drawMoonlight(context, camera, light);
     drawHorizon(camera, air.daylight);
 
     const guideOpacity = atmosphere.constellationOpacity(sun.altitude);
@@ -344,7 +461,10 @@
         if (isEndpoint) directions.set(star.id, { ...view.toCamera(x, y, z, camera), up: z });
         if (index < stars.length && z >= 0 && opacity > 0.004) {
           const point = view.point(x, y, z, camera);
-          if (point) visibleStars.push({ star, point, opacity });
+          if (point) {
+            const alpha = light ? atmosphere.litStarOpacity(opacity, star.magnitude, light.sample(x, y, z)) : opacity;
+            if (alpha > 0.004) visibleStars.push({ star, point, opacity: alpha });
+          }
         }
       }
     }
@@ -375,16 +495,26 @@
       context.globalAlpha = 1;
     }
 
+    const taken = occupied.slice();
+    const polaris = visibleStars.find(({ star }) => star.name === "Polaris");
+    drawPoles(camera, taken, polaris?.point);
     const starLabels = [];
     for (const { star, point, opacity } of visibleStars) {
-      if (!air.dark) context.globalAlpha = opacity;
+      if (!air.dark || light) context.globalAlpha = opacity;
       drawStar(star, point.x, point.y);
       if (starsInput.checked && star.label) starLabels.push({ text: star.label, point, opacity });
     }
     context.globalAlpha = 1;
     const bodyLabels = drawBodies(bodies, camera, air);
+    if (cometSky && sun.altitude < 0) {
+      for (const item of cometSky(milliseconds, observer)) {
+        const label = globalThis.SkyComets.paint(context, item, sun, light, camera);
+        if (label && bodiesInput.checked) bodyLabels.push({ text: item.record.name, ...label });
+      }
+    }
+    meteorShow?.paint(context, camera, tick);
+    if (sun.altitude < 0) drawRadiants(activeShowers, camera, taken);
     if (starLabels.length || constellationLabels.length || bodyLabels.length) {
-      const taken = occupied.slice();
       drawLabels(bodyLabels, width, height, taken, "body");
       drawLabels(starLabels.reverse(), width, height, taken, "star");
       drawLabels(constellationLabels.sort((a, b) => b.length - a.length), width, height, taken, "constellation");
@@ -432,7 +562,7 @@
     try {
       const instant = timeAt(now);
       advanceTurn(now);
-      draw(instant);
+      draw(instant, now);
       lastDraw = now;
       if (runningSince !== null && (instant === timeRange.last || (followClock && instant === timeRange.first))) {
         pause(now);
@@ -476,6 +606,7 @@
 
   function pause(now = performance.now()) {
     simulatedTime = timeAt(now);
+    meteorShow?.reset();
     runningSince = null;
     followClock = false;
     updatePlayButton();
@@ -655,6 +786,7 @@
   resetButton.addEventListener("click", () => {
     pause();
     const initial = openingObservation();
+    setMeteorPeakHold(false);
     simulatedTime = initial.instant;
     setFields(initial.date, observation.initial.time);
     showNotice("");
@@ -680,6 +812,8 @@
       showNotice(labels.invalidDateTime, true);
       return;
     }
+    meteorShow?.reset();
+    setMeteorPeakHold(false);
     simulatedTime = now;
     setFields(date, time);
     setSpeed(1);
@@ -698,6 +832,8 @@
     }
     const now = performance.now();
     followClock = false;
+    meteorShow?.reset();
+    setMeteorPeakHold(false);
     simulatedTime = result.instant;
     if (runningSince !== null) runningSince = now;
     setFields(date, observation.initial.time);
@@ -735,6 +871,8 @@
     place = next;
     observer = sky.createObserver(place.latitude, place.longitude);
     timeRange = boundsFor(place);
+    meteorShow?.reset();
+    setMeteorPeakHold(false);
     simulatedTime = result.instant;
     if (runningSince !== null) runningSince = now;
     setFields(nextFields.date, nextFields.time);
@@ -761,6 +899,8 @@
     }
     const now = performance.now();
     followClock = false;
+    meteorShow?.reset();
+    setMeteorPeakHold(false);
     simulatedTime = result.instant;
     if (runningSince !== null) runningSince = now;
     setFields(dateInput.value, timeInput.value);
@@ -782,13 +922,14 @@
   timeInput.addEventListener("change", updateDateTime);
 
   function syncAfterReturn() {
-    if (followClock && !document.hidden) requestDraw();
+    meteorShow?.reset();
+    if (!document.hidden && runningSince !== null) requestDraw();
   }
 
   document.addEventListener("visibilitychange", syncAfterReturn);
   window.addEventListener("pageshow", syncAfterReturn);
 
-  for (const input of [linesInput, constellationsInput, starsInput, bodiesInput]) {
+  for (const input of [linesInput, constellationsInput, starsInput, bodiesInput, polesInput, radiantsInput]) {
     let checked = input.checked;
     input.addEventListener("change", () => {
       if (checked === input.checked) return;
@@ -803,6 +944,65 @@
     observer.observe(element("command-deck"));
   }
   window.addEventListener("resize", resize);
+  // These presets exist only in the isolated PR build.
+  function setReview(instant, site = observation.locations.tokyo) {
+    pause();
+    setMeteorPeakHold(false);
+    place = site;
+    observer = sky.createObserver(place.latitude, place.longitude);
+    timeRange = boundsFor(place);
+    simulatedTime = instant;
+    const { date, time } = observation.fieldValues(instant, place.timeZone);
+    setFields(date, time);
+    showLocationFields();
+    updateLocation();
+    showNotice("");
+    turn = null;
+  }
+  if (review) {
+    const cases = review.querySelector("select");
+    cases.addEventListener("change", () => {
+      const sample = cases.selectedOptions[0];
+      if (!sample.value) return;
+      setReview(Date.parse(sample.value));
+      const target = bodiesAt(simulatedTime, observer).find(body => body.key === sample.dataset.body);
+      const { azimuth, altitude } = sky.horizontalCoordinates(target.vector);
+      orientation = view.orientation(azimuth, altitude);
+      cases.selectedIndex = 0;
+      refresh();
+    });
+  }
+  if (meteorReview) {
+    meteorReview.addEventListener("change", () => {
+      const sample = meteorReview.selectedOptions[0];
+      if (!sample.value) return;
+      setReview(Date.parse(sample.value));
+      setMeteorPeakHold(sample.hasAttribute("data-hold"));
+      orientation = view.orientation(110, 48);
+      meteorReview.selectedIndex = 0;
+      setSpeed(120);
+      start();
+    });
+  }
+  const cometReview = document.querySelector?.("#comet-case");
+  if (cometReview && cometSky) {
+    cometReview.addEventListener("change", () => {
+      const sample = cometReview.selectedOptions[0];
+      if (!sample.value || !Object.hasOwn(observation.locations, sample.dataset.site)) return;
+      const instant = Date.parse(sample.value);
+      const site = observation.locations[sample.dataset.site];
+      if (!Number.isFinite(instant)) return;
+      setReview(instant, site);
+      const target = cometSky(instant, observer).find(item => item.record.apparitionId === sample.dataset.comet);
+      if (target) {
+        const { azimuth, altitude } = sky.horizontalCoordinates(target.vector);
+        orientation = view.orientation(azimuth, altitude);
+        if (altitude <= 0) showNotice("この地点では彗星の核が地平線より下にあります。");
+      }
+      cometReview.selectedIndex = 0;
+      refresh();
+    });
+  }
   regionInput.replaceChildren(...observation.regions.map((id) => option(id, labels.regions[id])));
   showLocationFields();
   setFields(opening.date, observation.initial.time);
