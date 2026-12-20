@@ -24,13 +24,13 @@ globalThis.SkyGuides = (() => {
     return { constellations, endpointIds };
   }
 
-  function projectConstellation(constellation, vectorFor, camera) {
+  function projectConstellation(constellation, vectorFor, camera, side = 1) {
     const segments = [];
     let totalLength = 0;
     let sumX = 0;
     let sumY = 0;
     for (const { from, to } of constellation.edges) {
-      const segment = view.clipLine(vectorFor(from), vectorFor(to), camera);
+      const segment = view.clipLine(vectorFor(from), vectorFor(to), camera, side);
       if (!segment) continue;
       const [p, q] = segment;
       const length = Math.hypot(q.x - p.x, q.y - p.y);
@@ -46,10 +46,10 @@ globalThis.SkyGuides = (() => {
     };
   }
 
-  function placeLabel(point, textWidth, width, height, occupied, centered) {
+  function placeLabel(point, textWidth, width, height, occupied, centered, topEdge = 0) {
     const padding = 3;
     const box = { width: textWidth + 2 * padding, height: 17 };
-    if (box.width > width - 4 || box.height > height - 4) return null;
+    if (box.width > width - 4 || box.height > height - topEdge - 4) return null;
     const gap = Math.max(7, (point.radius || 0) + 2);
     const x = centered ? point.x - box.width / 2 : point.x + gap;
     const candidates = [
@@ -62,7 +62,7 @@ globalThis.SkyGuides = (() => {
       const rect = {
         ...box,
         x: Math.min(Math.max(2, left), width - box.width - 2),
-        y: Math.min(Math.max(2, top), height - box.height - 2),
+        y: Math.min(Math.max(topEdge + 2, top), height - box.height - 2),
       };
       const overlaps = occupied.some((other) => (
         rect.x < other.x + other.width && rect.x + rect.width > other.x &&

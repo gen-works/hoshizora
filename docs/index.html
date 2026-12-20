@@ -32,6 +32,7 @@
   <script defer src="assets/ja.js"></script>
   <script defer src="assets/observation.js"></script>
   <script defer src="assets/view.js"></script>
+  <script defer src="assets/terrain.js"></script>
   <script defer src="assets/sky-frames.js"></script>
   <script defer src="assets/guides.js"></script>
   <script defer src="assets/solar-system.js"></script>
@@ -89,13 +90,14 @@
           <span id="view-direction">南</span>
           <span class="view-bearing" id="view-bearing">180°</span>
           <span class="view-altitude" id="view-altitude">仰角 24°</span>
+          <span class="below-horizon" id="below-horizon" hidden>地平線下・実際には観測不可</span>
         </h2>
         <p class="sky-notice" id="sky-notice" role="status" hidden></p>
         <p class="error" id="sky-error" role="alert" hidden></p>
         <noscript><p class="error">星空の表示には JavaScript を有効にしてください。</p></noscript>
       </div>
       <figcaption class="view-controls">
-        <p class="view-instructions" id="view-instructions">ドラッグで見回す<span class="visually-hidden">。キーボードでは矢印キーで視点を移動し、Enterで操作盤を開閉します。</span></p>
+        <p class="view-instructions" id="view-instructions">ドラッグで天頂から足元まで見回す<span class="visually-hidden">。キーボードでは矢印キーで視点を移動し、Enterで操作盤を開閉します。</span></p>
         <div class="direction-buttons" id="direction-controls" role="group" aria-label="方角を選ぶ">
           <button type="button" id="look-north" aria-label="北を向く" aria-pressed="false" disabled>北</button>
           <button type="button" id="look-east" aria-label="東を向く" aria-pressed="false" disabled>東</button>
@@ -208,6 +210,7 @@
             <label title="流星群の放射点"><input type="checkbox" id="show-radiants" aria-label="流星群の放射点"><span class="guide-key pole-key" aria-hidden="true">◇</span>放射点</label>
           </div>
           <p class="panel-hint">◇は流星群の放射点です。</p>
+          <p class="panel-hint">実線は高度0°の地平線です。山並みは模式図です。地平線下の天体は地球に遮られ、実際には見えません。</p>
         </fieldset>
         <div id="site-controls" hidden>
           <details class="meteor-info">

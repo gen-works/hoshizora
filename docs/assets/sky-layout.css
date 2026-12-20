@@ -222,3 +222,16 @@
 @container sky-layout (max-height: 400px) and (orientation: landscape) {
   .sky-app .settings { width: min(50%, 316px); }
 }
+
+.sky-app .below-horizon {
+  position: absolute;
+  top: calc(100% + 3px);
+  left: 0;
+  padding: 2px 5px;
+  border-radius: 4px;
+  white-space: nowrap;
+  background: #081321e8;
+  color: #cee1f4;
+  font-size: .65rem;
+  letter-spacing: 0;
+}

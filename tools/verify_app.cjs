@@ -49,11 +49,22 @@ function startApp({ missingScript, mobile = false, reducedMotion = false, inspec
       toggle(name, enabled) { if (enabled) classes.add(name); else classes.delete(name); },
     };
   }
+  function newFrame() {
+    draws += 1;
+    starHalos = [];
+    halo = null;
+    points = [];
+    labels = [];
+    lineSegments = [];
+    horizonSegments = [];
+    bodyMarks = [];
+  }
   const drawing = {
     drawImage(surface) {
       baseSurface ??= surface;
       if (surface !== baseSurface) return;
-      draws += 1; starHalos = []; halo = null; points = []; labels = []; lineSegments = []; horizonSegments = []; bodyMarks = []; },
+      newFrame();
+    },
     arc(x, y, radius) { arc = { x, y, radius }; },
     ellipse(x, y, radiusX, radiusY, rotation, from, to, reverse) {
       if (arc) arc.phase = (reverse ? -1 : 1) * radiusX / radiusY;
@@ -67,6 +78,7 @@ function startApp({ missingScript, mobile = false, reducedMotion = false, inspec
       } };
     },
     fillRect(left, top, w, h) {
+      if (this.fillStyle === "#080f1c" && left === 0 && top === 0 && w === width && h === height) newFrame();
       if (typeof this.fillStyle === "object" && !this.fillStyle.moonlight) halo = { ...this.fillStyle, left, top, w, h };
     },
     beginPath() { pathSegments = []; arc = null; },
@@ -421,10 +433,16 @@ advance(34);
 assert.equal(elevation(), "天頂 90°");
 assert.equal(app.horizon(), undefined);
 assert(points().length > 0 && segments().length > 0);
-sendPointer("pointermove", 500 - focal * Math.PI * 2 - focal * Math.PI / 2, -500);
+sendPointer("pointermove", 500 - focal * Math.PI * 2 - focal * Math.PI / 2, 1500 - focal * Math.PI / 2);
 advance(34);
 assert.equal(elevation(), "仰角 0°");
 assert.deepEqual(app.horizon().map(([x, y]) => [x, Math.round(y)]), [[0, 250], [1000, 250]]);
+sendPointer("pointermove", 500 - focal * Math.PI * 2 - focal * Math.PI / 2, -500);
+advance(34);
+assert.equal(elevation(), "天底 −90°");
+assert.equal(element("below-horizon").hidden, false);
+assert.equal(app.horizon(), undefined);
+assert(points().length > 0 && segments().length > 0);
 sendPointer("pointercancel", 0, 0);
 assert(!skyCanvas.classList.contains("is-dragging"));
 assert.equal(time(), headingBefore);
@@ -496,14 +514,15 @@ for (const { label, mobile, local } of [
   console.log(`120× / ${label}: ${completed} draws and ${updated} sky updates per 2 simulated wall seconds, ${(elapsed / completed).toFixed(2)} ms/draw (Canvas stub).`);
 }
 
-// At local noon the Sun is in the southern view, while all star guides are dark.
+// At local noon star guides stay dark above the horizon, with the night sky below it.
 play.click();
 submit("naha", "2026-12-21", "12:00");
 pick("south");
 advance(300);
-assert.equal(points().length, 0);
-assert.equal(segments().length, 0);
-assert.equal(constellationLabels().length, 0);
+const daylightHorizon = app.horizon()[0][1];
+assert(points().length > 0 && points().every(point => point.y >= daylightHorizon));
+assert(segments().length > 0 && segments().every(segment => segment.every(([, y]) => y >= daylightHorizon - 1e-6)));
+assert(constellationLabels().every(label => label.y >= daylightHorizon));
 assert(app.bodyMarks().some(({ fill }) => fill === "#fff9df"));
 assert(bodyLabels().some(({ text }) => text === "太陽"));
 const skyColors = app.background().data;
@@ -788,7 +807,8 @@ for (const [pole, date, polarDay] of [
   polarSky.element("date").value = date;
   polarSky.element("date").change();
   assert.equal(polarSky.element("clock-minutes").textContent, "21:00");
-  assert.equal(polarSky.points().length === 0, polarDay, pole + date);
+  const y = polarSky.horizon()[0][1];
+  assert.equal(!polarSky.points().some(point => point.y < y), polarDay, pole + date);
 }
 console.log("PASS: regional selection, wall-clock moves, live-time moves, DST rollback, date line, poles and location-only storage.");
 

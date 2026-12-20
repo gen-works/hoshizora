@@ -10,6 +10,7 @@
   const solar = globalThis.SolarSystem;
   const conditions = globalThis.SkyConditions;
   const atmosphere = globalThis.Atmosphere;
+  const terrain = globalThis.SkyTerrain;
   const meteors = globalThis.HoshizoraMeteors;
   const guideData = globalThis.SKY_GUIDE_DATA;
   const record = globalThis.HoshizoraAnalytics?.record ?? (() => {});
@@ -20,6 +21,7 @@
   const viewDirection = element("view-direction");
   const viewBearing = element("view-bearing");
   const viewAltitude = element("view-altitude");
+  const belowNotice = element("below-horizon");
   const directionControls = element("direction-controls");
   const shortcuts = ["north", "east", "south", "west"].map((direction) => element(`look-${direction}`));
   const canvas = element("sky");
@@ -55,7 +57,7 @@
     element("observation-fields"), element("guide-fields")];
 
   let failed = false;
-  if (!globalThis.Astronomy || !sky || !observation || !labels || !view || !frames || !guides || !guideData || !solar || !conditions || !atmosphere || !globalThis.ObservationPanel ||
+  if (!globalThis.Astronomy || !sky || !observation || !labels || !view || !frames || !guides || !guideData || !solar || !conditions || !atmosphere || !terrain || !globalThis.ObservationPanel ||
       !Array.isArray(globalThis.HYG_STARS) || !globalThis.HYG_STARS.length) {
     showError(labels?.missingData ?? "ZIP全体を展開したフォルダから開いてください。");
     return;
@@ -69,8 +71,10 @@
   const compactInput = window.matchMedia("(pointer: coarse)");
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const numberFormat = new Intl.NumberFormat("ja-JP");
-  const overlays = layout.querySelectorAll(".clock, .view-title, .view-controls, .controls, #observation-panel");
+  const overlays = layout.querySelectorAll(".clock, .view-title, .below-horizon, .view-controls, .controls, #observation-panel");
   const angleUnits = Math.PI / 180;
+  const bandTop = Math.sin(terrain.band.top * angleUnits);
+  const bandBottom = Math.sin(terrain.band.bottom * angleUnits);
   const stars = globalThis.HYG_STARS.map((row) => {
     const star = sky.prepareStar(row);
     // Compress the dynamic range for a dark screen while keeping the order by flux.
@@ -103,6 +107,7 @@
   let lastMeteorScene;
   const drawMoonlight = atmosphere.createMoonPainter(document.createElement("canvas"));
   const drawSky = atmosphere.createPainter(document.createElement("canvas"));
+  const drawTerrain = terrain.createPainter(document.createElement("canvas"));
   let place = observation.readLocation();
   let orientation = place.kind === "pole"
     ? view.orientation(view.polarBearing(0, place.latitude), view.initial.altitude) : view.initial;
@@ -168,14 +173,9 @@
     return Math.min(timeRange.last, simulatedTime + elapsed * speed);
   }
 
-  function drawHorizon(camera, daylight) {
+  function drawHorizon(camera, y) {
     const { width, height } = camera;
-    const y = view.horizon(camera);
-    if (y > height) return;
-    context.fillStyle = daylight > 0
-      ? `rgb(${11 + 41 * daylight}, ${21 + 53 * daylight}, ${37 + 50 * daylight})`
-      : "#0b1525";
-    context.fillRect(0, y, width, height - y);
+    if (y < 0 || y >= height) return;
     context.strokeStyle = "#7698b8";
     context.lineWidth = 1;
     context.beginPath();
@@ -222,7 +222,8 @@
     context.fill();
   }
 
-  function drawLabels(items, width, height, occupied, kind) {
+  function drawLabels(items, width, height, occupied, kind, top = 0) {
+    if (!items.length) return;
     const isConstellation = kind === "constellation";
     context.font = isConstellation ? "600 12px system-ui, sans-serif" : "12px system-ui, sans-serif";
     context.textAlign = "left";
@@ -233,7 +234,7 @@
     context.fillStyle = isConstellation ? "#91cff2" : kind === "pole" ? "#94e4d4" : kind === "body" ? "#fff0c8" : "#e0ebfc";
     for (const { text, point, opacity } of items) {
       const position = guides.placeLabel(point, context.measureText(text).width,
-        width, height, occupied, isConstellation);
+        width, height, occupied, isConstellation, top);
       if (!position) continue;
       context.globalAlpha = opacity;
       context.strokeText(text, position.x, position.y);
@@ -242,9 +243,9 @@
     context.globalAlpha = 1;
   }
 
-  function drawPoles(camera, occupied, polaris) {
+  function drawPoles(camera, occupied, polaris, side, top, bottom) {
     if (!polesInput.checked) return;
-    const poles = view.celestialPoles(place.latitude, camera);
+    const poles = view.celestialPoles(place.latitude, camera, side);
     const names = [];
     for (const { key, point } of poles) {
       const { x, y } = point;
@@ -269,7 +270,7 @@
       if (close) occupied.push({ x: polaris.x - 3, y: polaris.y - 3, width: 6, height: 6 });
       names.push({ text: labels.poles[key], point, opacity: 1 });
     }
-    drawLabels(names, camera.width, camera.height, occupied, "pole");
+    drawLabels(names, camera.width, bottom, occupied, "pole", top);
   }
 
   function drawRadiants(active, camera, occupied) {
@@ -370,28 +371,90 @@
     return Math.min(1, opacity / 0.18) * Math.min(1, altitude / 3) * (0.58 + 0.42 * opacity);
   }
 
-  function drawBodies(bodies, camera, air) {
+  function drawBodies(bodies, camera, daylight, side) {
     const names = [];
     const sunAltitude = bodies[0].altitude;
-    const skyBottom = Math.min(camera.height, view.horizon(camera));
-    context.save();
-    context.beginPath();
-    context.rect(0, 0, camera.width, skyBottom);
-    context.clip();
     for (const body of bodies) {
+      const altitude = side * body.altitude;
+      if (altitude <= 0) continue;
       const { x, y, z } = body.vector;
-      const point = view.point(x, y, z, camera);
-      if (!point || body.altitude <= 0) continue;
-      const opacity = body.key === "Sun" ? Math.min(1, body.altitude / 0.35)
-        : body.key === "Moon" ? atmosphere.moonOpacity(sunAltitude, body)
-          : atmosphere.planetOpacity(sunAltitude, body);
+      const point = view.point(x, y, z, camera, side);
+      if (!point) continue;
+      const opacity = side === -1 ? 0.86
+        : body.key === "Sun" ? Math.min(1, body.altitude / 0.35)
+          : body.key === "Moon" ? atmosphere.moonOpacity(sunAltitude, body)
+            : atmosphere.planetOpacity(sunAltitude, body);
       if (opacity < 0.004) continue;
-      if (body.angularRadius) point.radius = drawDisc(body, point, camera, opacity, air.daylight);
+      if (body.angularRadius) point.radius = drawDisc(body, point, camera, opacity, daylight);
       else drawPlanet(body, point, opacity);
-      if (bodiesInput.checked) names.push({ text: labels.bodies[body.key], point, opacity: bodyLabelOpacity(opacity, body.altitude) });
+      if (bodiesInput.checked) names.push({ text: labels.bodies[body.key], point, opacity: bodyLabelOpacity(opacity, altitude) });
     }
-    context.restore();
     return names;
+  }
+
+  function drawHemisphere(camera, top, bottom, side, scene) {
+    if (top >= bottom) return;
+    const { width, height } = camera;
+    const { light, air, sun, bodies, comets, activeShowers, directions, stars: visible, occupied, guideOpacity } = scene;
+    const below = side === -1;
+    const opacity = below ? 0.80 : guideOpacity;
+    const clipped = top > 0 || bottom < height;
+    if (clipped) {
+      context.save();
+      context.beginPath();
+      context.rect(0, top, width, bottom - top);
+      context.clip();
+    }
+
+    const constellationLabels = [];
+    if (opacity > 0 && directions.size) {
+      const vectorFor = (id) => directions.get(id);
+      context.beginPath();
+      for (const constellation of constellations) {
+        const result = guides.projectConstellation(constellation, vectorFor, camera, side);
+        if (linesInput.checked) {
+          for (const [from, to] of result.segments) {
+            context.moveTo(from.x, from.y);
+            context.lineTo(to.x, to.y);
+          }
+        }
+        if (constellationsInput.checked && result.label) {
+          constellationLabels.push({ text: constellation.name, point: result.label,
+            opacity, length: result.length });
+        }
+      }
+      if (linesInput.checked) {
+        context.globalAlpha = opacity;
+        context.strokeStyle = "rgba(115, 172, 222, 0.62)";
+        context.lineWidth = 1;
+        context.stroke();
+      }
+      context.globalAlpha = 1;
+    }
+
+    const polaris = visible.find(({ star }) => star.name === "Polaris");
+    drawPoles(camera, occupied, polaris?.point, side, top, bottom);
+    const starLabels = [];
+    for (const { star, point, opacity } of visible) {
+      if (below || !air.dark || light) context.globalAlpha = opacity;
+      drawStar(star, point.x, point.y);
+      if (starsInput.checked && star.label) starLabels.push({ text: star.label, point, opacity });
+    }
+    context.globalAlpha = 1;
+    const bodyLabels = drawBodies(bodies, camera, below ? 0 : air.daylight, side);
+    for (const item of comets) {
+      if (side * item.vector.z <= 0) continue;
+      const label = globalThis.SkyComets.paint(context, item, sun, below ? null : light, camera, side);
+      if (label && bodiesInput.checked) {
+        const altitude = Math.abs(sky.horizontalCoordinates(item.vector).altitude);
+        bodyLabels.push({ text: item.record.name, point: label.point, opacity: bodyLabelOpacity(label.opacity, altitude) });
+      }
+    }
+    if (!below && sun.altitude < 0) drawRadiants(activeShowers, camera, occupied);
+    drawLabels(bodyLabels, width, bottom, occupied, "body", top);
+    drawLabels(starLabels.reverse(), width, bottom, occupied, "star", top);
+    drawLabels(constellationLabels.sort((a, b) => b.length - a.length), width, bottom, occupied, "constellation", top);
+    if (clipped) context.restore();
   }
 
   function measurePlot() {
@@ -417,6 +480,11 @@
   function updateReadout() {
     const azimuth = view.wrap(Math.round(orientation.azimuth));
     const altitude = Math.round(orientation.altitude);
+    const showBelow = orientation.altitude < 0;
+    if (belowNotice.hidden === showBelow) {
+      belowNotice.hidden = !showBelow;
+      geometry = null;
+    }
     if (azimuth !== lastAzimuth) {
       if (place.kind === "pole") {
         viewDirection.textContent = labels.polarLabel(view.polarBearing(azimuth, place.latitude));
@@ -430,7 +498,7 @@
       lastAzimuth = azimuth;
     }
     if (altitude !== lastAltitude) {
-      viewAltitude.textContent = altitude === 90 ? labels.zenith : labels.altitude(altitude);
+      viewAltitude.textContent = altitude === 90 ? labels.zenith : altitude === -90 ? labels.nadir : labels.altitude(altitude);
       lastAltitude = altitude;
     }
   }
@@ -452,96 +520,71 @@
     const light = moon.altitude > 0 && sun.altitude < 0 ? atmosphere.moonlight(sun.altitude, moon) : null;
     const activeShowers = meteorShow?.skyAt(milliseconds, observer) ?? [];
     updateMeteorStatus(activeShowers);
+    const horizon = view.horizon(camera);
+    const split = Math.min(height, Math.max(0, horizon));
+    const above = split > 0;
+    const below = split < height;
     const advancing = runningSince !== null && milliseconds < timeRange.last &&
       (!followClock || milliseconds > timeRange.first);
-    if (meteorShow && advancing && previewInstant === null && !document.hidden && !reducedMotion.matches) {
+    if (meteorShow && above && advancing && previewInstant === null && !document.hidden && !reducedMotion.matches) {
       meteorShow.advance(tick, camera, sun, light, activeShowers, speed);
     } else {
       meteorShow?.reset();
     }
-    drawSky(context, camera, air);
-    if (light) drawMoonlight(context, camera, light);
-    drawHorizon(camera, air.daylight);
-
-    const guideOpacity = atmosphere.constellationOpacity(sun.altitude);
-    const needsLines = guideOpacity > 0 && (linesInput.checked || constellationsInput.checked);
-    const directions = new Map();
-    const visibleStars = [];
-    if (sun.altitude < -1.25) {
-      const { before, after, fraction } = positionsAt(milliseconds, observer);
-      for (let index = 0; index < allStars.length; index += 1) {
-        const star = allStars[index];
-        const opacity = air.dark ? 1 : atmosphere.starOpacity(sun.altitude, star.magnitude);
-        const isEndpoint = needsLines && endpoint[index];
-        if (!isEndpoint && opacity <= 0) continue;
-        const offset = index * 3;
-        const x = before[offset] + (after[offset] - before[offset]) * fraction;
-        const y = before[offset + 1] + (after[offset + 1] - before[offset + 1]) * fraction;
-        const z = before[offset + 2] + (after[offset + 2] - before[offset + 2]) * fraction;
-        if (isEndpoint) directions.set(star.id, { ...view.toCamera(x, y, z, camera), up: z });
-        if (index < stars.length && z >= 0 && opacity > 0.004) {
-          const point = view.point(x, y, z, camera);
-          if (point) {
-            const alpha = light ? atmosphere.litStarOpacity(opacity, star.magnitude, light.sample(x, y, z)) : opacity;
-            if (alpha > 0.004) visibleStars.push({ star, point, opacity: alpha });
-          }
+    if (above) {
+      drawSky(context, camera, air);
+      if (light) {
+        if (below) {
+          context.save();
+          context.beginPath();
+          context.rect(0, 0, width, split);
+          context.clip();
         }
+        drawMoonlight(context, camera, light);
+        if (below) context.restore();
       }
     }
+    if (below) {
+      context.fillStyle = terrain.background;
+      context.fillRect(0, split, width, height - split);
+    }
 
-    const constellationLabels = [];
-    if (needsLines) {
-      const vectorFor = (id) => directions.get(id);
-      context.beginPath();
-      for (const constellation of constellations) {
-        const result = guides.projectConstellation(constellation, vectorFor, camera);
-        if (linesInput.checked) {
-          for (const [from, to] of result.segments) {
-            context.moveTo(from.x, from.y);
-            context.lineTo(to.x, to.y);
-          }
-        }
-        if (constellationsInput.checked && result.label) {
-          constellationLabels.push({ text: constellation.name, point: result.label,
-            opacity: guideOpacity, length: result.length });
-        }
+    const guideOpacity = atmosphere.constellationOpacity(sun.altitude);
+    const needsLines = (below || guideOpacity > 0) && (linesInput.checked || constellationsInput.checked);
+    const directions = new Map();
+    const upperStars = [], lowerStars = [];
+    if (below || sun.altitude < -1.25) {
+      const { before, after, fraction } = positionsAt(milliseconds, observer);
+      for (let index = 0; index < allStars.length; index += 1) {
+        const offset = index * 3;
+        const z = before[offset + 2] + (after[offset + 2] - before[offset + 2]) * fraction;
+        const underground = z < 0;
+        const inHemisphere = underground ? below : above;
+        const isEndpoint = needsLines && endpoint[index];
+        if (!inHemisphere && !isEndpoint) continue;
+        const star = allStars[index];
+        const opacity = underground ? 0.88 : air.dark ? 1 : atmosphere.starOpacity(sun.altitude, star.magnitude);
+        if (!isEndpoint && opacity <= 0.004) continue;
+        const x = before[offset] + (after[offset] - before[offset]) * fraction;
+        const y = before[offset + 1] + (after[offset + 1] - before[offset + 1]) * fraction;
+        if (isEndpoint) directions.set(star.id, { ...view.toCamera(x, y, z, camera), up: z });
+        if (!inHemisphere || index >= stars.length || opacity <= 0.004) continue;
+        if (underground && z >= bandBottom && z <= bandTop) continue;
+        const point = view.point(x, y, z, camera, underground ? -1 : 1);
+        if (!point) continue;
+        const alpha = light && !underground ? atmosphere.litStarOpacity(opacity, star.magnitude, light.sample(x, y, z)) : opacity;
+        if (alpha > 0.004) (underground ? lowerStars : upperStars).push({ star, point, opacity: alpha });
       }
-      if (linesInput.checked) {
-        context.globalAlpha = guideOpacity;
-        context.strokeStyle = "rgba(115, 172, 222, 0.62)";
-        context.lineWidth = 1;
-        context.stroke();
-      }
-      context.globalAlpha = 1;
     }
 
     const taken = occupied.slice();
-    const polaris = visibleStars.find(({ star }) => star.name === "Polaris");
-    drawPoles(camera, taken, polaris?.point);
-    const starLabels = [];
-    for (const { star, point, opacity } of visibleStars) {
-      if (!air.dark || light) context.globalAlpha = opacity;
-      drawStar(star, point.x, point.y);
-      if (starsInput.checked && star.label) starLabels.push({ text: star.label, point, opacity });
-    }
-    context.globalAlpha = 1;
-    const bodyLabels = drawBodies(bodies, camera, air);
-    if (cometSky && sun.altitude < 0) {
-      for (const item of cometSky(milliseconds, observer)) {
-        const label = globalThis.SkyComets.paint(context, item, sun, light, camera);
-        if (label && bodiesInput.checked) {
-          const altitude = sky.horizontalCoordinates(item.vector).altitude;
-          bodyLabels.push({ text: item.record.name, point: label.point, opacity: bodyLabelOpacity(label.opacity, altitude) });
-        }
-      }
-    }
-    meteorShow?.paint(context, camera, tick);
-    if (sun.altitude < 0) drawRadiants(activeShowers, camera, taken);
-    if (starLabels.length || constellationLabels.length || bodyLabels.length) {
-      drawLabels(bodyLabels, width, Math.min(height, view.horizon(camera)), taken, "body");
-      drawLabels(starLabels.reverse(), width, height, taken, "star");
-      drawLabels(constellationLabels.sort((a, b) => b.length - a.length), width, height, taken, "constellation");
-    }
+    const comets = (below || sun.altitude < 0) && cometSky ? cometSky(milliseconds, observer) : [];
+    const scene = { light, air, sun, bodies, comets, activeShowers, directions, occupied: taken, guideOpacity };
+    drawHemisphere(camera, split, height, -1, { ...scene, stars: lowerStars });
+    if (below) drawTerrain(context, camera, orientation.azimuth, horizon);
+    drawHemisphere(camera, 0, split, 1, { ...scene, stars: upperStars });
+    drawHorizon(camera, horizon);
+    if (above) meteorShow?.paint(context, camera, tick);
 
     const second = Math.floor(milliseconds / 1000);
     if (second !== lastClockSecond) {
@@ -554,9 +597,10 @@
       lastClockSecond = second;
     }
     panel.sync(milliseconds, appliedDate, place, observer, appliedTime);
-    if (visibleStars.length !== lastStarCount) {
-      starCount.textContent = labels.starCount(numberFormat.format(visibleStars.length));
-      lastStarCount = visibleStars.length;
+    const starTotal = upperStars.length + lowerStars.length;
+    if (starTotal !== lastStarCount) {
+      starCount.textContent = labels.starCount(numberFormat.format(starTotal));
+      lastStarCount = starTotal;
     }
   }
 
@@ -1014,7 +1058,7 @@
       if (target) {
         const { azimuth, altitude } = sky.horizontalCoordinates(target.vector);
         orientation = view.orientation(azimuth, altitude);
-        if (altitude <= 0) showNotice("この地点では彗星の核が地平線より下にあります。");
+        if (altitude <= 0) showNotice("この地点では彗星の核が地平線より下にあります。実際には観測できません。");
       }
       cometReview.selectedIndex = 0;
       panel.setOpen(false);

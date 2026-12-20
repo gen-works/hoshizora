@@ -77,5 +77,6 @@ globalThis.HoshizoraJapanese = {
   skyDirection: "方角を選ぶ",
   polarDirection: "経線方向を選ぶ",
   zenith: "天頂 90°",
-  altitude: (degrees) => `仰角 ${degrees}°`,
+  nadir: "天底 −90°",
+  altitude: (degrees) => degrees < 0 ? `俯角 ${-degrees}°` : `仰角 ${degrees}°`,
 };

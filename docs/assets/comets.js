@@ -56,12 +56,13 @@ globalThis.SkyComets = (() => {
     const tangent = sum(scale(head, dot(head, sun)), scale(sun, -1));
     return length(tangent) > 1e-9 ? unit(tangent) : null;
   }
-  function visibility(vector, sun, light, magnitude) {
-    if (vector.z <= 0 || sun.altitude >= 0 || magnitude === null) return 0;
+  function visibility(vector, sun, light, magnitude, hemisphere = 1) {
+    const elevation = hemisphere * vector.z;
+    if (elevation <= 0 || (hemisphere === 1 && sun.altitude >= 0) || magnitude === null) return 0;
     const sep = Math.acos(clamp(dot(vector, sun.vector), -1, 1)) / rad;
     const lunar = light ? 1.8 * light.sample(vector.x, vector.y, vector.z) : 0;
-    const limit = 6 - lunar - 5 * clamp((sun.altitude + 18) / 18) -
-      1.3 * clamp(1 - vector.z / 0.29);
+    const twilight = hemisphere === 1 ? 5 * clamp((sun.altitude + 18) / 18) : 0;
+    const limit = 6 - lunar - twilight - 1.3 * clamp(1 - elevation / 0.29);
     return clamp((sep - 9) / 12) * clamp((limit - magnitude) / 1.7);
   }
   function create(catalog = globalThis.HoshizoraCometCatalog ?? [], observed = globalThis.COBSCometPhotometry) {
@@ -163,19 +164,19 @@ globalThis.SkyComets = (() => {
     }
   }
 
-  function paint(context, item, sun, light, camera) {
+  function paint(context, item, sun, light, camera, hemisphere = 1) {
     const { vector: head, motion, distance, magnitude, r, record } = item;
-    const opacity = visibility(head, sun, light, magnitude);
+    const opacity = visibility(head, sun, light, magnitude, hemisphere);
     if (opacity < 0.015) return null;
     const dir = axis(head, sun.vector);
-    const point = view.point(head.x, head.y, head.z, camera);
+    const point = view.point(head.x, head.y, head.z, camera, hemisphere);
     if (!dir) return null;
     const side = cross(head, dir);
     const bend = dot(side, motion) < 0 ? 1 : -1;
     const projection = Math.sqrt(Math.max(0, 1 - dot(head, sun.vector) ** 2));
     const size = clamp(Math.sqrt(0.7 / distance) / Math.pow(r, 0.23), 0.65, 1.55);
     const brightness = clamp(0.65 - magnitude * 0.055, 0.2, 0.95);
-    const project = v => ({ ...view.toCamera(v.x, v.y, v.z, camera), up: v.z });
+    const project = v => ({ ...view.toCamera(v.x, v.y, v.z, camera), up: hemisphere * v.z });
     context.save();
     function tail(degrees, curve, width, color, strength) {
       const extent = clamp(degrees * size * projection, 0, 35) * rad;

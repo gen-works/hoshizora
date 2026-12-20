@@ -15,6 +15,14 @@ function angle(a, b) {
   return Math.atan2(Math.hypot(x, y, z), a.x * b.x + a.y * b.y + a.z * b.z) / rad;
 }
 
+const below = vector(0, -40);
+const daylightSun = { altitude: 20, vector: vector(100, 20) };
+assert.equal(C.visibility(below, daylightSun, null, 2), 0);
+assert(C.visibility(below, daylightSun, null, 2, -1) > 0.8);
+assert.equal(C.visibility(below, daylightSun, null, null, -1), 0);
+assert.equal(C.visibility(below, daylightSun, null, 7, -1), 0);
+assert.equal(C.visibility(below, { altitude: -40, vector: below }, null, 2, -1), 0);
+
 assert.equal(catalog.length, 9);
 const at = C.create();
 const bodies = SolarSystem.create();
