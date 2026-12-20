@@ -71,7 +71,7 @@ const previewStyle = `
 @media (prefers-reduced-motion: reduce) {
   #meteor-review .meteor-reduced-motion { display:block; }
 }
-.is-immersive #disc-review, .is-immersive #meteor-review, .is-immersive #comet-review { display:none; }
+#preview-controls[hidden] { display:none; }
 .development-preview {
   margin: 0;
   padding: 8px 16px;
@@ -160,7 +160,9 @@ function previewHTML(source, buildBanner) {
   source = replaceOne(source, '  <meta name="referrer" content="no-referrer">',
     `  <meta name="referrer" content="no-referrer">\n  ${robots}`);
   source = replaceOne(source, "<title>", "<title>開発プレビュー | ");
-  return replaceOne(source, "<body>", `<body>\n  ${buildBanner}`);
+  const body = source.match(/<body(?: [^>]+)?>/)?.[0];
+  if (!body) throw new Error("Missing preview body.");
+  return replaceOne(source, body, `${body}\n  ${buildBanner}`);
 }
 
 function previewPrivacy(source) {
@@ -215,8 +217,10 @@ function buildPreview(env = process.env, root = projectRoot) {
       for (const file of ["index.html", "about/index.html", "privacy.html"]) {
         let source = fs.readFileSync(path.join(docs, file), "utf8");
         if (file === "index.html") {
-          const marker = '<figure class="sky-view"';
-          source = replaceOne(source, marker, discReview + "\n    " + meteorReview + "\n    " + cometReview + "\n    " + marker);
+          source = replaceOne(source, "<!-- preview-panel-tab -->",
+            '<button type="button" id="panel-review" aria-pressed="false" aria-controls="preview-controls">開発用</button>');
+          source = replaceOne(source, "<!-- preview-panel-content -->",
+            '<div id="preview-controls" hidden>' + discReview + "\n" + meteorReview + "\n" + cometReview + "</div>");
           const csp = source.match(/<meta http-equiv="Content-Security-Policy" content="([^"\r\n]+)">/);
           if (!csp) throw new Error("Cannot preserve the application Content Security Policy.");
           // Send the app policy before HTML to cover injected markup preceding the meta policy.

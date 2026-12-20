@@ -44,6 +44,7 @@
   const dateInput = element("date");
   const timeInput = element("local-time");
   const notice = element("observation-notice");
+  const skyNotice = element("sky-notice");
   const location = element("location");
   const coordinates = element("coordinates");
   const linesInput = element("show-lines");
@@ -56,7 +57,7 @@
     element("observation-fields"), element("guide-fields")];
 
   let failed = false;
-  if (!globalThis.Astronomy || !sky || !observation || !labels || !view || !frames || !guides || !guideData || !solar || !conditions || !atmosphere ||
+  if (!globalThis.Astronomy || !sky || !observation || !labels || !view || !frames || !guides || !guideData || !solar || !conditions || !atmosphere || !globalThis.ObservationPanel ||
       !Array.isArray(globalThis.HYG_STARS) || !globalThis.HYG_STARS.length) {
     showError(labels?.missingData ?? "ZIP全体を展開したフォルダから開いてください。");
     return;
@@ -70,7 +71,7 @@
   const compactInput = window.matchMedia("(pointer: coarse)");
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const numberFormat = new Intl.NumberFormat("ja-JP");
-  const overlays = layout.querySelectorAll(".view-title, .view-controls, .command-deck");
+  const overlays = layout.querySelectorAll(".view-title, .view-controls, .controls, #observation-panel");
   const angleUnits = Math.PI / 180;
   const stars = globalThis.HYG_STARS.map((row) => {
     const star = sky.prepareStar(row);
@@ -137,6 +138,25 @@
   let nextFrame = null;
   let lastDraw = -Infinity;
   let dirty = false;
+
+  let previewInstant = null;
+  const panel = globalThis.ObservationPanel.create({
+    redraw: resize,
+    previewTime(instant) {
+      previewInstant = instant;
+      requestDraw();
+    },
+    commitTime(instant) {
+      previewInstant = null;
+      if (Math.floor(timeAt(performance.now()) / 60000) === Math.floor(instant / 60000)) {
+        requestDraw();
+        return;
+      }
+      const { date, time } = observation.fieldValues(instant, place.timeZone);
+      applyDateTime(instant, date, time);
+      record("time_change");
+    },
+  });
 
   function showError(message) {
     failed = true;
@@ -350,6 +370,10 @@
     context.fill();
   }
 
+  function bodyLabelOpacity(opacity, altitude) {
+    return Math.min(1, opacity / 0.18) * Math.min(1, altitude / 3) * (0.58 + 0.42 * opacity);
+  }
+
   function drawBodies(bodies, camera, air) {
     const names = [];
     const sunAltitude = bodies[0].altitude;
@@ -368,7 +392,7 @@
       if (opacity < 0.004) continue;
       if (body.angularRadius) point.radius = drawDisc(body, point, camera, opacity, air.daylight);
       else drawPlanet(body, point, opacity);
-      if (bodiesInput.checked) names.push({ text: labels.bodies[body.key], point, opacity });
+      if (bodiesInput.checked) names.push({ text: labels.bodies[body.key], point, opacity: bodyLabelOpacity(opacity, body.altitude) });
     }
     context.restore();
     return names;
@@ -434,7 +458,7 @@
     updateMeteorStatus(activeShowers);
     const advancing = runningSince !== null && milliseconds < timeRange.last &&
       (!followClock || milliseconds > timeRange.first);
-    if (meteorShow && advancing && !document.hidden && !reducedMotion.matches) {
+    if (meteorShow && advancing && previewInstant === null && !document.hidden && !reducedMotion.matches) {
       meteorShow.advance(tick, camera, sun, light, activeShowers, speed);
     } else {
       meteorShow?.reset();
@@ -509,13 +533,16 @@
     if (cometSky && sun.altitude < 0) {
       for (const item of cometSky(milliseconds, observer)) {
         const label = globalThis.SkyComets.paint(context, item, sun, light, camera);
-        if (label && bodiesInput.checked) bodyLabels.push({ text: item.record.name, ...label });
+        if (label && bodiesInput.checked) {
+          const altitude = sky.horizontalCoordinates(item.vector).altitude;
+          bodyLabels.push({ text: item.record.name, point: label.point, opacity: bodyLabelOpacity(label.opacity, altitude) });
+        }
       }
     }
     meteorShow?.paint(context, camera, tick);
     if (sun.altitude < 0) drawRadiants(activeShowers, camera, taken);
     if (starLabels.length || constellationLabels.length || bodyLabels.length) {
-      drawLabels(bodyLabels, width, height, taken, "body");
+      drawLabels(bodyLabels, width, Math.min(height, view.horizon(camera)), taken, "body");
       drawLabels(starLabels.reverse(), width, height, taken, "star");
       drawLabels(constellationLabels.sort((a, b) => b.length - a.length), width, height, taken, "constellation");
     }
@@ -530,6 +557,7 @@
       timezone.textContent = local.offset;
       lastClockSecond = second;
     }
+    panel.sync(milliseconds, appliedDate, place, observer, appliedTime);
     if (visibleStars.length !== lastStarCount) {
       starCount.textContent = labels.starCount(numberFormat.format(visibleStars.length));
       lastStarCount = visibleStars.length;
@@ -547,6 +575,8 @@
     notice.dataset.error = String(isError);
     notice.dataset.playback = String(playback);
     notice.hidden = !message;
+    skyNotice.textContent = message;
+    skyNotice.hidden = !message;
     geometry = null;
   }
 
@@ -560,11 +590,11 @@
   function refresh(now = performance.now()) {
     dirty = false;
     try {
-      const instant = timeAt(now);
+      const instant = previewInstant ?? timeAt(now);
       advanceTurn(now);
       draw(instant, now);
       lastDraw = now;
-      if (runningSince !== null && (instant === timeRange.last || (followClock && instant === timeRange.first))) {
+      if (previewInstant === null && runningSince !== null && (instant === timeRange.last || (followClock && instant === timeRange.first))) {
         pause(now);
         showNotice(labels.dateLimit, false, true);
       }
@@ -718,6 +748,7 @@
   function setImmersive(enabled) {
     const entering = enabled && !immersive;
     immersive = enabled;
+    if (enabled) panel.setOpen(false);
     document.body.classList.toggle("is-immersive", enabled);
     modeButton.setAttribute("aria-pressed", String(enabled));
     modeLabel.textContent = enabled ? labels.exitImmersive : labels.enterImmersive;
@@ -746,28 +777,44 @@
     resize();
   });
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && immersive) toggleImmersive();
+    if (event.key !== "Escape") return;
+    if (panel.isOpen()) panel.setOpen(false);
+    else if (immersive) toggleImmersive();
   });
 
   modeButton.addEventListener("click", toggleImmersive);
   shortcuts.forEach((button, index) => button.addEventListener("click", () => turnTowards(shortcutAzimuth(index))));
   canvas.addEventListener("pointerdown", (event) => {
     if (failed || pointer || event.button !== 0) return;
-    moveView(0, 0);
-    pointer = { id: event.pointerId, x: event.clientX, y: event.clientY };
+    pointer = { id: event.pointerId, x: event.clientX, y: event.clientY,
+      started: performance.now(), dragging: false };
     canvas.setPointerCapture(event.pointerId);
-    canvas.classList.add("is-dragging");
   });
   canvas.addEventListener("pointermove", (event) => {
     if (pointer?.id !== event.pointerId) return;
-    moveView(event.clientX - pointer.x, event.clientY - pointer.y);
+    const dx = event.clientX - pointer.x, dy = event.clientY - pointer.y;
+    if (!pointer.dragging && Math.hypot(dx, dy) < 8) return;
+    pointer.dragging = true;
+    canvas.classList.add("is-dragging");
+    moveView(dx, dy);
     pointer.x = event.clientX;
     pointer.y = event.clientY;
   });
-  for (const eventName of ["pointerup", "pointercancel", "lostpointercapture"]) {
+  canvas.addEventListener("pointerup", event => {
+    if (pointer?.id !== event.pointerId) return;
+    if (!pointer.dragging && performance.now() - pointer.started < 450 &&
+        Math.hypot(event.clientX - pointer.x, event.clientY - pointer.y) < 8) panel.toggle();
+    endDrag(event);
+  });
+  for (const eventName of ["pointercancel", "lostpointercapture"]) {
     canvas.addEventListener(eventName, endDrag);
   }
   canvas.addEventListener("keydown", (event) => {
+    if (["Enter", " "].includes(event.key)) {
+      event.preventDefault();
+      if (!event.repeat) panel.toggle();
+      return;
+    }
     const shift = { ArrowLeft: [26, 0], ArrowRight: [-26, 0], ArrowUp: [0, 26], ArrowDown: [0, -26] }[event.key];
     if (!shift || failed) return;
     event.preventDefault();
@@ -897,17 +944,22 @@
       showNotice(labels[result.error] || labels.fillDateTime, true);
       return;
     }
+    applyDateTime(result.instant, dateInput.value, timeInput.value);
+    if (changedDate) record("date_change");
+    if (changedTime) record("time_change");
+  }
+
+  function applyDateTime(instant, date, time) {
     const now = performance.now();
+    previewInstant = null;
     followClock = false;
     meteorShow?.reset();
     setMeteorPeakHold(false);
-    simulatedTime = result.instant;
+    simulatedTime = instant;
     if (runningSince !== null) runningSince = now;
-    setFields(dateInput.value, timeInput.value);
+    setFields(date, time);
     showNotice("");
     refresh(now);
-    if (changedDate) record("date_change");
-    if (changedTime) record("time_change");
   }
 
   regionInput.addEventListener("change", () => {
@@ -942,6 +994,7 @@
     const observer = new ResizeObserver(resize);
     observer.observe(plot);
     observer.observe(element("command-deck"));
+    observer.observe(element("observation-panel"));
   }
   window.addEventListener("resize", resize);
   // These presets exist only in the isolated PR build.
@@ -967,6 +1020,7 @@
       setReview(Date.parse(sample.value));
       const target = bodiesAt(simulatedTime, observer).find(body => body.key === sample.dataset.body);
       const { azimuth, altitude } = sky.horizontalCoordinates(target.vector);
+      panel.setOpen(false);
       orientation = view.orientation(azimuth, altitude);
       cases.selectedIndex = 0;
       refresh();
@@ -981,6 +1035,7 @@
       orientation = view.orientation(110, 48);
       meteorReview.selectedIndex = 0;
       setSpeed(120);
+      panel.setOpen(false);
       start();
     });
   }
@@ -1000,6 +1055,7 @@
         if (altitude <= 0) showNotice("この地点では彗星の核が地平線より下にあります。");
       }
       cometReview.selectedIndex = 0;
+      panel.setOpen(false);
       refresh();
     });
   }
@@ -1009,5 +1065,6 @@
   setSpeed(observation.initial.speed);
   updateLocation();
   for (const control of controls) control.disabled = false;
+  panel.enable();
   start();
 })();

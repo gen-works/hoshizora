@@ -39,8 +39,14 @@ function observeRendering() {
   };
 }
 
+async function chooseDisc(page, option) {
+  if (!(await page.isVisible("#observation-panel"))) await page.click("#toggle-panel");
+  await page.click("#panel-review");
+  await page.selectOption("#disc-case", option);
+}
+
 async function checkOrientation(page) {
-  await page.selectOption("#disc-case", { label: "満月" });
+  await chooseDisc(page, { label: "満月" });
   const instant = await page.locator("#clock-time").getAttribute("datetime");
   async function verify(width, height, immersive) {
     const viewport = page.viewportSize();
@@ -54,7 +60,7 @@ async function checkOrientation(page) {
         (!immersive || (width === innerWidth && height === innerHeight));
     }, immersive, { timeout: 5000 });
     assert.equal(await page.locator("#clock-time").getAttribute("datetime"), instant);
-    assert.equal(await page.isVisible("#disc-review"), !immersive);
+    assert(!(await page.isVisible("#observation-panel")));
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     assert(await page.evaluate(() => {
       const rect = document.querySelector("#toggle-immersive").getBoundingClientRect();
@@ -93,7 +99,7 @@ async function checkHalo(page, sample) {
     window.withHalo = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height);
     window.skipMoonHalo = true;
   });
-  await page.selectOption("#disc-case", sample.instant);
+  await chooseDisc(page, sample.instant);
   const result = await page.evaluate(() => {
     const canvas = document.querySelector("#sky");
     const { width, height } = canvas;
@@ -143,9 +149,11 @@ async function capture(destination) {
       const cases = await page.locator("#disc-case option[data-body]").evaluateAll(items =>
         items.map(o => ({ name: o.textContent, instant: o.value, key: o.dataset.body })));
       assert.equal(cases.length, 6);
+      await page.click("#toggle-panel");
+      await page.click("#panel-guide");
       for (const input of await page.locator("#guide-fields input").all()) await input.uncheck();
       for (const [index, sample] of cases.entries()) {
-        await page.selectOption("#disc-case", sample.instant);
+        await chooseDisc(page, sample.instant);
         const result = await page.evaluate(() => window.lastDisc);
         const instant = await page.locator("#clock-time").getAttribute("datetime");
         assert.equal(result.key, sample.key);

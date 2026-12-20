@@ -126,6 +126,14 @@ async function test(browser, viewport, mobile, query, campaign = {}, preview) {
       const url = new URL(request.url());
       return url.origin + url.pathname === collector && url.searchParams.get("en") === name;
     });
+    const openTab = async name => {
+      if (!(await page.isVisible("#observation-panel"))) await page.click("#toggle-panel");
+      await page.click("#panel-" + name);
+    };
+    const selectPreset = async (selector, label) => {
+      await openTab("review");
+      await page.selectOption(selector, { label });
+    };
     const load = async (url, referrer) => {
       const response = url === page.url()
         ? await page.reload({ waitUntil: "load" })
@@ -181,25 +189,30 @@ async function test(browser, viewport, mobile, query, campaign = {}, preview) {
     await load(decorated);
     assert(!(await panel.isVisible()));
     assert.deepEqual(messages, []);
+    await openTab("info");
     await page.locator("#analytics-settings").click();
     await Promise.all([hit("page_view"), hit("user_engagement"), agree.click()]);
     assert.equal(page.url(), live);
     assert.equal(await page.evaluate(() => document.referrer), safeOrigin);
     assert.equal(await page.evaluate(() => sessionStorage.length), 0);
     if (preview) {
-      await page.selectOption("#disc-case", { label: "三日月" });
-      await page.selectOption("#disc-case", { label: "満月" });
+      await selectPreset("#disc-case", "三日月");
+      await selectPreset("#disc-case", "満月");
     }
     await Promise.all([hit("speed_change"), page.locator("#speed").selectOption("120")]);
     await page.locator("#speed").selectOption("120");
+    await openTab("date");
     await Promise.all([hit("date_change"), page.locator("#date").fill("2030-03-20")]);
     await Promise.all([hit("time_change"), page.locator("#local-time").fill("07:35")]);
+    await openTab("place");
     await Promise.all([hit("location_change"), page.locator("#region").selectOption("europe")]);
     assert.equal(await page.locator("#city").inputValue(), "london");
     assert.equal(await page.locator("#city option").count(), 3);
     await page.locator("#region").selectOption("europe");
     await Promise.all([hit("direction_change"), page.locator("#look-north").click()]);
+    await openTab("guide");
     await Promise.all([hit("guide_toggle"), page.locator("#show-lines").uncheck()]);
+    await openTab("date");
     await Promise.all([hit("now_sky_select"), page.locator("#now-sky").click()]);
     await Promise.all([hit("tonight_sky_select"), page.locator("#tonight-sky").click()]);
 
@@ -233,15 +246,15 @@ async function test(browser, viewport, mobile, query, campaign = {}, preview) {
           return gradient.apply(this, args);
         };
       });
-      await page.selectOption("#meteor-case", { label: "通常年のしし座（2026年）" });
+      await selectPreset("#meteor-case", "通常年のしし座（2026年）");
       assert.doesNotMatch(await page.locator("#meteor-status").textContent(), /流星嵐/);
-      await page.selectOption("#meteor-case", { label: "2001年のしし座流星嵐" });
+      await selectPreset("#meteor-case", "2001年のしし座流星嵐");
       assert.match(await page.locator("#meteor-status").textContent(), /2001年しし座流星嵐.*極大付近/);
       assert.equal(await page.locator("#speed").inputValue(), "120");
       assert(!(await page.isChecked("#show-radiants")));
-      assert(!(await page.locator("#meteor-review-status").isVisible()));
-      await page.selectOption("#meteor-case", { label: "2001年の流星嵐（極大時刻を固定）" });
-      assert(await page.locator("#meteor-review-status").isVisible());
+      assert.notEqual(await page.locator("#meteor-review-status").getAttribute("hidden"), null);
+      await selectPreset("#meteor-case", "2001年の流星嵐（極大時刻を固定）");
+      assert.equal(await page.locator("#meteor-review-status").getAttribute("hidden"), null);
       const peakClock = "2001-11-18T18:25:00.000Z";
       await page.evaluate(() => {
         window.meteorLines = 0;
@@ -258,8 +271,8 @@ async function test(browser, viewport, mobile, query, campaign = {}, preview) {
       await page.locator("#toggle-play").click();
       await page.waitForFunction(count => window.meteorLines > count, pausedLines, { timeout: 15000 });
       assert.equal(await page.locator("#clock-time").getAttribute("datetime"), peakClock);
-      await page.selectOption("#meteor-case", { label: "2001年のしし座流星嵐" });
-      assert(!(await page.locator("#meteor-review-status").isVisible()));
+      await selectPreset("#meteor-case", "2001年のしし座流星嵐");
+      assert.notEqual(await page.locator("#meteor-review-status").getAttribute("hidden"), null);
       await page.waitForFunction(peak => document.querySelector("#clock-time").dateTime !== peak, peakClock);
       await page.locator("#toggle-play").click();
       await page.evaluate(() => {
@@ -270,9 +283,9 @@ async function test(browser, viewport, mobile, query, campaign = {}, preview) {
           return text.call(this, label, ...args);
         };
       });
-      await page.selectOption("#comet-case", { label: "ハレー2061年・東京（予測）" });
+      await selectPreset("#comet-case", "ハレー2061年・東京（予測）");
       assert.equal(await page.evaluate(() => window.cometLabel), "ハレー彗星（予測）");
-      await page.selectOption("#comet-case", { label: "ヘール・ボップ・札幌" });
+      await selectPreset("#comet-case", "ヘール・ボップ・札幌");
       assert.equal(await page.evaluate(() => window.cometLabel), "ヘール・ボップ彗星");
       await page.evaluate(() => {
         window.cometFanFills = 0;
@@ -289,13 +302,13 @@ async function test(browser, viewport, mobile, query, campaign = {}, preview) {
           return fill.apply(this, args);
         };
       });
-      await page.selectOption("#comet-case", { label: "マックノート・テカポ" });
+      await selectPreset("#comet-case", "マックノート・テカポ");
       assert.equal(await page.evaluate(() => window.cometLabel), "マックノート彗星");
       assert(await page.evaluate(() => window.cometFanFills >= 4));
-      await page.selectOption("#comet-case", { label: "ハレー1986年・テカポ" });
+      await selectPreset("#comet-case", "ハレー1986年・テカポ");
       const southernClock = await page.locator("#clock-time").getAttribute("datetime");
       assert.equal(await page.evaluate(() => window.cometLabel), "ハレー彗星");
-      await page.selectOption("#comet-case", { label: "ハレー1986年・東京（同時刻）" });
+      await selectPreset("#comet-case", "ハレー1986年・東京（同時刻）");
       assert.equal(await page.locator("#clock-time").getAttribute("datetime"), southernClock);
       assert.match(await page.locator("#observation-notice").textContent(), /地平線より下/);
     }
@@ -321,6 +334,7 @@ async function test(browser, viewport, mobile, query, campaign = {}, preview) {
     assert.equal(await page.locator("#region").inputValue(), "europe");
     assert.equal(messages.filter(({ en }) => en === "location_change").length, 1);
     assert.equal(messages.filter(({ kind, en }) => kind === "hit" && en === "page_view").length, 2);
+    await openTab("info");
     await page.locator("#analytics-settings").click();
     await Promise.all([page.waitForNavigation({ waitUntil: "load" }), reject.click()]);
     assert(!(await panel.isVisible()));
@@ -338,6 +352,7 @@ async function test(browser, viewport, mobile, query, campaign = {}, preview) {
     }
     await load(development);
     assert(!(await page.locator("#analytics-settings").isVisible()));
+    await openTab("place");
     const regionPicker = page.locator("#region");
     await regionPicker.press("Home");
     await regionPicker.press("ArrowDown");
@@ -352,6 +367,8 @@ async function test(browser, viewport, mobile, query, campaign = {}, preview) {
     await failed.goto(development);
     await failed.evaluate(() => {
       document.querySelector("#observation-fields").disabled = false;
+      document.querySelector("#observation-panel").hidden = false;
+      document.querySelector("#place-controls").hidden = false;
     });
     await failed.locator("#city").selectOption("tokyo");
     await failed.locator("#date").fill("2030-03-20");
@@ -376,7 +393,9 @@ async function test(browser, viewport, mobile, query, campaign = {}, preview) {
       await about.locator("a[href='../index.html']").first().click();
       assert.equal(about.url(), live + "index.html");
       await about.locator('#toggle-play:enabled').waitFor({ state: "attached" });
-      await about.locator("a[href='about/index.html']").click();
+      await about.click("#toggle-panel");
+      await about.click("#panel-info");
+      await about.locator("#site-controls a[href='about/index.html']").click();
       assert.equal(about.url(), live + "about/index.html");
     }
     assert.equal(messages.length, after);

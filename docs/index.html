@@ -23,6 +23,7 @@
   <link rel="icon" href="assets/favicon.png" sizes="32x32" type="image/png">
   <link rel="icon" href="assets/favicon.svg" sizes="any" type="image/svg+xml">
   <link rel="stylesheet" href="assets/style.css">
+  <link rel="stylesheet" href="assets/sky-layout.css">
   <script defer src="assets/astronomy-engine-2.1.19.min.js"></script>
   <script defer src="assets/hyg-v4.1-stars.js"></script>
   <script defer src="assets/guide-data.js"></script>
@@ -42,9 +43,10 @@
   <script defer src="assets/comet-photometry-cobs.js"></script>
   <script defer src="assets/comets.js"></script>
   <script defer src="assets/analytics.js"></script>
+  <script defer src="assets/observation-panel.js"></script>
   <script defer src="assets/app.js"></script>
 </head>
-<body itemscope itemtype="https://schema.org/WebSite">
+<body class="sky-app" itemscope itemtype="https://schema.org/WebSite">
   <meta itemprop="name" content="あの日の星空">
   <meta itemprop="description" content="生まれた日や思い出の日の星空を再現。世界23地点から見える星座・太陽・月・惑星を、好きな日時で楽しめる無料の星空シミュレーターです。">
   <link itemprop="url" href="https://gen-works.github.io/hoshizora/">
@@ -88,11 +90,12 @@
           <span class="view-bearing" id="view-bearing">180°</span>
           <span class="view-altitude" id="view-altitude">仰角 24°</span>
         </h2>
+        <p class="sky-notice" id="sky-notice" role="status" hidden></p>
         <p class="error" id="sky-error" role="alert" hidden></p>
         <noscript><p class="error">星空の表示には JavaScript を有効にしてください。</p></noscript>
       </div>
       <figcaption class="view-controls">
-        <p class="view-instructions" id="view-instructions">ドラッグで見回す<span class="visually-hidden">。キーボードでは矢印キーで視点を移動します。</span></p>
+        <p class="view-instructions" id="view-instructions">ドラッグで見回す<span class="visually-hidden">。キーボードでは矢印キーで視点を移動し、Enterで操作盤を開閉します。</span></p>
         <div class="direction-buttons" id="direction-controls" role="group" aria-label="方角を選ぶ">
           <button type="button" id="look-north" aria-label="北を向く" aria-pressed="false" disabled>北</button>
           <button type="button" id="look-east" aria-label="東を向く" aria-pressed="false" disabled>東</button>
@@ -133,43 +136,67 @@
             <span class="control-icon play-icon" id="play-icon" aria-hidden="true"></span>
             <span id="play-label">一時停止</span>
           </button>
-          <button id="reset-time" type="button" disabled>
-            <span class="control-icon reset-icon" aria-hidden="true">↺</span>
-            <span>日時リセット</span>
-          </button>
+          <button id="toggle-panel" type="button" aria-controls="observation-panel" aria-expanded="false" disabled>操作を表示</button>
         </div>
       </section>
-      <section class="settings" aria-label="観測条件とガイド表示">
-        <div class="settings-heading">
+      <section class="settings" id="observation-panel" aria-labelledby="settings-title" hidden>
+        <div class="observation-panel-bar">
           <h2 id="settings-title">観測条件</h2>
-          <p id="settings-hint">観測条件を変更すると自動で反映されます。日時は観測地点の現地時刻です。</p>
+          <button id="close-panel" type="button">閉じる</button>
         </div>
-        <div class="time-shortcuts" role="group" aria-label="日時のショートカット">
-          <button type="button" id="now-sky" disabled>今の空</button>
-          <button type="button" id="tonight-sky" disabled>今夜の空</button>
+        <div class="observation-tabs" role="group" aria-label="操作項目">
+          <button type="button" id="panel-date" aria-pressed="true" aria-controls="date-controls">日時</button>
+          <button type="button" id="panel-place" aria-pressed="false" aria-controls="place-controls">地点</button>
+          <button type="button" id="panel-guide" aria-pressed="false" aria-controls="guide-fields">ガイド</button>
+          <button type="button" id="panel-info" aria-pressed="false" aria-controls="site-controls">このサイト</button>
+          <!-- preview-panel-tab -->
         </div>
+        <div class="observation-panel-content">
         <div id="observation-group" role="group" aria-labelledby="settings-title" aria-describedby="settings-hint">
-          <fieldset id="observation-fields" class="settings-fields" disabled aria-label="観測地点と日時">
-            <label class="setting-field" for="region">
-              <span>地域</span>
-              <select id="region"><option value="japan">日本</option></select>
-            </label>
-            <label class="setting-field" for="city">
-              <span>観測地点</span>
-              <select id="city"><option value="tokyo">東京</option></select>
-            </label>
-            <label class="setting-field" for="date">
-              <span>日付 <small>1900〜2100年</small></span>
-              <input id="date" type="date" min="1900-01-01" max="2100-12-31" required>
-            </label>
-            <label class="setting-field" for="local-time">
-              <span>現地時刻</span>
-              <input id="local-time" type="time" value="21:00" step="1" required>
-            </label>
+          <p id="settings-hint">観測条件は自動で反映します。日時は観測地点の現地時刻です。</p>
+          <fieldset id="observation-fields" disabled aria-label="観測地点と日時">
+            <div id="date-controls" class="date-controls">
+              <div class="settings-fields">
+                <label class="setting-field" for="date">
+                  <span>日付 <small>1900〜2100年</small></span>
+                  <input id="date" type="date" min="1900-01-01" max="2100-12-31" required>
+                </label>
+                <label class="setting-field" for="local-time">
+                  <span>現地時刻</span>
+                  <input id="local-time" type="time" value="21:00" step="1" required>
+                </label>
+              </div>
+              <label for="day-time" class="time-scale-label">一日の時刻 <output id="day-time-label" for="day-time"></output></label>
+              <div class="time-scale">
+                <canvas id="time-band" width="180" height="16" aria-hidden="true"></canvas>
+                <input id="day-time" type="range" min="0" max="1439" step="1" value="1260" aria-describedby="time-band-legend">
+              </div>
+              <p class="time-band-legend" id="time-band-legend">
+                <span class="day">昼</span><span class="civil">市民薄明</span><span class="nautical">航海薄明</span><span class="astronomical">天文薄明</span><span class="night">夜</span>
+              </p>
+              <div class="time-shortcuts" role="group" aria-label="日時のショートカット">
+                <button type="button" id="now-sky" disabled>今の空</button>
+                <button type="button" id="tonight-sky" disabled>今夜の空</button>
+                <button id="reset-time" type="button" disabled>
+                  <span class="control-icon reset-icon" aria-hidden="true">↺</span>
+                  <span>日時リセット</span>
+                </button>
+              </div>
+            </div>
+            <div id="place-controls" class="settings-fields" hidden>
+              <label class="setting-field" for="region">
+                <span>地域</span>
+                <select id="region"><option value="japan">日本</option></select>
+              </label>
+              <label class="setting-field" for="city">
+                <span>観測地点</span>
+                <select id="city"><option value="tokyo">東京</option></select>
+              </label>
+            </div>
           </fieldset>
           <p id="observation-notice" class="settings-notice" role="status" hidden></p>
         </div>
-        <fieldset id="guide-fields" class="guide-settings" disabled>
+        <fieldset id="guide-fields" class="guide-settings" hidden disabled>
           <legend>ガイド表示</legend>
           <div class="guide-options">
             <label><input type="checkbox" id="show-lines" checked><span class="guide-key line-key" aria-hidden="true"></span>星座線</label>
@@ -180,28 +207,33 @@
             <label title="流星群の放射点"><input type="checkbox" id="show-radiants" aria-label="流星群の放射点"><span class="guide-key pole-key" aria-hidden="true">◇</span>放射点</label>
           </div>
         </fieldset>
+        <div id="site-controls" hidden>
+          <details class="meteor-info">
+            <summary id="meteor-status">流星群と出典</summary>
+            <ul id="meteor-activity" hidden></ul>
+            <p>再生中に流星が現れます。一時停止すると軌跡は消えます。</p>
+            <p>ガイドの◇は流星群の放射点です。流星の軌跡を逆にたどると、その方向に集まります。</p>
+            <p>見える数は放射点の高さ、薄明、月明かり、視野で変わります。流星の軌跡と画面内の数は鑑賞用の表現です。</p>
+            <p><a href="about/index.html#meteor-showers">活動期間・観測数・出典について</a></p>
+            <p lang="en">Source: International Meteor Organization (IMO) – <a href="https://www.imo.net">www.imo.net</a>（<a href="https://www.imo.net/files/data/calendar/cal2027.pdf">2027年版</a>）</p>
+          </details>
+          <footer class="footer">
+            <p>彗星の光度資料 <a href="licenses/comet-photometry-cobs.md" lang="en">Credit: COBS Comet Observation Database · CC BY-NC-SA 4.0</a> · <a href="about/index.html#comets">彗星の表示と出典</a></p>
+            <p id="star-count">恒星データを読み込み中</p>
+            <p><a href="https://github.com/astronexus/HYG-Database/tree/c7f7f883fe678cc7680169a50ccd7dcc49b060ce/hyg/CURRENT">HYG Database v4.1</a> <a href="licenses/HYG-CC-BY-SA-4.0.txt">CC BY-SA 4.0</a><span class="source-divider" aria-hidden="true">·</span><a href="https://github.com/Stellarium/stellarium/tree/8149c83cd436133d50b093721e875d8027da50ad/skycultures/modern">Stellarium Modern</a> <a href="licenses/Stellarium-Modern-CC-BY-SA-4.0.txt">CC BY-SA 4.0</a><span class="source-divider" aria-hidden="true">·</span><a href="https://github.com/cosinekitty/astronomy/tree/v2.1.19">Astronomy Engine 2.1.19</a> <a href="licenses/astronomy-engine-MIT.txt">MIT</a></p>
+            <p class="privacy-links">
+              <a href="about/index.html">あの日の星空について</a>
+              <a href="privacy.html">プライバシーポリシー</a>
+              <button type="button" class="analytics-settings" id="analytics-settings" aria-controls="analytics-consent" aria-expanded="false" hidden>アクセス解析の設定</button>
+              <span id="analytics-message" role="status"></span>
+            </p>
+          </footer>
+        </div>
+        <!-- preview-panel-content -->
+        </div>
       </section>
     </div>
-    <details class="meteor-info">
-      <summary id="meteor-status">流星群と出典</summary>
-      <ul id="meteor-activity" hidden></ul>
-      <p>再生中に流星が現れます。一時停止すると軌跡は消えます。</p>
-      <p>ガイドの◇は流星群の放射点です。流星の軌跡を逆にたどると、その方向に集まります。</p>
-      <p>見える数は放射点の高さ、薄明、月明かり、視野で変わります。流星の軌跡と画面内の数は鑑賞用の表現です。</p>
-      <p><a href="about/index.html#meteor-showers">活動期間・観測数・出典について</a></p>
-      <p lang="en">Source: International Meteor Organization (IMO) – <a href="https://www.imo.net">www.imo.net</a>（<a href="https://www.imo.net/files/data/calendar/cal2027.pdf">2027年版</a>）</p>
-    </details>
-    <footer class="footer">
-      <p>彗星の光度資料 <a href="licenses/comet-photometry-cobs.md" lang="en">Credit: COBS Comet Observation Database · CC BY-NC-SA 4.0</a> · <a href="about/index.html#comets">彗星の表示と出典</a></p>
-      <p id="star-count">恒星データを読み込み中</p>
-      <p><a href="https://github.com/astronexus/HYG-Database/tree/c7f7f883fe678cc7680169a50ccd7dcc49b060ce/hyg/CURRENT">HYG Database v4.1</a> <a href="licenses/HYG-CC-BY-SA-4.0.txt">CC BY-SA 4.0</a><span class="source-divider" aria-hidden="true">·</span><a href="https://github.com/Stellarium/stellarium/tree/8149c83cd436133d50b093721e875d8027da50ad/skycultures/modern">Stellarium Modern</a> <a href="licenses/Stellarium-Modern-CC-BY-SA-4.0.txt">CC BY-SA 4.0</a><span class="source-divider" aria-hidden="true">·</span><a href="https://github.com/cosinekitty/astronomy/tree/v2.1.19">Astronomy Engine 2.1.19</a> <a href="licenses/astronomy-engine-MIT.txt">MIT</a></p>
-      <p class="privacy-links">
-        <a href="about/index.html">あの日の星空について</a>
-        <a href="privacy.html">プライバシーポリシー</a>
-        <button type="button" class="analytics-settings" id="analytics-settings" aria-controls="analytics-consent" aria-expanded="false" hidden>アクセス解析の設定</button>
-        <span id="analytics-message" role="status"></span>
-      </p>
-    </footer>
+    <noscript><p class="nojs-links"><a href="about/index.html">あの日の星空について</a> · <a href="privacy.html">プライバシーポリシー</a></p></noscript>
   </main>
   <aside class="analytics-consent" id="analytics-consent" tabindex="-1" aria-labelledby="analytics-title" hidden>
     <div class="analytics-explanation">
