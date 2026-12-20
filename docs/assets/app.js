@@ -71,6 +71,7 @@
   const compactInput = window.matchMedia("(pointer: coarse)");
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const numberFormat = new Intl.NumberFormat("ja-JP");
+  const labelWidths = { regular: new Map(), constellation: new Map() };
   const overlays = layout.querySelectorAll(".clock, .view-title, .below-horizon, .view-controls, .controls, #observation-panel");
   const angleUnits = Math.PI / 180;
   const bandTop = Math.sin(terrain.band.top * angleUnits);
@@ -226,6 +227,7 @@
     if (!items.length) return;
     const isConstellation = kind === "constellation";
     context.font = isConstellation ? "600 12px system-ui, sans-serif" : "12px system-ui, sans-serif";
+    const widths = isConstellation ? labelWidths.constellation : labelWidths.regular;
     context.textAlign = "left";
     context.textBaseline = "middle";
     context.lineWidth = 3;
@@ -233,8 +235,12 @@
     context.strokeStyle = "#091528";
     context.fillStyle = isConstellation ? "#91cff2" : kind === "pole" ? "#94e4d4" : kind === "body" ? "#fff0c8" : "#e0ebfc";
     for (const { text, point, opacity } of items) {
-      const position = guides.placeLabel(point, context.measureText(text).width,
-        width, height, occupied, isConstellation, top);
+      let textWidth = widths.get(text);
+      if (textWidth === undefined) {
+        textWidth = context.measureText(text).width;
+        widths.set(text, textWidth);
+      }
+      const position = guides.placeLabel(point, textWidth, width, height, occupied, isConstellation, top);
       if (!position) continue;
       context.globalAlpha = opacity;
       context.strokeText(text, position.x, position.y);
@@ -392,6 +398,13 @@
     return names;
   }
 
+  function clipHemisphere(width, top, bottom) {
+    context.save();
+    context.beginPath();
+    context.rect(0, top, width, bottom - top);
+    context.clip();
+  }
+
   function drawHemisphere(camera, top, bottom, side, scene) {
     if (top >= bottom) return;
     const { width, height } = camera;
@@ -399,12 +412,6 @@
     const below = side === -1;
     const opacity = below ? 0.80 : guideOpacity;
     const clipped = top > 0 || bottom < height;
-    if (clipped) {
-      context.save();
-      context.beginPath();
-      context.rect(0, top, width, bottom - top);
-      context.clip();
-    }
 
     const constellationLabels = [];
     if (opacity > 0 && directions.size) {
@@ -435,12 +442,20 @@
     const polaris = visible.find(({ star }) => star.name === "Polaris");
     drawPoles(camera, occupied, polaris?.point, side, top, bottom);
     const starLabels = [];
+    if (below) context.globalAlpha = 0.88;
+    const variableOpacity = !below && (!air.dark || light);
     for (const { star, point, opacity } of visible) {
-      if (below || !air.dark || light) context.globalAlpha = opacity;
+      // Positions and lines were already clipped. Only a point's glow may spill across the horizon.
+      const extent = star.radius * (star.magnitude < 2.1 ? 4 : 1);
+      const edgeGlow = below ? point.y - top < extent : bottom - point.y < extent;
+      if (clipped && edgeGlow) clipHemisphere(width, top, bottom);
+      if (variableOpacity) context.globalAlpha = opacity;
       drawStar(star, point.x, point.y);
+      if (clipped && edgeGlow) context.restore();
       if (starsInput.checked && star.label) starLabels.push({ text: star.label, point, opacity });
     }
     context.globalAlpha = 1;
+    if (clipped) clipHemisphere(width, top, bottom);
     const bodyLabels = drawBodies(bodies, camera, below ? 0 : air.daylight, side);
     for (const item of comets) {
       if (side * item.vector.z <= 0) continue;
@@ -450,11 +465,11 @@
         bodyLabels.push({ text: item.record.name, point: label.point, opacity: bodyLabelOpacity(label.opacity, altitude) });
       }
     }
+    if (clipped) context.restore();
     if (!below && sun.altitude < 0) drawRadiants(activeShowers, camera, occupied);
     drawLabels(bodyLabels, width, bottom, occupied, "body", top);
     drawLabels(starLabels.reverse(), width, bottom, occupied, "star", top);
     drawLabels(constellationLabels.sort((a, b) => b.length - a.length), width, bottom, occupied, "constellation", top);
-    if (clipped) context.restore();
   }
 
   function measurePlot() {
