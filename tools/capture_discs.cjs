@@ -40,7 +40,6 @@ function observeRendering() {
 }
 
 async function chooseDisc(page, option) {
-  if (!(await page.isVisible("#observation-panel"))) await page.click("#toggle-panel");
   await page.click("#panel-review");
   await page.selectOption("#disc-case", option);
 }
@@ -48,49 +47,34 @@ async function chooseDisc(page, option) {
 async function checkOrientation(page) {
   await chooseDisc(page, { label: "満月" });
   const instant = await page.locator("#clock-time").getAttribute("datetime");
-  async function verify(width, height, immersive) {
+  async function verify(width, height) {
     const viewport = page.viewportSize();
     if (viewport.width !== width || viewport.height !== height) await page.setViewportSize({ width, height });
-    await page.waitForFunction(immersive => {
+    await page.waitForFunction(() => {
       const { width, height } = document.querySelector("#sky").getBoundingClientRect();
       const last = window.lastDisc;
       return last?.key === "Moon" && last.w === width && last.h === height &&
         Math.abs(last.factor - 3) < 1e-9 &&
-        document.body.classList.contains("is-immersive") === immersive &&
-        (!immersive || (width === innerWidth && height === innerHeight));
-    }, immersive, { timeout: 5000 });
+        width === innerWidth && height === innerHeight;
+    }, null, { timeout: 5000 });
     assert.equal(await page.locator("#clock-time").getAttribute("datetime"), instant);
     assert(!(await page.isVisible("#observation-panel")));
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     assert(await page.evaluate(() => {
-      const rect = document.querySelector("#toggle-immersive").getBoundingClientRect();
+      const rect = document.querySelector("#panel-date").getBoundingClientRect();
       return rect.left >= 0 && rect.right <= innerWidth && rect.height > 0;
     }));
   }
-  // Firefox exits native fullscreen when Playwright resizes its viewport.
-  await page.click("#toggle-immersive");
-  await verify(390, 844, true);
-  console.log("Native fullscreen:", await page.evaluate(() => Boolean(document.fullscreenElement)));
-  await page.click("#toggle-immersive");
-  await verify(390, 844, false);
-  await page.evaluate(() => Object.defineProperty(document, "fullscreenEnabled", { value: false }));
-  await verify(844, 390, false);
-  await page.click("#toggle-immersive");
-  await verify(844, 390, true);
-  await verify(390, 844, true);
-  await page.click("#toggle-immersive");
-  await verify(390, 844, false);
-  await verify(320, 568, false);
-  await verify(820, 1180, false);
-  await verify(1280, 850, false);
-  await verify(390, 900, false);
+  for (const [width, height] of [[390, 844], [844, 390], [320, 568], [820, 1180], [1280, 850], [390, 900]]) {
+    await verify(width, height);
+  }
   await page.selectOption("#speed", "120");
   await page.click("#toggle-play");
   await page.locator("#sky").press("ArrowUp");
   await page.waitForFunction(t => Date.parse(document.querySelector("#clock-time").dateTime) - Date.parse(t) >= 30000, instant);
   await page.click("#toggle-play");
   assert(Math.abs((await page.evaluate(() => window.lastDisc.factor)) - 3) < 1e-9);
-  console.log("PASS: 3× through rotation, immersion, resizing, and panning at 120× playback.");
+  console.log("PASS: 3× through rotation, resizing, and panning at 120× playback.");
 }
 
 async function checkHalo(page, sample) {
@@ -149,7 +133,6 @@ async function capture(destination) {
       const cases = await page.locator("#disc-case option[data-body]").evaluateAll(items =>
         items.map(o => ({ name: o.textContent, instant: o.value, key: o.dataset.body })));
       assert.equal(cases.length, 6);
-      await page.click("#toggle-panel");
       await page.click("#panel-guide");
       for (const input of await page.locator("#guide-fields input").all()) await input.uncheck();
       for (const [index, sample] of cases.entries()) {

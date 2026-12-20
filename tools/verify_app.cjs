@@ -8,10 +8,11 @@ const vm = require("node:vm");
 
 const docs = path.join(__dirname, "../docs");
 const html = fs.readFileSync(path.join(docs, "index.html"), "utf8");
+assert(!html.includes("toggle-immersive"));
 assert(html.indexOf('id="observation-group"') > html.indexOf('id="sky"'));
 const scriptFiles = Array.from(html.matchAll(/<script defer src="([^"]+)"/g), (match) => match[1]);
 
-function startApp({ missingScript, mobile = false, fullscreen = false, reducedMotion = false, inspectEvents = false,
+function startApp({ missingScript, mobile = false, reducedMotion = false, inspectEvents = false,
   openedAt = Date.parse("2026-11-27T16:00:00Z"), wallTime = openedAt,
   saved = new Map([["hoshizora.observation.location.v1", "naha"]]), storageFailure = false } = {}) {
   const elements = new Map();
@@ -114,7 +115,12 @@ function startApp({ missingScript, mobile = false, fullscreen = false, reducedMo
         addEventListener(type, action) { this[type] = action; },
         getContext: () => drawing,
         getBoundingClientRect: () => ({ left: 0, top: 0, width, height }),
+        querySelector: selector => {
+          if (selector === ".observation-panel-content") return {};
+          return { textContent: id };
+        },
         querySelectorAll: () => [],
+        contains: () => false,
         replaceChildren(...children) { this.options = children; },
         setAttribute(name, attributeValue) { this[name] = attributeValue; },
       });
@@ -134,20 +140,14 @@ function startApp({ missingScript, mobile = false, fullscreen = false, reducedMo
       }) };
       return surface;
     },
-    fullscreenEnabled: fullscreen,
-    fullscreenElement: null,
     addEventListener(type, action) { this[type] = action; },
-    async exitFullscreen() {
-      this.fullscreenElement = null;
-      this.fullscreenchange();
-    },
   };
-  if (fullscreen) {
-    element("layout").requestFullscreen = async () => {
-      document.fullscreenElement = element("layout");
-      document.fullscreenchange();
-    };
-  }
+  const navigation = [...html.matchAll(/id="(panel-[^"]+)" data-panel="([^"]+)"/g)].map(([, id, name]) => {
+    const button = element(id);
+    button.dataset.panel = name;
+    return button;
+  });
+  element("observation-nav").querySelectorAll = () => navigation;
   const context = vm.createContext({
     console,
     URL,
@@ -437,14 +437,14 @@ sendPointer("pointerup", 40, 160, 5, "touch");
 assert.equal(time(), "2026-11-28T12:01:00.000Z");
 assert.equal(playLabel(), "一時停止");
 assert.notEqual(heading(), "270°");
-const mode = element("toggle-immersive");
+const guidePanel = element("panel-guide");
 const savedHeading = heading();
 const savedAltitude = elevation();
 toggle("show-constellations");
-mode.click();
-assert(app.document.body.classList.contains("is-immersive"));
-assert.equal(mode["aria-pressed"], "true");
-assert.equal(element("immersive-location").textContent, "沖縄県那覇市");
+guidePanel.click({ detail: 1 });
+assert(!element("observation-panel").hidden);
+assert.equal(guidePanel["aria-expanded"], "true");
+assert.equal(element("clock-location").textContent, "沖縄県那覇市");
 resize(390, 844);
 advance(1000);
 assert.equal(time(), "2026-11-28T12:02:00.000Z");
@@ -459,20 +459,10 @@ assert.equal(skyCanvas.width, 1688);
 assert.equal(skyCanvas.height, 780);
 assert(points().every(({ x, y }) => x >= 0 && x <= 844 && y >= 0 && y <= 390));
 app.document.keydown({ key: "Escape" });
-assert(!app.document.body.classList.contains("is-immersive"));
+assert(element("observation-panel").hidden);
 assert.equal(playLabel(), "一時停止");
 assert.equal(speed.value, "60");
 assert.equal(heading(), savedHeading);
-
-const native = startApp({ fullscreen: true, reducedMotion: true });
-native.element("look-east").click();
-native.advance(17);
-assert.equal(native.element("view-bearing").textContent, "90°");
-native.element("toggle-immersive").click();
-assert.equal(native.document.fullscreenElement, native.element("layout"));
-native.document.exitFullscreen();
-assert(!native.document.body.classList.contains("is-immersive"));
-assert.equal(native.element("view-bearing").textContent, "90°");
 
 for (const { label, mobile, local } of [
   { label: "desktop night", mobile: false, local: "21:00" },
@@ -535,16 +525,16 @@ advance(300);
 assert(bodyLabels().some(({ text }) => text === "月"));
 assert(app.bodyMarks().some(({ fill, angle, phase }) => fill === "#eaf1e8"
   && Number.isFinite(angle) && phase < 0 && phase > -0.12));
-const marksBeforeImmersion = app.bodyMarks();
-mode.click();
+const marksBeforePanel = app.bodyMarks();
+guidePanel.click({ detail: 1 });
 advance(34);
-assert(app.document.body.classList.contains("is-immersive"));
-assert.deepEqual(app.bodyMarks(), marksBeforeImmersion);
+assert(!element("observation-panel").hidden);
+assert.deepEqual(app.bodyMarks(), marksBeforePanel);
 assert(bodyLabels().some(({ text }) => text === "月"));
 toggle("show-bodies");
 assert.equal(bodyLabels().length, 0);
-assert.deepEqual(app.bodyMarks(), marksBeforeImmersion);
-mode.click();
+assert.deepEqual(app.bodyMarks(), marksBeforePanel);
+guidePanel.click({ detail: 1 });
 advance(34);
 assert(!element("show-bodies").checked);
 toggle("show-bodies");
@@ -592,8 +582,8 @@ controls("look-north").click();
 controls("speed").value = "120";
 controls("speed").change();
 controls("speed").change();
-controls("toggle-immersive").click();
-controls("toggle-immersive").click();
+controls("panel-date").click({ detail: 1 });
+controls("panel-date").click({ detail: 1 });
 controls("show-lines").checked = false;
 controls("show-lines").change();
 controls("show-lines").change();
@@ -602,9 +592,9 @@ controls("now-sky").click();
 controls("tonight-sky").click();
 assert.deepEqual(telemetry.events, [
   ["date_change"], ["time_change"], ["location_change"], ["direction_change"],
-  ["speed_change"], ["immersive_mode_enter"], ["guide_toggle"], ["now_sky_select"], ["tonight_sky_select"],
+  ["speed_change"], ["guide_toggle"], ["now_sky_select"], ["tonight_sky_select"],
 ]);
-console.log("PASS: the normal UI records only the nine value-free events, once per committed operation.");
+console.log("PASS: the UI records only the eight value-free events, once per committed operation.");
 
 const real = startApp({
   openedAt: Date.parse("2026-12-06T14:59:55Z"),
@@ -744,10 +734,10 @@ assert.equal(control("view-direction").textContent, "西経 90°");
 choose("city", "south_pole");
 assert.equal(control("view-direction").textContent, "西経 90°");
 assert.equal(control("timezone").textContent, "UTC");
-control("toggle-immersive").click();
+control("panel-guide").click({ detail: 1 });
 world.advance(34);
 assert.equal(control("view-direction").textContent, "西経 90°");
-control("toggle-immersive").click();
+control("panel-guide").click({ detail: 1 });
 const revisit = startApp({ saved: locationStorage, inspectEvents: true });
 assert.equal(revisit.element("city").value, "south_pole");
 assert.equal(revisit.element("view-direction").textContent, "経度 0°");
@@ -808,7 +798,7 @@ for (const file of ["assets/hyg-v4.1-stars.js", "assets/guide-data.js", "assets/
   assert.equal(missing.element("toggle-play").disabled, true);
   assert.equal(missing.points().length, 0);
 }
-console.log("PASS: real data, 5 independent guides, animation regression, 5 speeds, pause and reset, 5 cities, 1900–2100 dates, DST, pointer input, fullscreen/viewport immersion, responsive drawing, daytime Sun/Moon, planets and independent body labels, and missing data.");
+console.log("PASS: real data, 5 independent guides, animation regression, 5 speeds, pause and reset, 5 cities, 1900–2100 dates, DST, pointer input, viewport and direct observation panels, responsive drawing, daytime Sun/Moon, planets and independent body labels, and missing data.");
 
 const north = startApp({ inspectEvents: true, reducedMotion: true });
 north.element("toggle-play").click();

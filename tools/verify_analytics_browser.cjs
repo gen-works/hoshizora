@@ -122,13 +122,13 @@ async function test(browser, viewport, mobile, query, campaign = {}, preview) {
     const page = await context.newPage();
     const errors = [];
     page.on("pageerror", (error) => errors.push(error.message));
-    const hit = (name) => page.waitForRequest((request) => {
-      const url = new URL(request.url());
+    const hit = (name) => page.waitForResponse((response) => {
+      const url = new URL(response.url());
       return url.origin + url.pathname === collector && url.searchParams.get("en") === name;
     });
     const openTab = async name => {
-      if (!(await page.isVisible("#observation-panel"))) await page.click("#toggle-panel");
-      await page.click("#panel-" + name);
+      const button = page.locator("#panel-" + name);
+      if (await button.getAttribute("aria-expanded") !== "true") await button.click();
     };
     const selectPreset = async (selector, label) => {
       await openTab("review");
@@ -144,7 +144,6 @@ async function test(browser, viewport, mobile, query, campaign = {}, preview) {
       }
     };
     await page.addInitScript((raw) => {
-      Object.defineProperty(document, "fullscreenEnabled", { value: false });
       if (location.search) Object.defineProperty(document, "referrer", { value: raw, configurable: true });
     }, testReferrer);
     await load(decorated);
@@ -204,6 +203,17 @@ async function test(browser, viewport, mobile, query, campaign = {}, preview) {
     await openTab("date");
     await Promise.all([hit("date_change"), page.locator("#date").fill("2030-03-20")]);
     await Promise.all([hit("time_change"), page.locator("#local-time").fill("07:35")]);
+    const beforeSlider = messages.length;
+    const slider = page.locator("#day-time");
+    await slider.evaluate(input => {
+      for (const value of [480, 500]) {
+        input.value = String(value);
+        input.dispatchEvent(new Event("input"));
+      }
+    });
+    await page.waitForFunction(() => document.querySelector("#clock-minutes").textContent === "08:20");
+    assert.equal(messages.length, beforeSlider);
+    await Promise.all([hit("time_change"), slider.dispatchEvent("change")]);
     await openTab("place");
     await Promise.all([hit("location_change"), page.locator("#region").selectOption("europe")]);
     assert.equal(await page.locator("#city").inputValue(), "london");
@@ -217,18 +227,15 @@ async function test(browser, viewport, mobile, query, campaign = {}, preview) {
     await Promise.all([hit("tonight_sky_select"), page.locator("#tonight-sky").click()]);
 
     assert(await page.locator("#clock-seconds").isVisible());
-    await Promise.all([hit("immersive_mode_enter"), page.locator("#toggle-immersive").click()]);
-    assert(!(await page.locator("#clock-seconds").isVisible()));
-    const [canvas, deck, play, exit] = await Promise.all(
-      ["#sky", "#command-deck", "#toggle-play", "#toggle-immersive"].map((selector) => page.locator(selector).boundingBox()),
-    );
-    assert(canvas.height >= viewport.height - 1);
-    assert(deck.height <= canvas.height * .45, JSON.stringify({ viewport, canvas, deck, play, exit }));
-    assert(play.height >= 40 && exit.height >= 40);
-    assert(play.y + play.height <= canvas.height && exit.y >= 0);
-    await page.locator("#toggle-play").click();
-    await page.locator("#toggle-immersive").click();
+    await page.click("#close-panel");
+    assert.equal(await page.locator("#toggle-immersive").count(), 0);
     assert(await page.locator("#clock-seconds").isVisible());
+    const [canvas, deck, play] = await Promise.all(
+      ["#sky", "#command-deck", "#toggle-play"].map(selector => page.locator(selector).boundingBox()),
+    );
+    assert.equal(canvas.height, viewport.height);
+    assert(deck.height <= 55 && play.height >= 44);
+    await page.locator("#toggle-play").click();
     await checkIcons(page);
 
     if (preview) {
@@ -317,14 +324,14 @@ async function test(browser, viewport, mobile, query, campaign = {}, preview) {
     assert(!messages.find(({ kind }) => kind === "tag").headers.referer);
     const hits = messages.filter(({ kind }) => kind === "hit");
     assert.deepEqual(hits.map(({ en }) => en).sort(), [
-      "page_view", "user_engagement", "speed_change", "date_change", "time_change", "location_change",
-      "now_sky_select", "tonight_sky_select", "immersive_mode_enter", "direction_change", "guide_toggle",
+      "page_view", "user_engagement", "speed_change", "date_change", "time_change", "time_change", "location_change",
+      "now_sky_select", "tonight_sky_select", "direction_change", "guide_toggle",
     ].sort());
     assert(hits.every(({ dl, dr, dt, tid }) => dl === live && dr === safeOrigin && dt === "あの日の星空" && tid === measurement));
     assert(hits.every(({ actual, navigation, campaign_source, campaign_medium, campaign_name }) =>
       actual === live && navigation === live && campaign_source === campaign.source &&
       campaign_medium === campaign.medium && campaign_name === campaign.name));
-    assert(!/private|%40|2030-03-20|07:35|london|europe/.test(JSON.stringify(hits)));
+    assert(!/private|%40|2030-03-20|07:35|08:20|london|europe/.test(JSON.stringify(hits)));
     assert(messages.every(({ kind }) => kind !== "unexpected"));
     assert((await context.cookies(live)).some(({ name }) => name === `${cookiePrefix}_ga`));
 
@@ -393,7 +400,6 @@ async function test(browser, viewport, mobile, query, campaign = {}, preview) {
       await about.locator("a[href='../index.html']").first().click();
       assert.equal(about.url(), live + "index.html");
       await about.locator('#toggle-play:enabled').waitFor({ state: "attached" });
-      await about.click("#toggle-panel");
       await about.click("#panel-info");
       await about.locator("#site-controls a[href='about/index.html']").click();
       assert.equal(about.url(), live + "about/index.html");
@@ -438,7 +444,7 @@ async function checkIcons(page) {
       await test(browser, { width: 390, height: 844 }, true,
         "utm_source=chatgpt.com&utm_medium=referral&private=person%40example.com#private",
         { source: "chatgpt.com", medium: "referral" }, preview);
-      console.log("PASS: preview analytics, all nine events, meteor review presets, peak hold, pause/resume, radiant label, and inactive aliases.");
+      console.log("PASS: preview analytics, all eight events, meteor review presets, peak hold, pause/resume, radiant label, and inactive aliases.");
     } finally {
       fs.rmSync(fixture.root, { recursive: true, force: true });
     }

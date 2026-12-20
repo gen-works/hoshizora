@@ -7,41 +7,60 @@ globalThis.ObservationPanel = (() => {
 
   function create({ redraw, previewTime, commitTime }) {
     const get = id => document.getElementById(id);
-    const panel = get("observation-panel"), toggleButton = get("toggle-panel");
+    const panel = get("observation-panel");
+    const title = get("settings-title"), content = panel.querySelector(".observation-panel-content");
     const slider = get("day-time"), readout = get("day-time-label"), band = get("time-band");
-    const tabs = [
-      ["date", "date-controls"], ["place", "place-controls"], ["guide", "guide-fields"], ["info", "site-controls"],
-    ];
-    if (document.querySelector?.("#panel-review")) tabs.push(["review", "preview-controls"]);
-    let active = "date", cached, dragging = false;
+    const buttons = [...get("observation-nav").querySelectorAll("[data-panel]")];
+    let active = buttons[0], cached, dragging = false;
 
     function cancel() {
       if (!dragging) return;
       dragging = false;
       previewTime(null);
     }
-    function select(name) {
+
+    function setOpen(open, button = active) {
+      if (button.disabled || (panel.hidden === !open && button === active)) return;
+      const returnFocus = !open && panel.contains(document.activeElement);
       cancel();
-      active = name;
-      for (const [id, content] of tabs) {
-        get("panel-" + id).setAttribute("aria-pressed", String(id === active));
-        get(content).hidden = id !== active;
-      }
-      redraw();
-    }
-    function setOpen(open) {
-      if (toggleButton.disabled || panel.hidden === !open) return;
-      cancel();
+      active = button;
       panel.hidden = !open;
-      toggleButton.setAttribute("aria-expanded", String(open));
-      toggleButton.textContent = open ? "操作を閉じる" : "操作を表示";
-      if (!open && panel.contains?.(document.activeElement)) toggleButton.focus?.();
+      panel.dataset.category = active.dataset.panel;
+      title.textContent = active.querySelector("span").textContent;
+      for (const item of buttons) {
+        item.setAttribute("aria-expanded", String(open && item === active));
+        get(item.dataset.panel).hidden = item !== active;
+      }
+      get("observation-group").hidden = !["date-controls", "place-controls"].includes(active.dataset.panel);
+      if (open) content.scrollTop = 0;
+      if (returnFocus) active.focus();
       redraw();
     }
-    for (const [name] of tabs) get("panel-" + name).addEventListener("click", () => select(name));
+
+    for (const button of buttons) {
+      button.addEventListener("click", event => {
+        const open = panel.hidden || button !== active;
+        setOpen(open, button);
+        if (open && event.detail === 0) get("close-panel").focus();
+      });
+    }
     get("close-panel").addEventListener("click", () => setOpen(false));
     const toggle = () => setOpen(panel.hidden);
-    toggleButton.addEventListener("click", toggle);
+
+    const viewport = window.visualViewport;
+    function fitKeyboard() {
+      const editing = ["date", "local-time"].includes(document.activeElement?.id) && !panel.hidden;
+      const inset = viewport && editing && viewport.scale === 1
+        ? Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop) : 0;
+      get("layout").style.setProperty("--keyboard-inset", inset > 100 ? `${inset}px` : "0px");
+      panel.classList.toggle("keyboard-open", inset > 100);
+      redraw();
+    }
+    if (viewport) {
+      viewport.addEventListener("resize", fitKeyboard);
+      panel.addEventListener("focusin", fitKeyboard);
+      panel.addEventListener("focusout", () => window.requestAnimationFrame(fitKeyboard));
+    }
 
     function label(instant) {
       const { time, offset } = globalThis.Observation.clockParts(instant, cached.zone);
@@ -66,7 +85,7 @@ globalThis.ObservationPanel = (() => {
     slider.addEventListener("pointercancel", cancel);
 
     function sync(instant, date, site, observer, appliedTime) {
-      if (panel.hidden || active !== "date" || dragging || !date) return;
+      if (panel.hidden || active.dataset.panel !== "date-controls" || dragging || !date) return;
       const observation = globalThis.Observation, conditions = globalThis.SkyConditions;
       const changed = cached?.date !== date || cached.site !== site;
       if (changed) {
@@ -97,7 +116,7 @@ globalThis.ObservationPanel = (() => {
       label(timeFromSlider());
     }
 
-    return { isOpen: () => !panel.hidden, toggle, setOpen, sync, enable() { toggleButton.disabled = false; } };
+    return { isOpen: () => !panel.hidden, toggle, setOpen, sync, enable() { for (const button of buttons) button.disabled = false; } };
   }
 
   return { create };

@@ -24,7 +24,7 @@
   let safePage;
   const eventNames = new Set([
     "date_change", "time_change", "location_change", "direction_change",
-    "speed_change", "immersive_mode_enter", "guide_toggle", "now_sky_select", "tonight_sky_select",
+    "speed_change", "guide_toggle", "now_sky_select", "tonight_sky_select",
   ]);
   const panel = document.getElementById("analytics-consent");
   const settings = document.getElementById("analytics-settings");

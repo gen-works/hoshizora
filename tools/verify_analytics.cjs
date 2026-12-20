@@ -15,7 +15,7 @@ const originalReferrer = "https://member:password@outside.invalid:8443/path?refe
 const safeOrigin = "https://outside.invalid:8443";
 const names = [
   "date_change", "time_change", "location_change", "direction_change", "speed_change",
-  "immersive_mode_enter", "guide_toggle", "now_sky_select", "tonight_sky_select",
+  "guide_toggle", "now_sky_select", "tonight_sky_select",
 ];
 
 function browser({ href = live, shared = new Map(), tab = new Map(), referrer = safeOrigin + "/",
@@ -179,6 +179,7 @@ assert.equal(config[2].cookie_path, "/hoshizora/");
 
 for (const name of names) granted.record(name, { forbidden: "private-date-time-city" });
 granted.record("drag");
+granted.record("immersive_mode_enter"); // The unified view no longer emits or accepts the retired event.
 granted.record("page_view");
 granted.record("form_submit");
 assert.deepEqual(granted.sent.map((message) => message[1]), ["page_view", ...names]);

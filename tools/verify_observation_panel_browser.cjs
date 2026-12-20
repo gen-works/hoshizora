@@ -11,13 +11,14 @@ async function verify(page, width, height, side) {
     const rect = id => document.getElementById(id).getBoundingClientRect().toJSON();
     return { canvas: rect("sky"), panel: rect("observation-panel"), bar: rect("command-deck"),
       controls: document.querySelector(".controls").getBoundingClientRect().toJSON(),
-      toggle: rect("toggle-panel"), play: rect("toggle-play"), scroll: document.documentElement.scrollWidth };
+      toggle: rect("panel-date"), play: rect("toggle-play"), scroll: document.documentElement.scrollWidth };
   });
   assert.equal(state.canvas.width, width);
   assert.equal(state.canvas.height, height);
   assert(state.scroll <= width);
   assert(state.toggle.width > 0 && state.toggle.height >= 44 && state.play.height >= 44);
   assert(state.panel.top < state.controls.top && state.panel.bottom <= state.controls.top);
+  if (!side) assert(state.panel.height <= height * .4);
   if (side) assert(Math.abs(state.panel.right - state.bar.right) <= 1);
   else assert(Math.abs((state.panel.left + state.panel.right) / 2 - width / 2) <= 1);
   console.log(width + "×" + height, side ? "side panel" : "bottom sheet");
@@ -31,8 +32,17 @@ async function verify(page, width, height, side) {
     page.on("pageerror", error => errors.push(error.message));
     await page.route(/^https?:/, route => { requests.push(route.request().url()); return route.abort(); });
     await page.goto(pathToFileURL(path.join(__dirname, "../docs/index.html")).href);
-    await page.locator("#toggle-panel:enabled").waitFor();
+    await page.locator("#panel-date:enabled").waitFor();
     assert(!(await page.isVisible("#observation-panel")));
+    assert.equal(await page.locator("#toggle-immersive").count(), 0);
+    await page.locator("#panel-guide").press("Enter");
+    assert(await page.isVisible("#guide-fields"));
+    assert(!(await page.isVisible("#date-controls")));
+    assert.equal(await page.evaluate(() => document.activeElement.id), "close-panel");
+    await page.click("#close-panel");
+    assert.equal(await page.evaluate(() => document.activeElement.id), "panel-guide");
+    await page.click("#panel-date");
+    await page.click("#close-panel");
     await page.click("#toggle-play");
     const heading = await page.locator("#view-bearing").textContent();
     const before = await page.locator("#clock-time").getAttribute("datetime");
@@ -52,7 +62,7 @@ async function verify(page, width, height, side) {
     await page.waitForSelector("#day-time");
     await page.evaluate(() => {
       const sheet = document.styleSheets[document.styleSheets.length - 1];
-      sheet.insertRule(".sky-app .layout { --top: 40px; --right: 25px; --bottom: 30px; --left: 25px; }",
+      sheet.insertRule(".sky-app .layout { --top: 40px; --right: 25px; --bottom-safe: 30px; --left: 25px; }",
         sheet.cssRules.length);
     });
     for (const [w, h, side] of [[1280, 850, true], [820, 1180, false], [1180, 820, true],
@@ -73,6 +83,18 @@ async function verify(page, width, height, side) {
     await page.selectOption("#region", "north_america");
     await page.selectOption("#city", "new_york");
     await page.click("#panel-date");
+    await page.locator("#local-time").focus();
+    await page.evaluate(() => {
+      Object.defineProperty(visualViewport, "height", { configurable: true, value: 500 });
+      visualViewport.dispatchEvent(new Event("resize"));
+    });
+    await page.waitForFunction(() => document.querySelector("#observation-panel").classList.contains("keyboard-open"));
+    const composing = await page.locator("#observation-panel").boundingBox();
+    assert(composing.y >= 0 && composing.y + composing.height <= 500, JSON.stringify(composing));
+    await page.evaluate(() => {
+      delete visualViewport.height;
+      visualViewport.dispatchEvent(new Event("resize"));
+    });
     await page.fill("#date", "2025-03-09");
     await page.waitForFunction(() => document.querySelector("#day-time").max === "1379");
     await page.fill("#date", "2025-11-02");
@@ -96,7 +118,7 @@ async function verify(page, width, height, side) {
     assert(await page.locator("#site-controls a[href='privacy.html']").isVisible());
     await page.click("#toggle-play");
     const ticking = await page.locator("#clock-time").getAttribute("datetime");
-    await page.click("#toggle-panel");
+    await page.click("#panel-date");
     await page.waitForFunction(t => Date.parse(document.querySelector("#clock-time").dateTime) > Date.parse(t), ticking);
     assert.equal(await page.locator("#play-label").textContent(), "一時停止");
     assert.deepEqual(requests, []);

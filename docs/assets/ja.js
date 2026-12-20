@@ -50,8 +50,6 @@ globalThis.HoshizoraJapanese = {
   requestDate: "別の日時を指定するか、日時をリセットしてください。",
   play: "再生",
   pause: "一時停止",
-  enterImmersive: "没入モード",
-  exitImmersive: "通常に戻る",
   cardinals: ["北", "東", "南", "西"],
   directions: ["北", "北東", "東", "南東", "南", "南西", "西", "北西"],
   polarShortcuts: ["0°", "東90°", "180°", "西90°"],

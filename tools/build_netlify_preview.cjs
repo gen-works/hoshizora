@@ -218,7 +218,7 @@ function buildPreview(env = process.env, root = projectRoot) {
         let source = fs.readFileSync(path.join(docs, file), "utf8");
         if (file === "index.html") {
           source = replaceOne(source, "<!-- preview-panel-tab -->",
-            '<button type="button" id="panel-review" aria-pressed="false" aria-controls="preview-controls">開発用</button>');
+            '<button type="button" id="panel-review" data-panel="preview-controls" aria-expanded="false" aria-controls="observation-panel" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6-6 6 6 6m6-12 6 6-6 6"/></svg><span>開発用</span></button>');
           source = replaceOne(source, "<!-- preview-panel-content -->",
             '<div id="preview-controls" hidden>' + discReview + "\n" + meteorReview + "\n" + cometReview + "</div>");
           const csp = source.match(/<meta http-equiv="Content-Security-Policy" content="([^"\r\n]+)">/);

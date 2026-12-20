@@ -16,9 +16,7 @@
   const element = (id) => document.getElementById(id);
   const layout = element("layout");
   const plot = element("plot");
-  const modeButton = element("toggle-immersive");
-  const modeLabel = element("mode-label");
-  const immersiveLocation = element("immersive-location");
+  const clockLocation = element("clock-location");
   const viewDirection = element("view-direction");
   const viewBearing = element("view-bearing");
   const viewAltitude = element("view-altitude");
@@ -53,7 +51,7 @@
   const polesInput = element("show-poles");
   const radiantsInput = element("show-radiants");
   const bodiesInput = element("show-bodies");
-  const controls = [playButton, resetButton, nowButton, tonightButton, speedInput, modeButton, ...shortcuts,
+  const controls = [playButton, resetButton, nowButton, tonightButton, speedInput, ...shortcuts,
     element("observation-fields"), element("guide-fields")];
 
   let failed = false;
@@ -71,7 +69,7 @@
   const compactInput = window.matchMedia("(pointer: coarse)");
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const numberFormat = new Intl.NumberFormat("ja-JP");
-  const overlays = layout.querySelectorAll(".view-title, .view-controls, .controls, #observation-panel");
+  const overlays = layout.querySelectorAll(".clock, .view-title, .view-controls, .controls, #observation-panel");
   const angleUnits = Math.PI / 180;
   const stars = globalThis.HYG_STARS.map((row) => {
     const star = sky.prepareStar(row);
@@ -110,8 +108,6 @@
     ? view.orientation(view.polarBearing(0, place.latitude), view.initial.altitude) : view.initial;
   let turn = null;
   let pointer = null;
-  let immersive = false;
-  let nativeFullscreen = false;
   let geometry = null;
   let lastClockSecond = NaN;
   let lastStarCount = -1;
@@ -681,7 +677,7 @@
     const name = names.at(-1);
     const polar = place.kind === "pole";
     location.textContent = name;
-    immersiveLocation.textContent = name;
+    clockLocation.textContent = name;
     coordinates.textContent = labels.coordinates(place);
     canvas.setAttribute("aria-label", labels.skyLabel(name, polar));
     directionControls.setAttribute("aria-label", polar ? labels.polarDirection : labels.skyDirection);
@@ -745,44 +741,10 @@
     requestDraw();
   }
 
-  function setImmersive(enabled) {
-    const entering = enabled && !immersive;
-    immersive = enabled;
-    if (enabled) panel.setOpen(false);
-    document.body.classList.toggle("is-immersive", enabled);
-    modeButton.setAttribute("aria-pressed", String(enabled));
-    modeLabel.textContent = enabled ? labels.exitImmersive : labels.enterImmersive;
-    resize();
-    if (entering) record("immersive_mode_enter");
-  }
-
-  async function toggleImmersive() {
-    setImmersive(!immersive);
-    try {
-      if (immersive && document.fullscreenEnabled && layout.requestFullscreen) {
-        await layout.requestFullscreen();
-        if (!immersive && document.fullscreenElement === layout) await document.exitFullscreen();
-      } else if (!immersive && document.fullscreenElement === layout) {
-        await document.exitFullscreen();
-      }
-    } catch {
-      // The same controls fill the browser viewport if native fullscreen is unavailable.
-    }
-  }
-
-  document.addEventListener("fullscreenchange", () => {
-    const native = document.fullscreenElement === layout;
-    if (nativeFullscreen && !native && immersive) setImmersive(false);
-    nativeFullscreen = native;
-    resize();
-  });
   document.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape") return;
-    if (panel.isOpen()) panel.setOpen(false);
-    else if (immersive) toggleImmersive();
+    if (event.key === "Escape" && panel.isOpen()) panel.setOpen(false);
   });
 
-  modeButton.addEventListener("click", toggleImmersive);
   shortcuts.forEach((button, index) => button.addEventListener("click", () => turnTowards(shortcutAzimuth(index))));
   canvas.addEventListener("pointerdown", (event) => {
     if (failed || pointer || event.button !== 0) return;

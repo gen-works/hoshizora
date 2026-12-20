@@ -86,21 +86,6 @@ h1 { margin: 0; font-size: clamp(1.5rem, 3vw, 2.05rem); line-height: 1.25; lette
 .direction-buttons { display: flex; gap: 4px; }
 .direction-buttons button { min-width: 39px; padding-inline: 8px; }
 .direction-buttons button[aria-pressed="true"] { background: #244667; color: #d9edff; border-color: #719abf; }
-.mode-icon {
-  width: 12px;
-  height: 12px;
-  flex: 0 0 auto;
-  background:
-    linear-gradient(currentColor, currentColor) 0 0 / 4px 1px,
-    linear-gradient(currentColor, currentColor) 0 0 / 1px 4px,
-    linear-gradient(currentColor, currentColor) 100% 0 / 4px 1px,
-    linear-gradient(currentColor, currentColor) 100% 0 / 1px 4px,
-    linear-gradient(currentColor, currentColor) 0 100% / 4px 1px,
-    linear-gradient(currentColor, currentColor) 0 100% / 1px 4px,
-    linear-gradient(currentColor, currentColor) 100% 100% / 4px 1px,
-    linear-gradient(currentColor, currentColor) 100% 100% / 1px 4px;
-  background-repeat: no-repeat;
-}
 .visually-hidden {
   position: absolute;
   width: 1px;
@@ -109,7 +94,6 @@ h1 { margin: 0; font-size: clamp(1.5rem, 3vw, 2.05rem); line-height: 1.25; lette
   clip-path: inset(50%);
   white-space: nowrap;
 }
-.immersive-location { display: none; }
 
 .controls {
   justify-content: space-between;
@@ -157,7 +141,6 @@ button:disabled { opacity: .55; cursor: default; }
 .meteor-info summary { color: var(--accent); cursor: pointer; min-height: 32px; align-content: center; }
 .meteor-info p { margin: 6px 0; }
 .meteor-info a { color: inherit; text-underline-offset: .2em; }
-.is-immersive .meteor-info { display: none; }
 .footer { justify-content: space-between; flex-wrap: wrap; gap: 2px 15px; padding: 12px 2px 0; color: var(--muted); font-size: .71rem; }
 .footer p { margin: 0; }
 .footer a { color: inherit; text-underline-offset: .2em; }
@@ -279,126 +262,6 @@ select:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
   .view-controls { flex-wrap: wrap; justify-content: space-between; gap: 6px; padding: 7px 8px; }
   .view-instructions { flex: 0 0 100%; }
   .direction-buttons button { min-width: 37px; }
-  .mode-button { padding-inline: 8px; }
-}
-
-body.is-immersive { overflow: hidden; }
-.is-immersive .layout {
-  position: fixed;
-  inset: 0;
-  width: 100%;
-  height: 100vh;
-  height: 100dvh;
-  container: immersive-screen / size;
-  max-width: none;
-  margin: 0;
-  padding: 0;
-  background: var(--background);
-}
-.is-immersive .page-header,
-.is-immersive .footer,
-.is-immersive .settings-heading,
-.is-immersive .time-shortcuts,
-.is-immersive .settings-fields,
-.is-immersive #clock-seconds,
-.is-immersive .normal-clock-title,
-.is-immersive #reset-time,
-.is-immersive .view-instructions { display: none; }
-
-.is-immersive .sky-view {
-  position: absolute;
-  inset: 0;
-  border: 0;
-  border-radius: 0;
-}
-.is-immersive .plot { height: 100%; }
-.is-immersive .view-title {
-  top: max(12px, env(safe-area-inset-top));
-  left: max(12px, env(safe-area-inset-left));
-}
-.is-immersive .view-controls {
-  position: absolute;
-  top: max(12px, env(safe-area-inset-top));
-  right: max(12px, env(safe-area-inset-right));
-  z-index: 1;
-  max-width: calc(100% - 120px);
-  justify-content: flex-end;
-  padding: 0;
-  border: 0;
-  background: transparent;
-}
-.is-immersive .view-controls button { background: rgba(15, 29, 49, .89); }
-.is-immersive .view-controls button[aria-pressed="true"] { background: #284a6b; }
-.is-immersive .view-controls button:hover { background: #355777; }
-
-.is-immersive .command-deck {
-  position: absolute;
-  z-index: 1;
-  right: max(12px, env(safe-area-inset-right));
-  bottom: max(12px, env(safe-area-inset-bottom));
-  left: max(12px, env(safe-area-inset-left));
-  width: min(100% - max(24px, calc(env(safe-area-inset-left) + env(safe-area-inset-right))), 710px);
-  margin-inline: auto;
-  padding: 5px 9px;
-  border: 1px solid rgba(111, 150, 188, .36);
-  border-radius: 12px;
-  background: rgba(9, 19, 34, .88);
-}
-.is-immersive .controls, .is-immersive .settings {
-  min-height: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-}
-.is-immersive .controls { gap: 5px 12px; }
-.is-immersive .immersive-location { display: inline; }
-.is-immersive .clock time { gap: 0 8px; }
-.is-immersive .clock-date { font-size: .74rem; }
-.is-immersive .clock { min-width: 0; }
-.is-immersive .clock-figures { font-size: .95rem; }
-.is-immersive .clock-label { margin: 0; letter-spacing: 0; }
-.is-immersive .speed-control select { min-height: 44px; }
-.is-immersive .actions { width: auto; flex-wrap: wrap; }
-.is-immersive .guide-settings { margin-top: 7px; }
-.is-immersive .guide-settings legend { font-size: .68rem; }
-.is-immersive .guide-options { margin-top: 2px; }
-.is-immersive .guide-options label { min-height: 40px; }
-.is-immersive .settings-notice:not([data-playback="true"]) { display: none; }
-
-@media (max-width: 510px) {
-  .is-immersive .view-controls { flex-direction: column-reverse; align-items: flex-end; gap: 3px; }
-  .is-immersive .direction-buttons { gap: 3px; }
-  .is-immersive .direction-buttons button { min-width: 38px; min-height: 44px; padding-inline: 5px; }
-  .is-immersive .controls { flex-wrap: nowrap; justify-content: space-between; }
-  .is-immersive .clock time { column-gap: 4px; }
-  .is-immersive .timezone { margin: 0; }
-  .is-immersive .guide-options { gap: 2px; }
-  .is-immersive .controls .actions { gap: 5px; flex-wrap: nowrap; }
-  .is-immersive .guide-options label { gap: 5px; padding-inline: 6px; }
-  .is-immersive .guide-key { display: none; }
-  .is-immersive #toggle-play { min-width: 0; padding-inline: 8px; }
-  .is-immersive .speed-control > span { display: none; }
-}
-@container immersive-screen (max-height: 460px) {
-  .is-immersive .command-deck { padding-block: 3px; }
-  .is-immersive .guide-settings { margin: 0; }
-  .is-immersive .guide-settings legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-}
-@media (orientation: landscape) and (max-height: 500px) {
-  .is-immersive .view-controls { flex-direction: row; align-items: center; }
-  .is-immersive .command-deck { width: auto; display: grid; gap: 2px 12px; }
-  .is-immersive .controls { flex-wrap: nowrap; }
-  .is-immersive .speed-control > span { display: none; }
-  .is-immersive .guide-options { justify-content: flex-end; gap: 2px; margin-top: 0; }
-  .is-immersive .guide-options label { gap: 5px; padding-inline: 6px; }
-  .is-immersive .guide-key { display: none; }
-  .is-immersive .guide-settings { margin: 0; }
-  .is-immersive .guide-settings legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-}
-
-@media (min-width: 740px) and (orientation: landscape) and (max-height: 500px) {
-  .is-immersive .command-deck { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
 }
 
 .privacy-links {
@@ -420,7 +283,7 @@ body.is-immersive { overflow: hidden; }
   text-underline-offset: .2em;
 }
 .analytics-settings:not(:disabled):hover { color: var(--text); background: transparent; }
-.analytics-settings[hidden], .analytics-consent[hidden], .is-immersive .analytics-consent { display: none; }
+.analytics-settings[hidden], .analytics-consent[hidden] { display: none; }
 .analytics-consent {
   position: fixed;
   z-index: 5;
