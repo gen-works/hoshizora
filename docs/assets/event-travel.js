@@ -111,8 +111,14 @@ globalThis.EventTravel = (() => {
         fact("標準極大・活動量", date(d.peak) + "ごろ（UTC） · 標準ZHR " + d.shower.zhr + " · 速度 " + d.shower.speedKmS + " km/s");
         fact("標準ZHR", "理想的な空で放射点が天頂にあるときの、1時間あたりの指標です。");
       } else if (!d.event.hold) {
-        fact("光度", d.comet.photometry === "observed" ? "COBS眼視観測の日別中央値。条件選択で対象時刻の等級を表示します。"
-          : "JPL Horizonsのモデル光度。条件選択で対象時刻の推定等級を表示します。");
+        const observed = d.comet.photometry === "observed";
+        const samples = observed
+          ? (globalThis.COBSCometPhotometry?.[d.comet.apparitionId] ?? []).map(row => row[1])
+          : d.comet.samples.map(row => row[5]);
+        const magnitudes = samples.filter(Number.isFinite);
+        const span = magnitudes.length
+          ? `収録値 ${Math.min(...magnitudes).toFixed(1)}〜${Math.max(...magnitudes).toFixed(1)}等。` : "";
+        fact("光度", (observed ? "COBS眼視観測の日別中央値。" : "JPL Horizonsのモデル光度。") + span);
       }
       if (!d.event.hold) {
         fact("観測条件", d.shower ? "空の暗さ、放射点の高さ、極大からの時間差、月明かりを評価します。"
@@ -176,6 +182,7 @@ globalThis.EventTravel = (() => {
       let selection;
       const confirm = button("この空を見に行く", () => {
         if (selection && travel(d, selection)) {
+          confirm.disabled = true;
           request++;
           record("astronomy_event_select");
         }
