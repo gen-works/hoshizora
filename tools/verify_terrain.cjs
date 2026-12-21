@@ -44,32 +44,37 @@ const north = view.camera(view.orientation(0, -36), 390, 844);
 assert.equal(view.celestialPoles(-36, north, -1)[0].key, "north");
 
 for (let azimuth = 0; azimuth < 360; azimuth++) {
-  assert(terrain.ridgeAltitude(azimuth * rad) > terrain.band.top && terrain.ridgeAltitude(azimuth * rad) < 0);
+  assert(terrain.ridgeAltitude(azimuth * rad) > 0 && terrain.ridgeAltitude(azimuth * rad) <= 5.4);
 }
 near(terrain.ridgeAltitude(0), terrain.ridgeAltitude(2 * Math.PI));
-for (const angle of [-2, -6, -10]) assert.equal(terrain.opacity(angle), 1);
-assert.equal(terrain.opacity(-20), 0.5);
-assert.equal(terrain.opacity(-30), 0);
+for (const angle of [4, 0, -2]) assert.equal(terrain.opacity(angle), 1);
+assert.equal(terrain.opacity(-7.5), 0.5);
+assert.equal(terrain.opacity(-13), 0);
 assert.equal(terrain.opacity(-90), 0);
 
 let updates = 0, composites = 0, image, outline;
+globalThis.Path2D = class {
+  points = [];
+  moveTo(x, y) { this.points.push([x, y]); }
+  lineTo(x, y) { this.points.push([x, y]); }
+  closePath() {}
+};
 const surface = { getContext: () => ({
   createImageData: (width, height) => ({ width, height, data: new Uint8ClampedArray(width * height * 4) }),
   putImageData(value) { image = value; updates++; },
 }) };
 const context = {
   drawImage() { composites++; },
-  save() {}, restore() {}, beginPath() { outline = []; },
-  moveTo(x, y) { outline.push([x, y]); }, lineTo(x, y) { outline.push([x, y]); },
-  closePath() {}, clip() {},
+  save() {}, restore() {}, clip() {},
+  fill(path) { outline = path.points; },
 };
 const paint = terrain.createPainter(surface);
 const level = view.camera(view.orientation(355, 0), 1000, 600);
-paint(context, level, 355, view.horizon(level));
+const labelTop = paint(context, level, 355, view.horizon(level));
 assert.equal(updates, 1);
-assert(outline.slice(0, 65).every(([x, y]) => {
+assert(outline.slice(0, 113).every(([x, y]) => {
   const altitude = view.elevationAt(level, x, y);
-  return altitude > terrain.band.top && altitude < 0;
+  return altitude > 0 && altitude < 5.41;
 }));
 const alpha = target => {
   const col = Math.floor(image.width / 2);
@@ -78,15 +83,23 @@ const alpha = target => {
   const row = rows.reduce((best, i) => Math.abs(altitude(i) - target) < Math.abs(altitude(best) - target) ? i : best);
   return image.data[(row * image.width + col) * 4 + 3];
 };
-assert.equal(alpha(-6), 255);
-assert(alpha(-20) > 80 && alpha(-20) < 170);
-assert.equal(alpha(-33), 0);
+assert.equal(alpha(-1), 255);
+assert(alpha(-7.5) > 80 && alpha(-7.5) < 170);
+assert.equal(alpha(-15), 0);
+assert(labelTop(490, 510) < view.horizon(level));
+assert(outline.slice(113).every(([x, y]) => Math.abs(view.elevationAt(level, x, y) + 2) < 0.006));
 const originalRim = outline;
 paint(context, level, 355, view.horizon(level));
 assert.deepEqual(outline, originalRim);
 paint(context, level, 15, view.horizon(level));
 assert.notDeepEqual(outline, originalRim);
 assert.equal(updates, 1);
+assert.equal(composites, 3);
+// A tall crest still occludes the viewport when the geometric horizon is just offscreen.
+const high = view.camera(view.orientation(180, 38), 1000, 600);
+assert(view.horizon(high) > high.height);
+const croppedRidge = paint(context, high, 180, view.horizon(high));
+assert(croppedRidge(400, 600) < high.height);
 assert.equal(composites, 3);
 const nadir = view.camera(view.orientation(0, -90), 1000, 600);
 paint(context, nadir, 0, view.horizon(nadir));

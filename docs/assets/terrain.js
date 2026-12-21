@@ -2,98 +2,142 @@
 
 globalThis.SkyTerrain = (() => {
   const view = globalThis.SkyView;
-  const band = Object.freeze({ top: -2, bottom: -10, clear: -30 });
+  const radians = Math.PI / 180;
+  const band = Object.freeze({ opaque: -2, clear: -13 });
   const background = "#080f1c";
   const color = [13, 22, 33];
+  const solidColor = `rgb(${color.join(", ")})`;
+  const ridgeMin = 0.75;
+  const ridgeMax = 5.4;
+  const samples = 112;
 
   function opacity(elevation) {
-    const distance = Math.min(1, Math.max(0, (band.bottom - elevation) / (band.bottom - band.clear)));
+    const distance = Math.min(1, Math.max(0, (band.opaque - elevation) / (band.opaque - band.clear)));
     return 1 - distance * distance * (3 - 2 * distance);
   }
 
-  // A fixed low ridge in the local azimuth frame, shared by all observing sites.
+  // Shared, periodic terrain. Narrow peaks sit on broader, asymmetric slopes.
   function ridgeAltitude(azimuth) {
-    const shape = 0.50 + 0.21 * Math.sin(3 * azimuth + 0.8) + 0.14 * Math.sin(7 * azimuth)
-      + 0.09 * Math.sin(13 * azimuth + 1.1) + 0.05 * Math.sin(19 * azimuth);
-    return band.top * (0.12 + 0.80 * shape);
+    const hills = 0.45 + 0.22 * Math.sin(3 * azimuth + 0.8) + 0.12 * Math.sin(7 * azimuth)
+      + 0.09 * Math.sin(11 * azimuth + 1.1);
+    const peaks = (1 - Math.abs(Math.sin(8 * azimuth + 0.35))) ** 2;
+    const shape = Math.min(1, Math.max(0, hills + 0.20 * peaks + 0.04 * Math.sin(29 * azimuth)));
+    return ridgeMin + (ridgeMax - ridgeMin) * shape;
   }
 
-  function ridge(camera, azimuth, horizon) {
-    const { width, height, focal, cosAlt } = camera;
-    const forward = 1 / cosAlt;
-    const points = [];
-    // At the horizon the world azimuth of a screen ray depends only on its x coordinate.
-    if (horizon >= height) return points;
-    for (let i = 0; i <= 64; i++) {
-      const x = width * i / 64;
-      const angle = azimuth + Math.atan2((x - width / 2) / focal, forward);
-      const target = ridgeAltitude(angle);
-      let low = Math.max(0, horizon);
-      let high = height;
-      if (view.elevationAt(camera, x, low) <= target) high = low;
-      else if (view.elevationAt(camera, x, high) >= target) low = high;
-      else {
-        for (let step = 0; step < 12; step++) {
-          const y = (low + high) / 2;
-          if (view.elevationAt(camera, x, y) > target) low = y;
-          else high = y;
-        }
+  function edge(camera, distance, start = 0, end = camera.height) {
+    const { width } = camera;
+    const step = width / samples;
+    return Array.from({ length: samples + 1 }, (_, i) => {
+      const x = step * i;
+      let top = start, bottom = end;
+      if (distance(x, top) <= 0) return top;
+      if (distance(x, bottom) >= 0) return bottom;
+      for (let j = 0; j < 13; j++) {
+        const y = (top + bottom) / 2;
+        if (distance(x, y) > 0) top = y;
+        else bottom = y;
       }
-      points.push([x, (low + high) / 2]);
-    }
-    return points;
+      return (top + bottom) / 2;
+    });
+  }
+
+  function mountain(camera, azimuth, horizon) {
+    const { width, height, focal, cosAlt, sinAlt } = camera;
+    const low = Math.min(height, Math.max(0, horizon));
+    if (!low) return Array(samples + 1).fill(0);
+    return edge(camera, (x, y) => {
+      const right = (x - width / 2) / focal;
+      const up = (height / 2 - y) / focal;
+      const forward = cosAlt - up * sinAlt;
+      const bearing = azimuth + Math.atan2(right, forward);
+      return view.elevationAt(camera, x, y) - ridgeAltitude(bearing);
+    }, 0, low);
+  }
+
+  function polygon(width, upper, lower) {
+    const path = new Path2D();
+    const step = width / samples;
+    path.moveTo(0, upper[0]);
+    for (let i = 1; i <= samples; i++) path.lineTo(i * step, upper[i]);
+    for (let i = samples; i >= 0; i--) path.lineTo(i * step, lower[i]);
+    path.closePath();
+    return path;
   }
 
   function createPainter(surface) {
     const paint = surface.getContext("2d");
     let maskKey = "", ridgeKey = "";
-    let image, rim;
+    let image, opaqueEdge, clearEdge, solid, shade, ridgeTop, shadeStart, shadeEnd;
+
     return function drawTerrain(context, camera, azimuth, horizon) {
       const { width, height, sinAlt } = camera;
-      if (horizon >= height) return;
-      if (horizon < 0 && Math.max(view.elevationAt(camera, 0, 0),
-        view.elevationAt(camera, 0, height)) <= band.clear) return;
+      const cornerTop = view.elevationAt(camera, 0, 0);
+      const cornerBottom = view.elevationAt(camera, 0, height);
+      if (horizon >= height && Math.min(cornerTop, cornerBottom) > ridgeMax) return null;
+      if (horizon <= 0 && Math.max(cornerTop, cornerBottom) <= band.clear) return null;
       const key = `${width}/${height}/${sinAlt}`;
+      const fadeVisible = horizon < height;
       if (key !== maskKey) {
         maskKey = key;
-        const columns = Math.max(24, Math.round(76 * width / Math.max(width, height)));
-        const rows = Math.max(24, Math.round(76 * height / Math.max(width, height)));
-        if (!image || image.width !== columns || image.height !== rows) {
-          surface.width = columns;
-          surface.height = rows;
-          image = paint.createImageData(columns, rows);
-        }
-        for (let row = 0; row < rows; row++) {
-          for (let col = 0; col < columns; col++) {
-            const elevation = view.elevationAt(camera, (col + 0.5) * width / columns, (row + 0.5) * height / rows);
-            const offset = 4 * (row * columns + col);
-            image.data.set(color, offset);
-            image.data[offset + 3] = Math.round(255 * opacity(elevation));
+        opaqueEdge = edge(camera, (x, y) => view.elevationAt(camera, x, y) - band.opaque);
+        clearEdge = fadeVisible && edge(camera, (x, y) => view.elevationAt(camera, x, y) - band.clear);
+        if (fadeVisible) {
+          const columns = Math.max(24, Math.round(96 * width / Math.max(width, height)));
+          const rows = Math.max(24, Math.round(96 * height / Math.max(width, height)));
+          if (!image || image.width !== columns || image.height !== rows) {
+            surface.width = columns;
+            surface.height = rows;
+            image = paint.createImageData(columns, rows);
           }
+          for (let row = 0; row < rows; row++) {
+            for (let col = 0; col < columns; col++) {
+              const elevation = view.elevationAt(camera, (col + 0.5) * width / columns, (row + 0.5) * height / rows);
+              const offset = 4 * (row * columns + col);
+              image.data.set(color, offset);
+              image.data[offset + 3] = Math.round(255 * opacity(elevation));
+            }
+          }
+          paint.putImageData(image, 0, 0);
         }
-        paint.putImageData(image, 0, 0);
       }
 
       const rimKey = key + "/" + azimuth;
       if (rimKey !== ridgeKey) {
         ridgeKey = rimKey;
-        // Once the entire upper edge is inside the opaque band, the ridge is offscreen.
-        rim = horizon < 0 && view.elevationAt(camera, 0, 0) < band.top
-          ? [] : ridge(camera, azimuth * Math.PI / 180, horizon);
+        const ridge = mountain(camera, azimuth * radians, horizon);
+        solid = polygon(width, ridge, opaqueEdge);
+        shadeStart = Math.floor(Math.min(...ridge));
+        shadeEnd = fadeVisible ? Math.ceil(Math.max(...clearEdge)) : 0;
+        shade = shadeEnd > shadeStart && polygon(width, ridge, clearEdge);
+        ridgeTop = (left, right) => {
+          const start = Math.max(0, Math.floor(left / width * samples));
+          const end = Math.min(samples, Math.ceil(right / width * samples));
+          let top = height;
+          for (let i = start; i <= end; i++) top = Math.min(top, ridge[i]);
+          return top;
+        };
       }
-      if (rim.length) {
+      context.save();
+      context.globalAlpha = 1;
+      if (shade) {
         context.save();
-        context.beginPath();
-        context.moveTo(...rim[0]);
-        for (let i = 1; i < rim.length; i++) context.lineTo(...rim[i]);
-        context.lineTo(width, height);
-        context.lineTo(0, height);
-        context.closePath();
-        context.clip();
+        context.clip(shade);
+        context.imageSmoothingEnabled = true;
+        const ratio = image.height / height;
+        // Keep the original texture mapping while limiting the blit to the visible shade.
+        const start = Math.floor(shadeStart * ratio);
+        const end = Math.ceil(shadeEnd * ratio);
+        context.drawImage(surface, 0, start, image.width, end - start,
+          0, start / ratio, width, (end - start) / ratio);
+        context.restore();
       }
-      context.imageSmoothingEnabled = true;
-      context.drawImage(surface, 0, 0, width, height);
-      if (rim.length) context.restore();
+      // The solid path guarantees full coverage through −2°, regardless of bitmap interpolation.
+      context.fillStyle = solidColor;
+      context.fill(solid);
+      context.restore();
+
+      return ridgeTop;
     };
   }
 

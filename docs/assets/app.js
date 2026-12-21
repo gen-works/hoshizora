@@ -74,8 +74,7 @@
   const labelWidths = { regular: new Map(), constellation: new Map() };
   const overlays = layout.querySelectorAll(".clock, .view-title, .below-horizon, .view-controls, .controls, #observation-panel");
   const angleUnits = Math.PI / 180;
-  const bandTop = Math.sin(terrain.band.top * angleUnits);
-  const bandBottom = Math.sin(terrain.band.bottom * angleUnits);
+  const opaqueGround = Math.sin(terrain.band.opaque * angleUnits);
   const stars = globalThis.HYG_STARS.map((row) => {
     const star = sky.prepareStar(row);
     // Compress the dynamic range for a dark screen while keeping the order by flux.
@@ -174,7 +173,7 @@
     return Math.min(timeRange.last, simulatedTime + elapsed * speed);
   }
 
-  function drawHorizon(camera, y) {
+  function drawHorizon(camera, y, ridgeTop) {
     const { width, height } = camera;
     if (y < 0 || y >= height) return;
     context.strokeStyle = "#7698b8";
@@ -188,7 +187,6 @@
     context.font = "11px system-ui, sans-serif";
     context.textAlign = "center";
     context.textBaseline = "middle";
-    context.beginPath();
     for (let degrees = 0; degrees < 360; degrees += 30) {
       const angle = degrees * angleUnits;
       const position = view.point(Math.cos(angle), -Math.sin(angle), 0, camera);
@@ -196,16 +194,14 @@
       const margin = polar ? 28 : 13;
       if (!position || position.x < margin || position.x > width - margin) continue;
       const cardinal = degrees % 90 === 0;
-      const labelY = y + (height - y >= 22 ? 15 : -13);
-      context.moveTo(position.x, y - 3);
-      context.lineTo(position.x, Math.min(height, y + (cardinal ? 7 : 4)));
+
       if (cardinal || width >= 600) {
         const longitude = polar ? view.polarBearing(degrees, place.latitude) : degrees;
         const text = polar ? labels.polarLabel(longitude) : cardinal ? labels.cardinals[degrees / 90] : `${degrees}°`;
-        context.fillText(text, position.x, labelY);
+        const labelY = (ridgeTop?.(position.x - margin, position.x + margin) ?? y) - 10;
+        if (labelY >= 6) context.fillText(text, position.x, labelY);
       }
     }
-    context.stroke();
   }
 
   function drawStar(star, x, y) {
@@ -584,7 +580,7 @@
         const y = before[offset + 1] + (after[offset + 1] - before[offset + 1]) * fraction;
         if (isEndpoint) directions.set(star.id, { ...view.toCamera(x, y, z, camera), up: z });
         if (!inHemisphere || index >= stars.length || opacity <= 0.004) continue;
-        if (underground && z >= bandBottom && z <= bandTop) continue;
+        if (underground && z >= opaqueGround) continue;
         const point = view.point(x, y, z, camera, underground ? -1 : 1);
         if (!point) continue;
         const alpha = light && !underground ? atmosphere.litStarOpacity(opacity, star.magnitude, light.sample(x, y, z)) : opacity;
@@ -596,10 +592,10 @@
     const comets = (below || sun.altitude < 0) && cometSky ? cometSky(milliseconds, observer) : [];
     const scene = { light, air, sun, bodies, comets, activeShowers, directions, occupied: taken, guideOpacity };
     drawHemisphere(camera, split, height, -1, { ...scene, stars: lowerStars });
-    if (below) drawTerrain(context, camera, orientation.azimuth, horizon);
     drawHemisphere(camera, 0, split, 1, { ...scene, stars: upperStars });
-    drawHorizon(camera, horizon);
     if (above) meteorShow?.paint(context, camera, tick);
+    const ridgeTop = drawTerrain(context, camera, orientation.azimuth, horizon);
+    drawHorizon(camera, horizon, ridgeTop);
 
     const second = Math.floor(milliseconds / 1000);
     if (second !== lastClockSecond) {

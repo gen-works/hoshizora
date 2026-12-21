@@ -88,8 +88,8 @@ function startApp({ missingScript, mobile = false, reducedMotion = false, inspec
       if (this.strokeStyle === "rgba(115, 172, 222, 0.62)") lineSegments = pathSegments;
       if (this.strokeStyle === "#7698b8") horizonSegments.push(...pathSegments);
     },
-    fill() {
-      if (!arc) return;
+    fill(shape) {
+      if (shape || !arc) return;
       if (this.fillStyle.startsWith("rgba(")) {
         points.push(arc);
         if (halo) starHalos.push({ halo, star: arc });
@@ -163,6 +163,7 @@ function startApp({ missingScript, mobile = false, reducedMotion = false, inspec
   const context = vm.createContext({
     console,
     URL,
+    Path2D: class { moveTo() {} lineTo() {} closePath() {} },
     document,
     localStorage: {
       getItem(key) { if (storageFailure) throw Error("Unavailable"); return saved.get(key) ?? null; },
