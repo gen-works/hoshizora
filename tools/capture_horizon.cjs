@@ -36,20 +36,25 @@ const referenceDate = Date.parse("2026-12-20T11:55:00Z");
         const camera = SkyView.camera(SkyView.orientation(180, 0), width, height);
         const y = SkyView.horizon(camera);
         const underlay = "#ed28b0";
-        context.fillStyle = underlay;
-        context.fillRect(0, 0, width, height);
-        SkyTerrain.createPainter(document.createElement("canvas"))(context, camera, 180, y);
+        const paint = SkyTerrain.createPainter(document.createElement("canvas"), document.createElement("canvas"));
         const pixel = elevation => {
           const row = y - camera.focal * Math.tan(elevation * Math.PI / 180);
           return [...context.getImageData(Math.floor(width / 2), Math.round(row), 1, 1).data];
         };
-        return Object.fromEntries([7, 0.55, -1.8, -7.5, -13.4].map(altitude => [altitude, pixel(altitude)]));
+        return Array.from({ length: 3 }, () => {
+          context.fillStyle = underlay;
+          context.fillRect(0, 0, width, height);
+          paint(context, camera, 180, y);
+          return Object.fromEntries([7, 0.55, -1.8, -7.5, -13.4].map(altitude => [altitude, pixel(altitude)]));
+        });
       }, { width, height });
-      assert.deepEqual(checks[7], [237, 40, 176, 255]);
-      assert.deepEqual(checks[0.55], [13, 22, 33, 255]);
-      assert.deepEqual(checks[-1.8], [13, 22, 33, 255]);
-      assert(checks[-7.5][0] > 90 && checks[-7.5][0] < 160, JSON.stringify(checks));
-      assert.deepEqual(checks[-13.4], [237, 40, 176, 255]);
+      for (const sample of checks) {
+        assert.deepEqual(sample[7], [237, 40, 176, 255]);
+        assert.deepEqual(sample[0.55], [13, 22, 33, 255]);
+        assert.deepEqual(sample[-1.8], [13, 22, 33, 255]);
+        assert(sample[-7.5][0] > 90 && sample[-7.5][0] < 160, JSON.stringify(sample));
+        assert.deepEqual(sample[-13.4], [237, 40, 176, 255]);
+      }
 
       for (const [mode, time, stage] of scenes) {
         await page.click("#panel-date");

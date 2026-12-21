@@ -104,4 +104,18 @@ assert.equal(composites, 3);
 const nadir = view.camera(view.orientation(0, -90), 1000, 600);
 paint(context, nadir, 0, view.horizon(nadir));
 assert.equal(composites, 3);
+let bufferFills = 0, bufferDraws = 0;
+const frame = { getContext: () => ({
+  save() {}, restore() {}, clip() {}, drawImage() {}, setTransform() {},
+  fill() { bufferFills++; },
+}) };
+const cached = terrain.createPainter(surface, frame);
+const target = { ...context, drawImage(source) { if (source === frame) bufferDraws++; } };
+for (let i = 0; i < 3; i++) cached(target, level, 0, view.horizon(level), 2000, 1200);
+assert.equal(bufferFills, 1);
+assert.equal(bufferDraws, 2);
+cached(target, level, 10, view.horizon(level), 2000, 1200);
+assert.equal(bufferDraws, 2);
+cached(target, level, 10, view.horizon(level), 2000, 1200);
+assert.equal(bufferFills, 2);
 console.log("PASS: ±90° camera, both hemispheres and celestial poles, geometric seam, angular band, ridge and mask reuse.");

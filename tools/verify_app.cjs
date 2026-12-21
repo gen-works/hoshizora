@@ -146,6 +146,7 @@ function startApp({ missingScript, mobile = false, reducedMotion = false, inspec
       if (tag !== "canvas") return {};
       const surface = { getContext: () => ({
         createImageData: imageContext.createImageData,
+        setTransform() {}, save() {}, restore() {}, clip() {}, fill() {}, drawImage() {},
         putImageData(image) {
           if (!baseSurface || surface === baseSurface) imageContext.putImageData(image);
         },

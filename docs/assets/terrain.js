@@ -65,12 +65,30 @@ globalThis.SkyTerrain = (() => {
     return path;
   }
 
-  function createPainter(surface) {
+  function createPainter(surface, frame) {
     const paint = surface.getContext("2d");
-    let maskKey = "", ridgeKey = "";
-    let image, opaqueEdge, clearEdge, solid, shade, ridgeTop, shadeStart, shadeEnd;
+    const framePaint = frame?.getContext("2d");
+    let maskKey = "", ridgeKey = "", lastPose = "", cachedPose = "";
+    let image, opaqueEdge, clearEdge, solid, shade, ridgeTop, top, bottom;
 
-    return function drawTerrain(context, camera, azimuth, horizon) {
+    function paintLayers(context, width, height) {
+      if (shade) {
+        context.save();
+        context.clip(shade);
+        context.imageSmoothingEnabled = true;
+        const ratio = image.height / height;
+        const start = Math.floor(top * ratio);
+        const end = Math.ceil(bottom * ratio);
+        context.drawImage(surface, 0, start, image.width, end - start,
+          0, start / ratio, width, (end - start) / ratio);
+        context.restore();
+      }
+      // The solid path guarantees full coverage through −2°, regardless of bitmap interpolation.
+      context.fillStyle = solidColor;
+      context.fill(solid);
+    }
+
+    return function drawTerrain(context, camera, azimuth, horizon, pixelWidth = camera.width, pixelHeight = camera.height) {
       const { width, height, sinAlt } = camera;
       const cornerTop = view.elevationAt(camera, 0, 0);
       const cornerBottom = view.elevationAt(camera, 0, height);
@@ -107,9 +125,11 @@ globalThis.SkyTerrain = (() => {
         ridgeKey = rimKey;
         const ridge = mountain(camera, azimuth * radians, horizon);
         solid = polygon(width, ridge, opaqueEdge);
-        shadeStart = Math.floor(Math.min(...ridge));
-        shadeEnd = fadeVisible ? Math.ceil(Math.max(...clearEdge)) : 0;
-        shade = shadeEnd > shadeStart && polygon(width, ridge, clearEdge);
+        top = Math.floor(Math.min(...ridge));
+        bottom = Math.ceil(Math.max(...(fadeVisible ? clearEdge : opaqueEdge)));
+        // Overlap by two CSS pixels so neither anti-aliased edge can leave a seam.
+        const fadeTop = fadeVisible && opaqueEdge.map(y => Math.max(0, y - 2));
+        shade = fadeVisible && bottom > top && polygon(width, fadeTop, clearEdge);
         ridgeTop = (left, right) => {
           const start = Math.max(0, Math.floor(left / width * samples));
           const end = Math.min(samples, Math.ceil(right / width * samples));
@@ -118,25 +138,28 @@ globalThis.SkyTerrain = (() => {
           return top;
         };
       }
-      context.save();
-      context.globalAlpha = 1;
-      if (shade) {
+      const pose = rimKey + "/" + pixelWidth + "/" + pixelHeight;
+      if (bottom > top) {
         context.save();
-        context.clip(shade);
-        context.imageSmoothingEnabled = true;
-        const ratio = image.height / height;
-        // Keep the original texture mapping while limiting the blit to the visible shade.
-        const start = Math.floor(shadeStart * ratio);
-        const end = Math.ceil(shadeEnd * ratio);
-        context.drawImage(surface, 0, start, image.width, end - start,
-          0, start / ratio, width, (end - start) / ratio);
+        context.globalAlpha = 1;
+        if (framePaint && pose === lastPose) {
+          const sy = pixelHeight / height;
+          const first = Math.floor(top * sy);
+          if (pose !== cachedPose) {
+            frame.width = pixelWidth;
+            frame.height = Math.ceil(bottom * sy) - first;
+            framePaint.setTransform(pixelWidth / width, 0, 0, sy, 0, -first);
+            paintLayers(framePaint, width, height);
+            cachedPose = pose;
+          }
+          context.drawImage(frame, 0, first / sy, width, frame.height / sy);
+        } else {
+          // While dragging, draw straight to the viewport; cache the stationary pose on its next frame.
+          paintLayers(context, width, height);
+        }
         context.restore();
       }
-      // The solid path guarantees full coverage through −2°, regardless of bitmap interpolation.
-      context.fillStyle = solidColor;
-      context.fill(solid);
-      context.restore();
-
+      lastPose = pose;
       return ridgeTop;
     };
   }

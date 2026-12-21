@@ -107,7 +107,7 @@
   let lastMeteorScene;
   const drawMoonlight = atmosphere.createMoonPainter(document.createElement("canvas"));
   const drawSky = atmosphere.createPainter(document.createElement("canvas"));
-  const drawTerrain = terrain.createPainter(document.createElement("canvas"));
+  const drawTerrain = terrain.createPainter(document.createElement("canvas"), document.createElement("canvas"));
   let place = observation.readLocation();
   let orientation = place.kind === "pole"
     ? view.orientation(view.polarBearing(0, place.latitude), view.initial.altitude) : view.initial;
@@ -594,7 +594,7 @@
     drawHemisphere(camera, split, height, -1, { ...scene, stars: lowerStars });
     drawHemisphere(camera, 0, split, 1, { ...scene, stars: upperStars });
     if (above) meteorShow?.paint(context, camera, tick);
-    const ridgeTop = drawTerrain(context, camera, orientation.azimuth, horizon);
+    const ridgeTop = drawTerrain(context, camera, orientation.azimuth, horizon, canvas.width, canvas.height);
     drawHorizon(camera, horizon, ridgeTop);
 
     const second = Math.floor(milliseconds / 1000);
