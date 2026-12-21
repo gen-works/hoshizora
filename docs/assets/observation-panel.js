@@ -5,7 +5,7 @@ globalThis.ObservationPanel = (() => {
   const colors = { day: "#77b8e9", civil: "#eca982", nautical: "#a483ae",
     astronomical: "#53759b", night: "#253b60" };
 
-  function create({ redraw, previewTime, commitTime }) {
+  function create({ redraw, previewTime, commitTime, openCategory }) {
     const get = id => document.getElementById(id);
     const panel = get("observation-panel");
     const title = get("settings-title"), content = panel.querySelector(".observation-panel-content");
@@ -19,20 +19,23 @@ globalThis.ObservationPanel = (() => {
       previewTime(null);
     }
 
-    function setOpen(open, button = active) {
+    function setOpen(open, button = active, explicit = false) {
       if (button.disabled || (panel.hidden === !open && button === active)) return;
       const returnFocus = !open && panel.contains(document.activeElement);
       cancel();
       active = button;
       panel.hidden = !open;
       panel.dataset.category = active.dataset.panel;
-      title.textContent = active.querySelector("span").textContent;
+      title.textContent = active.dataset.title || active.querySelector("span").textContent;
       for (const item of buttons) {
         item.setAttribute("aria-expanded", String(open && item === active));
         get(item.dataset.panel).hidden = item !== active;
       }
       get("observation-group").hidden = !["date-controls", "place-controls"].includes(active.dataset.panel);
-      if (open) content.scrollTop = 0;
+      if (open) {
+        content.scrollTop = 0;
+        openCategory?.(active.dataset.panel, explicit);
+      }
       if (returnFocus) active.focus();
       redraw();
     }
@@ -40,7 +43,7 @@ globalThis.ObservationPanel = (() => {
     for (const button of buttons) {
       button.addEventListener("click", event => {
         const open = panel.hidden || button !== active;
-        setOpen(open, button);
+        setOpen(open, button, true);
         if (open && event.detail === 0) get("close-panel").focus();
       });
     }
@@ -49,7 +52,7 @@ globalThis.ObservationPanel = (() => {
 
     const viewport = window.visualViewport;
     function fitKeyboard() {
-      const editing = ["date", "local-time"].includes(document.activeElement?.id) && !panel.hidden;
+      const editing = ["date", "local-time", "travel-year"].includes(document.activeElement?.id) && !panel.hidden;
       const inset = viewport && editing && viewport.scale === 1
         ? Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop) : 0;
       get("layout").style.setProperty("--keyboard-inset", inset > 100 ? `${inset}px` : "0px");

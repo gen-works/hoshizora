@@ -25,6 +25,7 @@
   const eventNames = new Set([
     "date_change", "time_change", "location_change", "direction_change",
     "speed_change", "guide_toggle", "now_sky_select", "tonight_sky_select",
+    "astronomy_event_list_open", "astronomy_event_select",
   ]);
   const panel = document.getElementById("analytics-consent");
   const settings = document.getElementById("analytics-settings");

@@ -43,5 +43,14 @@
     "terms": "https://academic.oup.com/pages/standard-publication-reuse-rights",
     "credit": "PASJ 54(2), L23–L26 (2002), doi:10.1093/pasj/54.2.l23",
     "reuse": "公開要旨中の測定日時と火球の報告を参照。論文本文・画像・観測表の転載なし。"
+  },
+  "mcnaughtAustralia": {
+    "title": "APOD: The Magnificent Tail of Comet McNaught",
+    "url": "https://science.nasa.gov/image-article/apod-2007-january-22-the-magnificent-tail-of-comet-mcnaught/",
+    "published": "2007-01-22",
+    "retrieved": "2026-12-21",
+    "terms": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+    "credit": "NASA APOD · The Magnificent Tail of Comet McNaught（2007年1月22日）",
+    "reuse": "オーストラリアでの撮影と南半球での観測条件の記録を参照。写真・記事本文は転載しない。"
   }
 }

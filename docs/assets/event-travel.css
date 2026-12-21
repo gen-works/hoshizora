@@ -1,0 +1,86 @@
+.sky-app .settings[data-category="travel-controls"] {
+  width: min(100%, 600px);
+  height: 70cqh;
+  max-height: min(70cqh, calc(100cqh - var(--bottom) - 62px));
+}
+@container sky-layout (orientation: landscape) {
+  .sky-app .settings[data-category="travel-controls"] {
+    width: min(420px, max(360px, 31cqw));
+    height: min(640px, 76cqh);
+    max-height: calc(100cqh - var(--bottom) - 75px);
+  }
+}
+@container sky-layout (orientation: landscape) and (max-height: 400px) {
+  .sky-app .settings[data-category="travel-controls"] {
+    width: min(390px, 58cqw);
+    max-height: calc(100cqh - var(--bottom) - 111px);
+  }
+}
+.travel-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
+.travel-tabs button, .travel-filters button, .travel-action { min-height: 44px; font-size: .83rem; }
+.travel-tabs button[aria-pressed="true"], .travel-filters button[aria-pressed="true"] {
+  background: #254563;
+  border-color: #729ac0;
+}
+.travel-filters { display: flex; gap: 6px; overflow-x: auto; margin: .6rem 0; padding: 0 2px 3px; scrollbar-width: thin; }
+.travel-filters button { flex: 0 0 auto; white-space: nowrap; }
+.travel-year { display: flex; gap: 8px; align-items: center; margin-bottom: .6rem; font-size: .82rem; }
+.travel-year input { width: 6.4rem; min-height: 44px; }
+#travel-year-error { color: #ffd2aa; }
+.travel-events, .travel-options { list-style: none; padding: 0; margin: 0; display: grid; gap: 7px; }
+.travel-events button {
+  display: grid;
+  justify-items: start;
+  justify-content: stretch;
+  gap: .25rem;
+  width: 100%;
+  padding: .65rem .72rem;
+  text-align: left;
+  white-space: normal;
+  background: #111e2f;
+}
+.travel-events button:is(:hover,:focus-visible) { background: #223d58; }
+.travel-events strong, .travel-page h3 { font-size: .99rem; color: #eef5ff; }
+.travel-events time, .travel-page p, .travel-page dt, .travel-option-meta { font-size: .81rem; color: #c0d1e4; }
+.travel-events p { margin: 0; font-size: .8rem; color: #d5e2f0; line-height: 1.45; }
+.travel-page h3 { margin: .65rem 0 .35rem; }
+.travel-page h4 { font-size: .87rem; margin: .7rem 0 .25rem; }
+.travel-page p { margin: .45rem 0; }
+.travel-page a { color: #a8d1ff; }
+.travel-page dl { margin: .7rem 0; }
+.travel-page dt { margin-top: .55rem; font-weight: 650; }
+.travel-page dd { margin: 0; font-size: .84rem; color: #e8f0f9; }
+.travel-page ul:not(.travel-options) { margin-block: .35rem .8rem; padding-left: 1.3rem; }
+.travel-page fieldset { border: 0; min-inline-size: 0; padding: 0; margin: .65rem 0; }
+.travel-page legend { font-size: .9rem; font-weight: 650; margin-bottom: .4rem; }
+.travel-option {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  align-items: start;
+  gap: .55rem;
+  padding: .6rem;
+  border: 1px solid #51687f;
+  border-radius: 7px;
+  background: #111e2f;
+  cursor: pointer;
+}
+.travel-option:has(:checked) { background: #254563; border-color: #8bb3d7; }
+.travel-option input { width: 16px; height: 16px; accent-color: #a5d0ff; margin: 3px 0 0; }
+.travel-option-meta { display: block; margin-top: .2rem; line-height: 1.45; }
+.travel-confirm { width: 100%; margin: .65rem 0; }
+#travel-confirm { position: sticky; bottom: 0; background: #20364d; }
+.sky-app .trip-caption {
+  position: absolute;
+  top: calc(var(--top) + 85px);
+  left: var(--left);
+  margin: 0;
+  max-width: min(65%, 420px);
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #081321e8;
+  color: #d1e4fa;
+  font-size: .69rem;
+  line-height: 1.35;
+  pointer-events: none;
+}
+.sky-app .plot:has(#below-horizon:not([hidden])) .trip-caption { top: calc(var(--top) + 107px); }

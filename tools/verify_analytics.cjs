@@ -16,6 +16,7 @@ const safeOrigin = "https://outside.invalid:8443";
 const names = [
   "date_change", "time_change", "location_change", "direction_change", "speed_change",
   "guide_toggle", "now_sky_select", "tonight_sky_select",
+  "astronomy_event_list_open", "astronomy_event_select",
 ];
 
 function browser({ href = live, shared = new Map(), tab = new Map(), referrer = safeOrigin + "/",

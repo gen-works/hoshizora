@@ -1,1 +1,480 @@
-[]
+[
+  {
+    "eventId": "qua",
+    "kind": "annual",
+    "phenomenon": "meteor",
+    "target": "qua",
+    "description": "鋭い極大。極大後にも明るい流星・火球の報告があります。",
+    "highlight": "短い極大の前後で、流星の出方を見比べる。",
+    "sources": [
+      "imo2027"
+    ],
+    "hold": false,
+    "historicalRegions": [],
+    "approved": true,
+    "origin": {
+      "default": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "label",
+        "method": "Editorial guide based on the linked sources and approved display model."
+      }
+    }
+  },
+  {
+    "eventId": "lyr",
+    "kind": "annual",
+    "phenomenon": "meteor",
+    "target": "lyr",
+    "description": "極大の幅や出現数に年ごとの差があります。",
+    "highlight": "春の空で、こと座付近から離れるように流れる光を探す。",
+    "sources": [
+      "imo2027"
+    ],
+    "hold": false,
+    "historicalRegions": [],
+    "approved": true,
+    "origin": {
+      "default": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "label",
+        "method": "Editorial guide based on the linked sources and approved display model."
+      }
+    }
+  },
+  {
+    "eventId": "eta",
+    "kind": "annual",
+    "phenomenon": "meteor",
+    "target": "eta",
+    "description": "速度が速く、放射点が高くなる南側の地域で見やすくなります。",
+    "highlight": "観測地点を変え、放射点の高さと速い流星の見え方を比べる。",
+    "sources": [
+      "imo2027"
+    ],
+    "hold": false,
+    "historicalRegions": [],
+    "approved": true,
+    "origin": {
+      "default": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "label",
+        "method": "Editorial guide based on the linked sources and approved display model."
+      }
+    }
+  },
+  {
+    "eventId": "sda",
+    "kind": "annual",
+    "phenomenon": "meteor",
+    "target": "sda",
+    "description": "南天で放射点が高くなります。極大付近で明るい流星が多く見られます。",
+    "highlight": "南の空が開けた地点で、極大付近の明るい流星を探す。",
+    "sources": [
+      "imo2027"
+    ],
+    "hold": false,
+    "historicalRegions": [],
+    "approved": true,
+    "origin": {
+      "default": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "label",
+        "method": "Editorial guide based on the linked sources and approved display model."
+      }
+    }
+  },
+  {
+    "eventId": "per",
+    "kind": "annual",
+    "phenomenon": "meteor",
+    "target": "per",
+    "description": "速度が速く、年によって主極大後にも活動が高まります。",
+    "highlight": "ペルセウス座の周囲で、一瞬で伸びる速い光の筋を待つ。",
+    "sources": [
+      "imo2027"
+    ],
+    "hold": false,
+    "historicalRegions": [],
+    "approved": true,
+    "origin": {
+      "default": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "label",
+        "method": "Editorial guide based on the linked sources and approved display model."
+      }
+    }
+  },
+  {
+    "eventId": "dra",
+    "kind": "annual",
+    "phenomenon": "meteor",
+    "target": "dra",
+    "description": "速度が遅く、年によって活動が大きく変わります。",
+    "highlight": "10月の北の空で、ゆっくりした軌跡を目で追う。",
+    "sources": [
+      "imo2027"
+    ],
+    "hold": false,
+    "historicalRegions": [],
+    "approved": true,
+    "origin": {
+      "default": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "label",
+        "method": "Editorial guide based on the linked sources and approved display model."
+      }
+    }
+  },
+  {
+    "eventId": "ori",
+    "kind": "annual",
+    "phenomenon": "meteor",
+    "target": "ori",
+    "description": "速度が速く、明るい流星の報告があります。",
+    "highlight": "オリオン座近くの放射点を手がかりに、速い流星を探す。",
+    "sources": [
+      "imo2027"
+    ],
+    "hold": false,
+    "historicalRegions": [],
+    "approved": true,
+    "origin": {
+      "default": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "label",
+        "method": "Editorial guide based on the linked sources and approved display model."
+      }
+    }
+  },
+  {
+    "eventId": "sta",
+    "kind": "annual",
+    "phenomenon": "meteor",
+    "target": "sta",
+    "description": "速度が遅く、明るい流星が見られます。北群と活動期間が重なります。",
+    "highlight": "おうし座付近でゆっくり流れる光を、活動が重なる北群と見比べる。",
+    "sources": [
+      "imo2027"
+    ],
+    "hold": false,
+    "historicalRegions": [],
+    "approved": true,
+    "origin": {
+      "default": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "label",
+        "method": "Editorial guide based on the linked sources and approved display model."
+      }
+    }
+  },
+  {
+    "eventId": "nta",
+    "kind": "annual",
+    "phenomenon": "meteor",
+    "target": "nta",
+    "description": "速度が遅く、11月前半に活動が続きます。",
+    "highlight": "11月前半に日時を少しずつずらし、南群との放射点の違いを確かめる。",
+    "sources": [
+      "imo2027"
+    ],
+    "hold": false,
+    "historicalRegions": [],
+    "approved": true,
+    "origin": {
+      "default": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "label",
+        "method": "Editorial guide based on the linked sources and approved display model."
+      }
+    }
+  },
+  {
+    "eventId": "leo",
+    "kind": "annual",
+    "phenomenon": "meteor",
+    "target": "leo",
+    "description": "速度が速い流星群です。2001年11月19日未明には日本で流星嵐が観測されました。",
+    "highlight": "通常の極大を見たあと、特別なイベントの2001年と見比べる。",
+    "sources": [
+      "imo2027"
+    ],
+    "hold": false,
+    "historicalRegions": [],
+    "approved": true,
+    "origin": {
+      "default": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "label",
+        "method": "Editorial guide based on the linked sources and approved display model."
+      }
+    }
+  },
+  {
+    "eventId": "gem",
+    "kind": "annual",
+    "phenomenon": "meteor",
+    "target": "gem",
+    "description": "活発な流星群で、極大後には活動が比較的早く下がります。",
+    "highlight": "極大の前後を行き来し、活動が下がる様子を見比べる。",
+    "sources": [
+      "imo2027"
+    ],
+    "hold": false,
+    "historicalRegions": [],
+    "approved": true,
+    "origin": {
+      "default": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "label",
+        "method": "Editorial guide based on the linked sources and approved display model."
+      }
+    }
+  },
+  {
+    "eventId": "leonids-2001",
+    "kind": "special",
+    "phenomenon": "meteor",
+    "target": "leo",
+    "description": "2001年、日本で多数のしし座流星群が観測されました。",
+    "highlight": "短い極大と、明るい流星・火球。",
+    "sources": [
+      "leo2001Japan",
+      "naoMajor",
+      "imo2027"
+    ],
+    "hold": false,
+    "historicalRegions": [
+      "japan"
+    ],
+    "approved": true,
+    "origin": {
+      "default": {
+        "source": "leo2001Japan",
+        "kind": "standard",
+        "unit": "label",
+        "method": "Editorial guide based on the linked sources and approved display model."
+      }
+    }
+  },
+  {
+    "eventId": "halley-1910",
+    "kind": "special",
+    "phenomenon": "comet",
+    "target": "halley-1910",
+    "description": "地球に近づいた1910年の回帰。",
+    "highlight": "日ごとに空の中を移っていく尾を追う。",
+    "sources": [
+      "horizons"
+    ],
+    "hold": false,
+    "historicalRegions": [],
+    "approved": true,
+    "origin": {
+      "default": {
+        "source": "horizons",
+        "kind": "standard",
+        "unit": "label",
+        "method": "Editorial guide based on the linked sources and approved display model."
+      }
+    }
+  },
+  {
+    "eventId": "halley-1986",
+    "kind": "special",
+    "phenomenon": "comet",
+    "target": "halley-1986",
+    "description": "1986年に回帰したハレー彗星。",
+    "highlight": "北半球と南半球で、見える高さの違いを比べる。",
+    "sources": [
+      "horizons"
+    ],
+    "hold": false,
+    "historicalRegions": [],
+    "approved": true,
+    "origin": {
+      "default": {
+        "source": "horizons",
+        "kind": "standard",
+        "unit": "label",
+        "method": "Editorial guide based on the linked sources and approved display model."
+      }
+    }
+  },
+  {
+    "eventId": "halley-2061",
+    "kind": "special",
+    "phenomenon": "comet",
+    "target": "halley-2061",
+    "description": "軌道計算による2061年の回帰予測。",
+    "highlight": "将来の空を先取りし、過去の回帰と比べる。",
+    "sources": [
+      "horizons"
+    ],
+    "hold": false,
+    "historicalRegions": [],
+    "approved": true,
+    "origin": {
+      "default": {
+        "source": "horizons",
+        "kind": "standard",
+        "unit": "label",
+        "method": "Editorial guide based on the linked sources and approved display model."
+      }
+    }
+  },
+  {
+    "eventId": "ikeya-seki-1965",
+    "kind": "special",
+    "phenomenon": "comet",
+    "target": "ikeya-seki-1965",
+    "description": "A核の位置は収録済み。裏付けのある光度が揃わないため描画を保留しています。",
+    "highlight": "近日点通過時には昼間のコロナグラフ観測が記録されています。",
+    "sources": [
+      "horizons"
+    ],
+    "hold": true,
+    "historicalRegions": [],
+    "approved": true,
+    "origin": {
+      "default": {
+        "source": "horizons",
+        "kind": "standard",
+        "unit": "label",
+        "method": "Editorial guide based on the linked sources and approved display model."
+      }
+    }
+  },
+  {
+    "eventId": "hyakutake-1996",
+    "kind": "special",
+    "phenomenon": "comet",
+    "target": "hyakutake-1996",
+    "description": "1996年に地球へ接近した彗星。",
+    "highlight": "空の広い範囲に伸びる尾と、日ごとの動き。",
+    "sources": [
+      "horizons"
+    ],
+    "hold": false,
+    "historicalRegions": [],
+    "approved": true,
+    "origin": {
+      "default": {
+        "source": "horizons",
+        "kind": "standard",
+        "unit": "label",
+        "method": "Editorial guide based on the linked sources and approved display model."
+      }
+    }
+  },
+  {
+    "eventId": "hale-bopp-1997",
+    "kind": "special",
+    "phenomenon": "comet",
+    "target": "hale-bopp-1997",
+    "description": "明るい彗星として知られる1997年の回帰。",
+    "highlight": "白っぽいダストの尾と、細いイオンの尾。",
+    "sources": [
+      "horizons",
+      "cobs"
+    ],
+    "hold": false,
+    "historicalRegions": [],
+    "approved": true,
+    "origin": {
+      "default": {
+        "source": "horizons",
+        "kind": "standard",
+        "unit": "label",
+        "method": "Editorial guide based on the linked sources and approved display model."
+      }
+    }
+  },
+  {
+    "eventId": "mcnaught-2007",
+    "kind": "special",
+    "phenomenon": "comet",
+    "target": "mcnaught-2007",
+    "description": "2007年に現れた大彗星。",
+    "highlight": "扇状に広がるダストの尾。",
+    "sources": [
+      "horizons",
+      "mcnaughtAustralia"
+    ],
+    "hold": false,
+    "historicalRegions": [
+      "oceania"
+    ],
+    "approved": true,
+    "origin": {
+      "default": {
+        "source": "horizons",
+        "kind": "standard",
+        "unit": "label",
+        "method": "Editorial guide based on the linked sources and approved display model."
+      },
+      "historicalRegions": {
+        "source": "mcnaughtAustralia",
+        "kind": "observed",
+        "unit": "region",
+        "method": "APOD records imaging at Siding Spring Observatory, Australia."
+      }
+    }
+  },
+  {
+    "eventId": "neowise-2020",
+    "kind": "special",
+    "phenomenon": "comet",
+    "target": "neowise-2020",
+    "description": "2020年に現れたネオワイズ彗星。",
+    "highlight": "薄明の低い空から夜空へ続く尾。",
+    "sources": [
+      "horizons",
+      "cobs"
+    ],
+    "hold": false,
+    "historicalRegions": [],
+    "approved": true,
+    "origin": {
+      "default": {
+        "source": "horizons",
+        "kind": "standard",
+        "unit": "label",
+        "method": "Editorial guide based on the linked sources and approved display model."
+      }
+    }
+  },
+  {
+    "eventId": "tsuchinshan-atlas-2024",
+    "kind": "special",
+    "phenomenon": "comet",
+    "target": "tsuchinshan-atlas-2024",
+    "description": "2024年に現れた紫金山・アトラス彗星。",
+    "highlight": "日没後の低い空に伸びる尾。",
+    "sources": [
+      "horizons",
+      "cobs"
+    ],
+    "hold": false,
+    "historicalRegions": [],
+    "approved": true,
+    "origin": {
+      "default": {
+        "source": "horizons",
+        "kind": "standard",
+        "unit": "label",
+        "method": "Editorial guide based on the linked sources and approved display model."
+      }
+    }
+  }
+]

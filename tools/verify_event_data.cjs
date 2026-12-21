@@ -6,7 +6,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 require("../docs/assets/locations.js");
 require("../docs/assets/observation.js");
-const { locations, fieldValues, withinBounds } = globalThis.Observation;
+const { regions } = globalThis.Observation;
 const read = name => JSON.parse(fs.readFileSync(path.join(__dirname, "data", name + ".json"), "utf8"));
 const id = s => assert(typeof s === "string" && /^[a-z0-9_-]+$/i.test(s), "invalid ID");
 const nonempty = s => assert(typeof s === "string" && s.trim(), "missing text");
@@ -37,7 +37,7 @@ function validate({ sources, showers, annual, comets, events }) {
   }
   const groups = unique(showers, ["showerId"]);
   unique(annual, ["showerId", "year", "peakId", "revision"]);
-  const returns = unique(comets, ["cometId", "apparitionId"]);
+  unique(comets, ["apparitionId"]);
   unique(events, ["eventId"]);
   for (const row of [...showers, ...annual, ...comets, ...events]) {
     assert.equal(row.approved, true, "unapproved data");
@@ -114,21 +114,26 @@ function validate({ sources, showers, annual, comets, events }) {
   for (const e of events) {
     id(e.eventId);
     assert(["annual", "special"].includes(e.kind)); nonempty(e.description);
-    const comet = comets.find(c => c.cometId + "/" + c.apparitionId === e.target);
-    assert(groups.has(e.target) || returns.has(e.target), "unknown target");
-    num(e.recommendations.length, 1, 3);
-    unique(e.recommendations, ["locationId"]);
-    for (const r of e.recommendations) {
-      assert(Object.hasOwn(locations, r.locationId));
-      const t = instant(r.utc);
-      assert(withinBounds(fieldValues(t, locations[r.locationId].timeZone).date));
-      if (comet) assert(instant(comet.fromUtc) <= t && t <= instant(comet.untilUtc));
-      angle(r.azDeg); num(r.altDeg, 0, 90); nonempty(r.reason);
+    nonempty(e.highlight);
+    assert(["meteor", "comet"].includes(e.phenomenon));
+    assert(Array.isArray(e.sources) && e.sources.length && e.sources.every(source => Object.hasOwn(sources, source)));
+    assert(Array.isArray(e.historicalRegions) && e.historicalRegions.every(region => regions.includes(region)));
+    if (e.phenomenon === "meteor") {
+      assert(groups.has(e.target) && e.hold === false);
+      if (e.kind === "special") assert(annual.some(a => a.showerId === e.target));
+    } else {
+      const comet = comets.find(c => c.apparitionId === e.target);
+      assert(comet && e.kind === "special");
+      assert.equal(e.hold, comet.photometry === "hold");
     }
   }
 }
 validate({ sources: read("event-sources"), showers: read("showers"), annual: read("shower-years"),
   comets: read("comets"), events: read("events") });
+const events = read("events");
+assert.equal(events.filter(e => e.kind === "annual").length, 11);
+assert.equal(events.filter(e => !e.hold).length, 20);
+assert.deepEqual(events.filter(e => e.hold).map(e => e.eventId), ["ikeya-seki-1965"]);
 
 // Only synthetic records exercise the contract in A. Never ship fixture values.
 const meta = { source: "fixture", kind: "standard", unit: "see field suffix", method: "test" };
@@ -146,15 +151,15 @@ const sample = {
   comets: [{ ...base, cometId: "b", apparitionId: "c", solution: "test", frame: "ICRF", timeScale: "UTC",
     fromUtc, untilUtc, samples: [[fromUtc, 359, 10, 1], [untilUtc, 1, 10, 1]], maxGapSeconds: 3600,
     magnitude: null, origin: { default: meta, magnitude: { ...meta, reason: "missing" } }, tail: "test" }],
-  events: [{ ...base, eventId: "d", kind: "special", target: "b/c", description: "test",
-    recommendations: [{ locationId: "naha", utc: fromUtc, azDeg: 0, altDeg: 88, reason: "test" }] }],
+  events: [{ ...base, eventId: "d", kind: "special", phenomenon: "comet", target: "c", description: "test",
+    highlight: "test", hold: false, sources: ["fixture"], historicalRegions: [] }],
 };
 validate(sample);
 for (const change of [
   d => d.showers.push(d.showers[0]), d => d.showers[0].decDeg = NaN, d => d.showers[0].peakDeg = 200,
   d => d.annual[0].year = 2101, d => d.annual[0].peakUtc = untilUtc, d => d.annual[0].approved = false,
   d => d.annual[0].fields.push("hr"), d => d.annual[0].hrBound = null, d => d.showers[0].curve.beforeDeg = -5,
-  d => d.events[0].recommendations[0].locationId = "unknown", d => d.events[0].target = "unknown",
+  d => d.events[0].historicalRegions.push("unknown"), d => d.events[0].target = "unknown",
   d => d.comets[0].maxGapSeconds = 60, d => delete d.comets[0].origin.magnitude,
   d => d.sources.fixture.reuse = "", d => d.showers[0].origin.default.source = "missing",
 ]) {

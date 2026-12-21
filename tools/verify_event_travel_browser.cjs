@@ -1,0 +1,129 @@
+"use strict";
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const { pathToFileURL } = require("node:url");
+const { firefox } = require("playwright-core");
+const screens = [
+  ["pc", 1280, 850], ["ipad-portrait", 820, 1180], ["ipad-landscape", 1180, 820],
+  ["phone-portrait", 390, 844], ["phone-landscape", 844, 390],
+];
+const root = pathToFileURL(path.join(__dirname, "../docs/index.html")).href;
+const output = process.argv[2];
+const onlyScreen = process.argv[3];
+if (onlyScreen && !screens.some(([name]) => name === onlyScreen)) throw Error("Unknown viewport.");
+if (output) fs.mkdirSync(output, { recursive: true });
+
+async function setup(browser, width, height) {
+  const page = await browser.newPage({ viewport: { width, height }, hasTouch: width === 390 || width === 844 });
+  const errors = [], requests = [];
+  page.on("pageerror", error => errors.push(error.message));
+  await page.route(/^https?:/, route => { requests.push(route.request().url()); return route.abort(); });
+  await page.addInitScript(openedAt => {
+    Object.defineProperty(performance, "timeOrigin", { value: openedAt });
+    Date.now = () => openedAt;
+  }, Date.parse("2026-12-20T11:55:00Z"));
+  await page.goto(root);
+  await page.locator("#toggle-play:enabled").waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  await page.selectOption("#speed", "30");
+  return { page, errors, requests };
+}
+
+async function enterEvent(page, id) {
+  if (!(await page.isVisible("#travel-list"))) await page.click("#panel-travel");
+  await page.locator(`[data-event="${id}"]`).click();
+}
+
+async function pick(page, capture) {
+  await page.click("#travel-choose");
+  const radios = page.getByRole("radio");
+  const radio = radios.first();
+  await radio.waitFor();
+  assert(await page.locator("#travel-confirm").isDisabled());
+  const before = await page.locator("#city").inputValue();
+  await radio.check();
+  assert.equal(await page.locator("#city").inputValue(), before);
+  assert((await radios.count()) <= 4);
+  if (capture) {
+    await page.locator("#travel-confirm").scrollIntoViewIfNeeded();
+    await capture("conditions");
+  }
+  await page.click("#travel-confirm");
+  assert(!(await page.isVisible("#observation-panel")));
+  assert.equal(await page.locator("#speed").inputValue(), "30");
+}
+
+(async () => {
+  const browser = await firefox.launch();
+  try {
+    for (const [name, width, height] of screens) {
+      if (onlyScreen && name !== onlyScreen) continue;
+      const { page, errors, requests } = await setup(browser, width, height);
+      const capture = state => output && page.screenshot({ path: path.join(output, name + "-" + state + ".png") });
+      await page.click("#panel-travel");
+      assert.equal(await page.locator("#settings-title").textContent(), "時間を旅する");
+      assert.equal(await page.locator("#travel-events li").count(), 10);
+      const panel = await page.locator("#observation-panel").boundingBox();
+      if (width < height) assert(panel.height >= height * 0.60 && panel.height <= height * 0.75);
+      else assert(panel.width >= 360 && panel.width <= 420);
+      await capture("list");
+      await enterEvent(page, "leonids-2001");
+      assert.match(await page.locator("#travel-detail").textContent(), /1,000個超/);
+      await capture("detail");
+      await pick(page, capture);
+      assert.equal(await page.locator("#play-label").textContent(), "一時停止");
+      assert.match(await page.locator("#trip-caption").textContent(), /2001年/);
+      await capture("arrival");
+      assert.deepEqual(requests, []);
+      assert.deepEqual(errors, []);
+      console.log("PASS:", name, "listing, detail, explicit observer choice and meteor arrival");
+      await page.close();
+    }
+    if (onlyScreen) return;
+    const { page, errors, requests } = await setup(browser, 1280, 850);
+    await page.click("#panel-travel");
+    await enterEvent(page, "ikeya-seki-1965");
+    assert.match(await page.locator("#travel-detail").textContent(), /光度が揃わない/);
+    assert.equal(await page.locator("#travel-choose").count(), 0);
+    await page.getByRole("button", { name: "‹ 一覧へ" }).click();
+    await enterEvent(page, "halley-2061");
+    assert.match(await page.locator("#travel-detail h3").textContent(), /予測/);
+    await pick(page);
+    assert.equal(await page.locator("#play-label").textContent(), "再生");
+    assert.match(await page.locator("#trip-caption").textContent(), /2061年/);
+
+    await page.click("#panel-travel");
+    await page.click("#travel-annual");
+    assert.equal(await page.locator("#travel-events li").count(), 11);
+    for (const year of ["1900", "2100", "1899", "2001"]) {
+      await page.fill("#travel-year", year);
+      await page.locator("#travel-year").press("Tab");
+      assert.equal(await page.locator("#travel-year").getAttribute("aria-invalid"), String(year === "1899"));
+      if (year !== "1899") assert.match(await page.locator('#travel-events [data-event="qua"] time').textContent(), new RegExp(year));
+    }
+    await page.locator("#travel-events [data-event='gem']").scrollIntoViewIfNeeded();
+    const scroll = () => page.locator(".observation-panel-content").evaluate(element => element.scrollTop);
+    const previous = await scroll();
+    assert(previous > 0);
+    await page.click("#travel-events [data-event='gem']");
+    await page.getByRole("button", { name: "‹ 一覧へ" }).click();
+    assert(Math.abs(await scroll() - previous) < 20);
+    assert.equal(await page.locator("#travel-year").inputValue(), "2001");
+
+    const ids = await page.evaluate(() => AstronomyEventCatalog.events.filter(e => !e.hold).map(e => [e.eventId, e.kind, e.phenomenon]));
+    for (const [id, kind, phenomenon] of ids) {
+      if (!(await page.isVisible("#travel-list"))) await page.click("#panel-travel");
+      await page.click("#travel-" + kind);
+      await enterEvent(page, id);
+      await pick(page);
+      assert.equal(await page.locator("#play-label").textContent(), phenomenon === "meteor" ? "一時停止" : "再生");
+      assert(await page.isVisible("#trip-caption"), id);
+    }
+    assert.deepEqual(requests, []);
+    assert.deepEqual(errors, []);
+    console.log("PASS: all 20 UI arrivals, year boundaries, return scroll, held comet and prediction.");
+  } finally {
+    await browser.close();
+  }
+})().catch(error => { console.error(error); process.exitCode = 1; });

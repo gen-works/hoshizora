@@ -184,6 +184,10 @@ async function test(browser, viewport, mobile, query, campaign = {}, preview) {
       Math.abs(acceptRect.height - rejectRect.height) <= 1, JSON.stringify({ viewport, acceptRect, rejectRect }));
     assert(acceptRect.x >= 0 && rejectRect.x + rejectRect.width <= viewport.width);
 
+    await openTab("travel");
+    await page.keyboard.press("Escape");
+    assert(!(await page.isVisible("#observation-panel")));
+    assert.deepEqual(messages, []);
     await reject.click();
     await load(decorated);
     assert(!(await panel.isVisible()));
@@ -237,6 +241,11 @@ async function test(browser, viewport, mobile, query, campaign = {}, preview) {
     assert(deck.height <= 55 && play.height >= 44);
     await page.locator("#toggle-play").click();
     await checkIcons(page);
+    await Promise.all([hit("astronomy_event_list_open"), openTab("travel")]);
+    await page.locator('[data-event="leonids-2001"]').click();
+    await page.click("#travel-choose");
+    await page.getByRole("radio").first().check();
+    await Promise.all([hit("astronomy_event_select"), page.click("#travel-confirm")]);
 
     if (preview) {
       await page.evaluate(() => {
@@ -326,12 +335,13 @@ async function test(browser, viewport, mobile, query, campaign = {}, preview) {
     assert.deepEqual(hits.map(({ en }) => en).sort(), [
       "page_view", "user_engagement", "speed_change", "date_change", "time_change", "time_change", "location_change",
       "now_sky_select", "tonight_sky_select", "direction_change", "guide_toggle",
+      "astronomy_event_list_open", "astronomy_event_select",
     ].sort());
     assert(hits.every(({ dl, dr, dt, tid }) => dl === live && dr === safeOrigin && dt === "あの日の星空" && tid === measurement));
     assert(hits.every(({ actual, navigation, campaign_source, campaign_medium, campaign_name }) =>
       actual === live && navigation === live && campaign_source === campaign.source &&
       campaign_medium === campaign.medium && campaign_name === campaign.name));
-    assert(!/private|%40|2030-03-20|07:35|08:20|london|europe/.test(JSON.stringify(hits)));
+    assert(!/private|%40|2030-03-20|07:35|08:20|london|europe|leonids-2001|2001-11|しし座/.test(JSON.stringify(hits)));
     assert(messages.every(({ kind }) => kind !== "unexpected"));
     assert((await context.cookies(live)).some(({ name }) => name === `${cookiePrefix}_ga`));
 
@@ -431,12 +441,15 @@ async function checkIcons(page) {
   try {
     await test(browser, { width: 1280, height: 850 }, false,
       "utm_source=note&utm_medium=referral&utm_campaign=launch", { source: "note", medium: "referral", name: "launch" });
-    await test(browser, { width: 320, height: 420 }, true, "utm_source=chatgpt.com", { source: "chatgpt.com" });
-    await test(browser, { width: 568, height: 320 }, true,
-      "utm_source=not-allowed&utm_medium=private&utm_campaign=private%40example.com&email=other%40example.com#private");
-    await test(browser, { width: 768, height: 1024 }, true,
-      "utm_source=note&utm_source=chatgpt.com&utm_medium=referral", { medium: "referral" });
-    console.log("PASS: desktop, 320×420 portrait, 568×320 landscape and tablet viewports, CSP, icons and intercepted transport.");
+    if (process.env.HOSHIZORA_GA4_FOCUSED !== "1") {
+      await test(browser, { width: 320, height: 420 }, true, "utm_source=chatgpt.com", { source: "chatgpt.com" });
+      await test(browser, { width: 568, height: 320 }, true,
+        "utm_source=not-allowed&utm_medium=private&utm_campaign=private%40example.com&email=other%40example.com#private");
+      await test(browser, { width: 768, height: 1024 }, true,
+        "utm_source=note&utm_source=chatgpt.com&utm_medium=referral", { medium: "referral" });
+      console.log("PASS: desktop, 320×420 portrait, 568×320 landscape and tablet viewports, CSP, icons and intercepted transport.");
+    }
+    console.log("PASS: production event allowlist, consent, CSP, icons and intercepted transport.");
 
     const fixture = buildFixture();
     try {
@@ -444,7 +457,7 @@ async function checkIcons(page) {
       await test(browser, { width: 390, height: 844 }, true,
         "utm_source=chatgpt.com&utm_medium=referral&private=person%40example.com#private",
         { source: "chatgpt.com", medium: "referral" }, preview);
-      console.log("PASS: preview analytics, all eight events, meteor review presets, peak hold, pause/resume, radiant label, and inactive aliases.");
+      console.log("PASS: preview analytics, all ten events, meteor review presets, peak hold, pause/resume, radiant label, and inactive aliases.");
     } finally {
       fs.rmSync(fixture.root, { recursive: true, force: true });
     }

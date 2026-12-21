@@ -72,7 +72,7 @@
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const numberFormat = new Intl.NumberFormat("ja-JP");
   const labelWidths = { regular: new Map(), constellation: new Map() };
-  const overlays = layout.querySelectorAll(".clock, .view-title, .below-horizon, .view-controls, .controls, #observation-panel");
+  const overlays = layout.querySelectorAll(".clock, .view-title, .below-horizon, .trip-caption, .view-controls, .controls, #observation-panel");
   const angleUnits = Math.PI / 180;
   const opaqueGround = Math.sin(terrain.band.opaque * angleUnits);
   const stars = globalThis.HYG_STARS.map((row) => {
@@ -100,6 +100,7 @@
   const cometSky = globalThis.SkyComets?.create();
   const classifyDay = conditions.createDayClassifier();
   const stateLabel = element("sky-state");
+  const tripCaption = element("trip-caption");
   const meteorStatus = element("meteor-status");
   const meteorActivity = element("meteor-activity");
   const meteorShow = meteors && globalThis.HoshizoraMeteorCatalog ? meteors.create(globalThis.Astronomy) : null;
@@ -141,8 +142,18 @@
   let dirty = false;
 
   let previewInstant = null;
+  let eventTravel, activeTrip;
   const panel = globalThis.ObservationPanel.create({
     redraw: resize,
+    openCategory(category, explicit) {
+      if (category !== "travel-controls") return;
+      eventTravel ??= globalThis.EventTravel.create({
+        current: () => ({ site: place, instant: timeAt(performance.now()) }),
+        travel: visitEvent,
+        record,
+      });
+      eventTravel.open(explicit);
+    },
     previewTime(instant) {
       previewInstant = instant;
       requestDraw();
@@ -597,6 +608,19 @@
     const ridgeTop = drawTerrain(context, camera, orientation.azimuth, horizon, canvas.width, canvas.height);
     drawHorizon(camera, horizon, ridgeTop);
 
+    if (activeTrip) {
+      const { detail, site } = activeTrip;
+      const sameTime = place === site && milliseconds >= detail.start && milliseconds <= detail.end;
+      const matching = sameTime && (detail.shower
+        ? activeShowers.some(shower => shower.shower === detail.shower && Boolean(shower.special) === Boolean(detail.storm))
+        : comets.some(item => item.record === detail.comet &&
+          globalThis.SkyComets.visibility(item.vector, sun, light, item.magnitude) > 0.015));
+      if (tripCaption.hidden === Boolean(matching)) {
+        tripCaption.hidden = !matching;
+        geometry = null;
+      }
+    }
+
     const second = Math.floor(milliseconds / 1000);
     if (second !== lastClockSecond) {
       const local = observation.clockParts(milliseconds, place.timeZone);
@@ -1014,9 +1038,11 @@
     observer.observe(element("observation-panel"));
   }
   window.addEventListener("resize", resize);
-  // These presets exist only in the isolated PR build.
-  function setReview(instant, site = observation.locations.tokyo) {
+  function setObservationScene(instant, site = observation.locations.tokyo) {
     pause();
+    activeTrip = null;
+    tripCaption.hidden = true;
+    previewInstant = null;
     setMeteorPeakHold(false);
     place = site;
     observer = sky.createObserver(place.latitude, place.longitude);
@@ -1029,12 +1055,28 @@
     showNotice("");
     turn = null;
   }
+  function visitEvent(detail, candidate) {
+    if (detail.event.hold || !Number.isFinite(candidate.instant) || candidate.altitude <= 0 ||
+        candidate.instant < detail.start || candidate.instant > detail.end ||
+        observation.locations[candidate.site.id] !== candidate.site ||
+        !observation.withinBounds(observation.fieldValues(candidate.instant, candidate.site.timeZone).date)) return false;
+    setObservationScene(candidate.instant, candidate.site);
+    orientation = view.orientation(candidate.azimuth, candidate.aimAltitude);
+    activeTrip = { detail, site: candidate.site };
+    tripCaption.textContent = detail.title;
+    panel.setOpen(false);
+    if (detail.shower) start();
+    else refresh();
+    return true;
+  }
+
+  // These presets exist only in the isolated PR build.
   if (review) {
     const cases = review.querySelector("select");
     cases.addEventListener("change", () => {
       const sample = cases.selectedOptions[0];
       if (!sample.value) return;
-      setReview(Date.parse(sample.value));
+      setObservationScene(Date.parse(sample.value));
       const target = bodiesAt(simulatedTime, observer).find(body => body.key === sample.dataset.body);
       const { azimuth, altitude } = sky.horizontalCoordinates(target.vector);
       panel.setOpen(false);
@@ -1047,7 +1089,7 @@
     meteorReview.addEventListener("change", () => {
       const sample = meteorReview.selectedOptions[0];
       if (!sample.value) return;
-      setReview(Date.parse(sample.value));
+      setObservationScene(Date.parse(sample.value));
       setMeteorPeakHold(sample.hasAttribute("data-hold"));
       orientation = view.orientation(110, 48);
       meteorReview.selectedIndex = 0;
@@ -1064,7 +1106,7 @@
       const instant = Date.parse(sample.value);
       const site = observation.locations[sample.dataset.site];
       if (!Number.isFinite(instant)) return;
-      setReview(instant, site);
+      setObservationScene(instant, site);
       const target = cometSky(instant, observer).find(item => item.record.apparitionId === sample.dataset.comet);
       if (target) {
         const { azimuth, altitude } = sky.horizontalCoordinates(target.vector);

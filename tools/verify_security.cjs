@@ -66,7 +66,7 @@ assert.match(index, /<fieldset id="observation-fields"[^>]+disabled/);
 assert.match(policy, /mailto:gen_works@icloud\.com/);
 assert.match(policy, /ユーザーレベル・イベントレベルのデータ保持期間は2か月/);
 
-for (const script of ["app", "analytics", "view", "observation", "sky", "sky-frames", "sky-conditions", "guides", "atmosphere", "terrain", "solar-system", "meteors", "meteor-catalog", "comets", "comet-catalog", "comet-photometry-cobs", "observation-panel"]) {
+for (const script of ["app", "analytics", "view", "observation", "sky", "sky-frames", "sky-conditions", "guides", "atmosphere", "terrain", "solar-system", "meteors", "meteor-catalog", "comets", "comet-catalog", "comet-photometry-cobs", "observation-panel", "event-travel", "event-observations", "event-catalog"]) {
   const source = read("assets", script + ".js");
   assert(!/\b(?:innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval)\b/.test(source), script);
 }
