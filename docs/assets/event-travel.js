@@ -45,7 +45,7 @@ globalThis.EventTravel = (() => {
   }
   function create({ current, travel, record }) {
     const get = id => document.getElementById(id);
-    const list = get("travel-list"), detailPane = get("travel-detail"), conditions = get("travel-conditions");
+    const list = get("travel-list"), detailPane = get("travel-detail");
     const scrolling = list.closest(".observation-panel-content");
     const yearInput = get("travel-year");
     const recommend = calculate.create();
@@ -63,19 +63,24 @@ globalThis.EventTravel = (() => {
     }
 
     function screen(pane) {
-      for (const element of [list, detailPane, conditions]) element.hidden = element !== pane;
+      for (const element of [list, detailPane]) element.hidden = element !== pane;
       scrolling.scrollTop = pane === list ? scroll : 0;
       if (pane !== list) pane.querySelector("h3")?.focus({ preventScroll: true });
     }
 
     function renderList() {
+      const inClass = events.filter(event => event.kind === timeClass);
+      const available = new Set(inClass.map(event => event.phenomenon));
+      if (kind && !available.has(kind)) kind = null;
       get("travel-special").setAttribute("aria-pressed", String(timeClass === "special"));
       get("travel-annual").setAttribute("aria-pressed", String(timeClass === "annual"));
       get("travel-year-row").hidden = timeClass !== "annual";
       for (const [index, option] of [...get("travel-filters").children].entries()) {
-        option.setAttribute("aria-pressed", String(categories[index][0] === kind));
+        const type = categories[index][0];
+        option.disabled = type !== null && !available.has(type);
+        option.setAttribute("aria-pressed", String(type === kind));
       }
-      const rows = events.filter(event => event.kind === timeClass && (!kind || event.phenomenon === kind)).map(getDetail);
+      const rows = inClass.filter(event => !kind || event.phenomenon === kind).map(getDetail);
       if (timeClass === "annual") rows.sort((a, b) => a.peak - b.peak);
       else rows.sort((a, b) => Number(Boolean(b.storm)) - Number(Boolean(a.storm)) || a.start - b.start);
       get("travel-empty").hidden = Boolean(rows.length);
@@ -97,7 +102,7 @@ globalThis.EventTravel = (() => {
     }
 
     function detail() {
-      request++;
+      const id = ++request;
       const d = selected;
       const heading = node("h3", d.title);
       heading.tabIndex = -1;
@@ -123,6 +128,7 @@ globalThis.EventTravel = (() => {
       if (!d.event.hold) {
         fact("観測条件", d.shower ? "空の暗さ、放射点の高さ、極大からの時間差、月明かりを評価します。"
           : "天体の高さ、太陽との角距離、薄明、月明かり、光度を評価します。");
+        fact("評価の範囲", "天候・光害は評価に含みません。実際の見え方は現地の状況によって変わります。");
         fact("鑑賞用演出", d.shower ? "流星の出現間隔や軌跡は鑑賞用です。" : "尾の形や長さは鑑賞用です。");
       }
       const links = node("ul");
@@ -144,44 +150,36 @@ globalThis.EventTravel = (() => {
       }
       const localSource = node("a", "位置データ・鑑賞用演出の詳細");
       localSource.href = d.comet ? "about/index.html#comets" : "about/index.html#meteor-showers";
-      detailPane.replaceChildren(button("‹ 一覧へ", () => { screen(list); returnFocus?.focus({ preventScroll: true }); }),
-        heading, node("p", d.event.description), node("p", d.event.highlight), facts, node("h4", "出典"), links, localSource);
-      if (!d.event.hold) {
-        const choose = button("観測条件を選ぶ", chooseSite, "travel-action travel-confirm");
-        choose.id = "travel-choose";
-        heading.after(choose);
-      }
+      const notes = node("details", undefined, "travel-notes");
+      notes.append(node("summary", "天文データ・出典・詳細説明"), facts, node("h4", "出典"), links, localSource);
+      const back = button("‹ 一覧へ", () => {
+        request++;
+        screen(list);
+        returnFocus?.focus({ preventScroll: true });
+      });
+      const observing = node("section");
+      observing.setAttribute("aria-label", "観測条件");
+      detailPane.replaceChildren(back, heading, node("p", range(d)), node("p", d.event.description),
+        node("p", d.event.highlight), observing, notes);
       screen(detailPane);
+      if (d.event.hold) {
+        observing.append(node("p", "光度資料が揃うまで、星空への移動はできません。"));
+      } else {
+        showObserving(d, observing, id);
+      }
     }
 
-    async function chooseSite() {
-      const id = ++request;
-      const d = selected;
-      const heading = node("h3", d.title);
-      heading.tabIndex = -1;
+    async function showObserving(d, observing, id) {
       const status = node("p", "23地点の空を比較しています…");
       status.setAttribute("role", "status");
-      conditions.replaceChildren(button("‹ 詳細へ", detail), heading, status);
-      screen(conditions);
-      let choices;
-      try {
-        choices = await recommend(d);
-      } catch {
-        if (id === request) status.textContent = "観測条件を計算できませんでした。詳細へ戻って再度お試しください。";
-        return;
-      }
-      if (id !== request) return;
-      const site = current().site;
-      const here = choices.get(site.id);
-      const alternatives = [...choices.values()].map(result => result.best)
-        .filter(candidate => candidate && candidate.site.id !== site.id).sort((a,b) => b.score - a.score).slice(0, 3);
-      status.textContent = "天候・光害は評価に含みません。実際の見え方は現地の状況によって変わります。";
-      const group = node("fieldset");
-      group.append(node("legend", "観測地点を選ぶ"));
-      const options = node("ul", undefined, "travel-options");
+      const destination = node("div", undefined, "travel-destination");
+      destination.setAttribute("aria-live", "polite");
+      const chooser = node("details", undefined, "travel-location-menu");
+      chooser.append(node("summary", "観測地点を変更する"));
+      chooser.hidden = true;
       let selection;
       const confirm = button("この空を見に行く", () => {
-        if (selection && travel(d, selection)) {
+        if (id === request && selection && travel(d, selection)) {
           confirm.disabled = true;
           request++;
           record("astronomy_event_select");
@@ -189,18 +187,49 @@ globalThis.EventTravel = (() => {
       }, "travel-action travel-confirm");
       confirm.id = "travel-confirm";
       confirm.disabled = true;
+      observing.append(status, destination, chooser, confirm);
+      let choices;
+      try {
+        choices = await recommend(d);
+      } catch {
+        if (id === request) status.textContent = "観測条件を計算できませんでした。一覧から開き直してください。";
+        return;
+      }
+      if (id !== request) return;
+      const site = current().site;
+      const here = choices.get(site.id);
+      const ranked = [...choices.values()].map(result => result.best).filter(Boolean)
+        .sort((a, b) => b.score - a.score).slice(0, 3);
+      if (!ranked.length) {
+        status.textContent = "条件を満たす地点が見つかりませんでした。" + here.reason;
+        return;
+      }
+      status.hidden = true;
+      const group = node("fieldset");
+      group.append(node("legend", "観測地点を選ぶ"));
       if (!here.best) group.append(node("p", `現在地（${siteName(site)}）では条件を満たしません。${here.reason}`));
-      function option(candidate, isCurrent) {
+      const options = node("ul", undefined, "travel-options");
+
+      function select(candidate) {
+        selection = candidate;
+        confirm.disabled = false;
+        const prefix = candidate === ranked[0] ? "おすすめ観測地点" : "選択した観測地点";
+        destination.replaceChildren(node("strong", prefix + " · " + siteName(candidate.site)),
+          node("span", "現地 " + local(candidate), "travel-option-meta"));
+      }
+
+      function option(candidate) {
         const li = node("li");
         const label = node("label", undefined, "travel-option");
         const radio = node("input");
         radio.type = "radio";
         radio.name = "travel-place";
+        radio.checked = candidate === ranked[0];
         radio.addEventListener("change", () => {
-          if (radio.checked) { selection = candidate; confirm.disabled = false; }
+          if (radio.checked) select(candidate);
         });
         const body = node("span");
-        const prefix = isCurrent ? "現在地" : "おすすめ";
+        const prefix = candidate.site.id === site.id ? "現在地" : "おすすめ";
         body.append(node("strong", prefix + " · " + siteName(candidate.site)), node("span", local(candidate), "travel-option-meta"));
         const phase = phases[globalThis.SkyConditions.twilight(candidate.sunHeight)];
         const details = [direction(candidate.site, candidate.azimuth), "高度 " + rounded(candidate.altitude), phase,
@@ -213,16 +242,16 @@ globalThis.EventTravel = (() => {
         li.append(label);
         options.append(li);
       }
-      if (here.best) option(here.best, true);
-      for (const candidate of alternatives) option(candidate, false);
+      if (here.best && !ranked.includes(here.best)) option(here.best);
+      for (const candidate of ranked) option(candidate);
       group.append(options);
-      if (!options.childElementCount) group.append(node("p", "条件を満たす地点が見つかりませんでした。"));
-      conditions.append(group, confirm);
+      chooser.append(group);
+      chooser.hidden = false;
+      select(ranked[0]);
     }
 
     function selectClass(next) {
       timeClass = next;
-      if (next === "annual" && kind === "comet") kind = null;
       scroll = 0;
       renderList();
       scrolling.scrollTop = 0;

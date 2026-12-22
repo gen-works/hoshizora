@@ -36,20 +36,31 @@ async function enterEvent(page, id) {
 }
 
 async function pick(page, capture) {
-  await page.click("#travel-choose");
-  const radios = page.getByRole("radio");
-  const radio = radios.first();
-  await radio.waitFor();
-  assert(await page.locator("#travel-confirm").isDisabled());
-  const before = await page.locator("#city").inputValue();
-  await radio.check();
-  assert.equal(await page.locator("#city").inputValue(), before);
-  assert((await radios.count()) <= 4);
+  const confirm = page.locator("#travel-confirm");
+  const chooser = page.locator(".travel-location-menu");
+  await page.locator("#travel-confirm:enabled").waitFor();
+  assert.match(await page.locator(".travel-destination").textContent(), /おすすめ観測地点.*現地.*UTC/);
+  assert.equal(await chooser.getAttribute("open"), null);
   if (capture) {
-    await page.locator("#travel-confirm").scrollIntoViewIfNeeded();
+    await capture("detail");
+    const before = await page.locator("#city").inputValue();
+    const destination = await page.locator(".travel-destination").textContent();
+    await chooser.locator("summary").click();
+    const radios = chooser.getByRole("radio");
+    const selected = chooser.locator("input:checked");
+    assert((await radios.count()) <= 4);
+    assert.equal(await selected.count(), 1);
+    const initialIndex = await selected.evaluate(el => [...el.closest("ul").querySelectorAll("input")].indexOf(el));
+    const unselected = chooser.locator("input:not(:checked)").first();
+    await unselected.check();
+    assert.match(await page.locator(".travel-destination").textContent(), /選択した観測地点/);
+    assert.equal(await page.locator("#city").inputValue(), before);
     await capture("conditions");
+    await radios.nth(initialIndex).check();
+    assert.equal(await page.locator(".travel-destination").textContent(), destination);
+    await chooser.locator("summary").click();
   }
-  await page.click("#travel-confirm");
+  await confirm.click();
   assert(!(await page.isVisible("#observation-panel")));
   assert.equal(await page.locator("#speed").inputValue(), "30");
 }
@@ -70,8 +81,9 @@ async function pick(page, capture) {
       await capture("list");
       await enterEvent(page, "leonids-2001");
       assert.match(await page.locator("#travel-detail").textContent(), /1,000個超/);
-      await capture("detail");
-      await pick(page, capture);
+      assert.equal(await page.locator(".travel-notes").getAttribute("open"), null);
+      await pick(page, output ? capture : undefined);
+      assert(await page.locator("#show-radiants").isChecked());
       assert.equal(await page.locator("#play-label").textContent(), "一時停止");
       assert.match(await page.locator("#trip-caption").textContent(), /2001年/);
       await capture("arrival");
@@ -84,8 +96,8 @@ async function pick(page, capture) {
     const { page, errors, requests } = await setup(browser, 1280, 850);
     await page.click("#panel-travel");
     await enterEvent(page, "ikeya-seki-1965");
-    assert.match(await page.locator("#travel-detail").textContent(), /光度が揃わない/);
-    assert.equal(await page.locator("#travel-choose").count(), 0);
+    assert.match(await page.locator("#travel-detail").textContent(), /光度資料が揃わない/);
+    assert.equal(await page.locator("#travel-confirm").count(), 0);
     await page.getByRole("button", { name: "‹ 一覧へ" }).click();
     await enterEvent(page, "halley-2061");
     assert.match(await page.locator("#travel-detail h3").textContent(), /予測/);
@@ -94,7 +106,9 @@ async function pick(page, capture) {
     assert.match(await page.locator("#trip-caption").textContent(), /2061年/);
 
     await page.click("#panel-travel");
+    await page.getByRole("button", { name: "彗星", exact: true }).click();
     await page.click("#travel-annual");
+    assert(await page.getByRole("button", { name: "彗星", exact: true }).isDisabled());
     assert.equal(await page.locator("#travel-events li").count(), 11);
     for (const year of ["1900", "2100", "1899", "2001"]) {
       await page.fill("#travel-year", year);

@@ -1022,11 +1022,12 @@
   document.addEventListener("visibilitychange", syncAfterReturn);
   window.addEventListener("pageshow", syncAfterReturn);
 
+  const guideState = new Map();
   for (const input of [linesInput, constellationsInput, starsInput, bodiesInput, polesInput, radiantsInput]) {
-    let checked = input.checked;
+    guideState.set(input, input.checked);
     input.addEventListener("change", () => {
-      if (checked === input.checked) return;
-      checked = input.checked;
+      if (guideState.get(input) === input.checked) return;
+      guideState.set(input, input.checked);
       refresh();
       record("guide_toggle");
     });
@@ -1065,8 +1066,13 @@
     activeTrip = { detail, site: candidate.site };
     tripCaption.textContent = detail.title;
     panel.setOpen(false);
-    if (detail.shower) start();
-    else refresh();
+    if (detail.shower) {
+      radiantsInput.checked = true;
+      guideState.set(radiantsInput, true);
+      start();
+    } else {
+      refresh();
+    }
     return true;
   }
 

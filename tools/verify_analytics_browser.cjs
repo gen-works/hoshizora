@@ -243,9 +243,14 @@ async function test(browser, viewport, mobile, query, campaign = {}, preview) {
     await checkIcons(page);
     await Promise.all([hit("astronomy_event_list_open"), openTab("travel")]);
     await page.locator('[data-event="leonids-2001"]').click();
-    await page.click("#travel-choose");
-    await page.getByRole("radio").first().check();
+    const guideHits = () => messages.filter(({ en }) => en === "guide_toggle").length;
+    const beforeJourney = guideHits();
     await Promise.all([hit("astronomy_event_select"), page.click("#travel-confirm")]);
+    assert(await page.locator("#show-radiants").isChecked());
+    assert.equal(guideHits(), beforeJourney);
+    await openTab("guide");
+    await Promise.all([hit("guide_toggle"), page.locator("#show-radiants").uncheck()]);
+    await page.locator("#close-panel").click();
 
     if (preview) {
       await page.evaluate(() => {
@@ -334,7 +339,7 @@ async function test(browser, viewport, mobile, query, campaign = {}, preview) {
     const hits = messages.filter(({ kind }) => kind === "hit");
     assert.deepEqual(hits.map(({ en }) => en).sort(), [
       "page_view", "user_engagement", "speed_change", "date_change", "time_change", "time_change", "location_change",
-      "now_sky_select", "tonight_sky_select", "direction_change", "guide_toggle",
+      "now_sky_select", "tonight_sky_select", "direction_change", "guide_toggle", "guide_toggle",
       "astronomy_event_list_open", "astronomy_event_select",
     ].sort());
     assert(hits.every(({ dl, dr, dt, tid }) => dl === live && dr === safeOrigin && dt === "あの日の星空" && tid === measurement));

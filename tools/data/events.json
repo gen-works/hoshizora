@@ -4,8 +4,8 @@
     "kind": "annual",
     "phenomenon": "meteor",
     "target": "qua",
-    "description": "鋭い極大。極大後にも明るい流星・火球の報告があります。",
-    "highlight": "短い極大の前後で、流星の出方を見比べる。",
+    "description": "年が明けて間もない空に、短い流星のピークが訪れます。",
+    "highlight": "極大の前と後へ移動し、流れ方の変化を見てみましょう。",
     "sources": [
       "imo2027"
     ],
@@ -26,8 +26,8 @@
     "kind": "annual",
     "phenomenon": "meteor",
     "target": "lyr",
-    "description": "極大の幅や出現数に年ごとの差があります。",
-    "highlight": "春の空で、こと座付近から離れるように流れる光を探す。",
+    "description": "春の星座を目印に探せる流星群です。極大の幅や出方には年ごとの差があります。",
+    "highlight": "まずはこと座を探し、そこから離れるように伸びる軌跡を待ってみましょう。",
     "sources": [
       "imo2027"
     ],
@@ -48,8 +48,8 @@
     "kind": "annual",
     "phenomenon": "meteor",
     "target": "eta",
-    "description": "速度が速く、放射点が高くなる南側の地域で見やすくなります。",
-    "highlight": "観測地点を変え、放射点の高さと速い流星の見え方を比べる。",
+    "description": "明け方の空を速く横切る流星群です。南側の地域では放射点が高くなります。",
+    "highlight": "別の地点から空を見上げ、放射点の高さの違いを比べてみましょう。",
     "sources": [
       "imo2027"
     ],
@@ -70,8 +70,8 @@
     "kind": "annual",
     "phenomenon": "meteor",
     "target": "sda",
-    "description": "南天で放射点が高くなります。極大付近で明るい流星が多く見られます。",
-    "highlight": "南の空が開けた地点で、極大付近の明るい流星を探す。",
+    "description": "夏の南天が舞台です。放射点が高くなる場所ほど、見渡せる空が広がります。",
+    "highlight": "極大付近に、南の空へ伸びる明るい流星を探してみましょう。",
     "sources": [
       "imo2027"
     ],
@@ -92,8 +92,8 @@
     "kind": "annual",
     "phenomenon": "meteor",
     "target": "per",
-    "description": "速度が速く、年によって主極大後にも活動が高まります。",
-    "highlight": "ペルセウス座の周囲で、一瞬で伸びる速い光の筋を待つ。",
+    "description": "夏の夜、ペルセウス座の方向から速い流星が広がります。年によっては主極大の後にも活動が高まります。",
+    "highlight": "放射点を見つけたら、視線を少し離して長く伸びる光を待ってみましょう。",
     "sources": [
       "imo2027"
     ],
@@ -114,8 +114,8 @@
     "kind": "annual",
     "phenomenon": "meteor",
     "target": "dra",
-    "description": "速度が遅く、年によって活動が大きく変わります。",
-    "highlight": "10月の北の空で、ゆっくりした軌跡を目で追う。",
+    "description": "10月の北の空に、比較的ゆっくりした軌跡が現れる流星群です。年によって活動が変わります。",
+    "highlight": "速いペルセウス座流星群と、光が空を渡る速さを比べてみましょう。",
     "sources": [
       "imo2027"
     ],
@@ -136,8 +136,8 @@
     "kind": "annual",
     "phenomenon": "meteor",
     "target": "ori",
-    "description": "速度が速く、明るい流星の報告があります。",
-    "highlight": "オリオン座近くの放射点を手がかりに、速い流星を探す。",
+    "description": "オリオン座が見える季節に活動します。比較的速く、明るい流星も報告されています。",
+    "highlight": "オリオン座付近から空の外側へ伸びる、短い光の走りを探しましょう。",
     "sources": [
       "imo2027"
     ],
@@ -158,8 +158,8 @@
     "kind": "annual",
     "phenomenon": "meteor",
     "target": "sta",
-    "description": "速度が遅く、明るい流星が見られます。北群と活動期間が重なります。",
-    "highlight": "おうし座付近でゆっくり流れる光を、活動が重なる北群と見比べる。",
+    "description": "秋のおうし座の方向から、比較的ゆっくりした流星が現れます。北群と活動する時期が重なります。",
+    "highlight": "北群の空にも移動して、放射点の位置を見比べてみましょう。",
     "sources": [
       "imo2027"
     ],
@@ -180,8 +180,8 @@
     "kind": "annual",
     "phenomenon": "meteor",
     "target": "nta",
-    "description": "速度が遅く、11月前半に活動が続きます。",
-    "highlight": "11月前半に日時を少しずつずらし、南群との放射点の違いを確かめる。",
+    "description": "おうし座の北側には、11月前半に活動する流星群があります。軌跡の速さは比較的ゆるやかです。",
+    "highlight": "放射点ガイドを目印に、同じ星座の南群と違う方向の広がりを探しましょう。",
     "sources": [
       "imo2027"
     ],
@@ -202,8 +202,8 @@
     "kind": "annual",
     "phenomenon": "meteor",
     "target": "leo",
-    "description": "速度が速い流星群です。2001年11月19日未明には日本で流星嵐が観測されました。",
-    "highlight": "通常の極大を見たあと、特別なイベントの2001年と見比べる。",
+    "description": "秋のしし座に放射点を持つ、速い流星群です。通常の活動にも極大があります。",
+    "highlight": "通常年を眺めたあと、特別なイベントの2001年と見比べてみましょう。",
     "sources": [
       "imo2027"
     ],
@@ -224,8 +224,8 @@
     "kind": "annual",
     "phenomenon": "meteor",
     "target": "gem",
-    "description": "活発な流星群で、極大後には活動が比較的早く下がります。",
-    "highlight": "極大の前後を行き来し、活動が下がる様子を見比べる。",
+    "description": "冬の星座がそろう頃に活動する、活発な流星群です。極大後は活動が比較的早く下がります。",
+    "highlight": "極大の前後を行き来し、光を待つ間隔がどう変わるか感じてみましょう。",
     "sources": [
       "imo2027"
     ],
@@ -246,8 +246,8 @@
     "kind": "special",
     "phenomenon": "meteor",
     "target": "leo",
-    "description": "2001年、日本で多数のしし座流星群が観測されました。",
-    "highlight": "短い極大と、明るい流星・火球。",
+    "description": "2001年11月、日本で通常年を大きく上回るしし座流星群が観測されました。",
+    "highlight": "主極大の近くに立ち、速い光が次々と空を横切る様子を通常年と比べてみましょう。",
     "sources": [
       "leo2001Japan",
       "naoMajor",
@@ -272,8 +272,8 @@
     "kind": "special",
     "phenomenon": "comet",
     "target": "halley-1910",
-    "description": "地球に近づいた1910年の回帰。",
-    "highlight": "日ごとに空の中を移っていく尾を追う。",
+    "description": "1910年、ハレー彗星が地球へ近づきました。残された軌道データから、その頃の空をたどれます。",
+    "highlight": "日付を少しずらし、尾を連れた彗星が星座の間をどう移るか追ってみましょう。",
     "sources": [
       "horizons"
     ],
@@ -294,8 +294,8 @@
     "kind": "special",
     "phenomenon": "comet",
     "target": "halley-1986",
-    "description": "1986年に回帰したハレー彗星。",
-    "highlight": "北半球と南半球で、見える高さの違いを比べる。",
+    "description": "半世紀以上を経て帰ってきた1986年のハレー彗星です。観測地点を変えると、空の中の高さが変わります。",
+    "highlight": "同じ回帰を北半球と南半球の空から見比べましょう。",
     "sources": [
       "horizons"
     ],
@@ -316,8 +316,8 @@
     "kind": "special",
     "phenomenon": "comet",
     "target": "halley-2061",
-    "description": "軌道計算による2061年の回帰予測。",
-    "highlight": "将来の空を先取りし、過去の回帰と比べる。",
+    "description": "軌道計算から予測した、2061年に再び近づくハレー彗星です。",
+    "highlight": "未来の空を先に訪ね、1910年や1986年の回帰と見比べてみましょう。",
     "sources": [
       "horizons"
     ],
@@ -338,8 +338,8 @@
     "kind": "special",
     "phenomenon": "comet",
     "target": "ikeya-seki-1965",
-    "description": "A核の位置は収録済み。裏付けのある光度が揃わないため描画を保留しています。",
-    "highlight": "近日点通過時には昼間のコロナグラフ観測が記録されています。",
+    "description": "近日点通過時には、太陽のそばを通る姿が昼間のコロナグラフで記録されました。",
+    "highlight": "A核の位置は収録しています。裏付けのある光度資料が揃わないため、今回は解説のみです。",
     "sources": [
       "horizons"
     ],
@@ -360,8 +360,8 @@
     "kind": "special",
     "phenomenon": "comet",
     "target": "hyakutake-1996",
-    "description": "1996年に地球へ接近した彗星。",
-    "highlight": "空の広い範囲に伸びる尾と、日ごとの動き。",
+    "description": "1996年、百武彗星は地球に近づきました。星座をまたぐように伸びる長い尾が見どころです。",
+    "highlight": "尾の先だけでなく頭の位置も目印に、日ごとの動きを追ってみましょう。",
     "sources": [
       "horizons"
     ],
@@ -382,8 +382,8 @@
     "kind": "special",
     "phenomenon": "comet",
     "target": "hale-bopp-1997",
-    "description": "明るい彗星として知られる1997年の回帰。",
-    "highlight": "白っぽいダストの尾と、細いイオンの尾。",
+    "description": "1997年の空を訪ね、白っぽく広がるダストの尾と細いイオンの尾を見比べてみましょう。",
+    "highlight": "収録した眼視光度を手がかりに、時間をずらして見え方の変化を探れます。",
     "sources": [
       "horizons",
       "cobs"
@@ -405,8 +405,8 @@
     "kind": "special",
     "phenomenon": "comet",
     "target": "mcnaught-2007",
-    "description": "2007年に現れた大彗星。",
-    "highlight": "扇状に広がるダストの尾。",
+    "description": "2007年のマックノート彗星は、オーストラリアなど南半球からも観測されました。",
+    "highlight": "日没後の空へ広がる、扇のようなダストの尾を見渡してみましょう。",
     "sources": [
       "horizons",
       "mcnaughtAustralia"
@@ -436,8 +436,8 @@
     "kind": "special",
     "phenomenon": "comet",
     "target": "neowise-2020",
-    "description": "2020年に現れたネオワイズ彗星。",
-    "highlight": "薄明の低い空から夜空へ続く尾。",
+    "description": "2020年の地球の空へ。薄明の低い空を起点に、ネオワイズ彗星の尾を追えます。",
+    "highlight": "空が暗くなる中で、尾がどこまで見通せるか眺めてみましょう。",
     "sources": [
       "horizons",
       "cobs"
@@ -459,8 +459,8 @@
     "kind": "special",
     "phenomenon": "comet",
     "target": "tsuchinshan-atlas-2024",
-    "description": "2024年に現れた紫金山・アトラス彗星。",
-    "highlight": "日没後の低い空に伸びる尾。",
+    "description": "2024年の秋、紫金山・アトラス彗星が現れました。日没後の低い空が探す手がかりです。",
+    "highlight": "薄明の色が変わる時間を進めながら、尾と背景のコントラストを見比べましょう。",
     "sources": [
       "horizons",
       "cobs"

@@ -84,3 +84,20 @@
   pointer-events: none;
 }
 .sky-app .plot:has(#below-horizon:not([hidden])) .trip-caption { top: calc(var(--top) + 107px); }
+.travel-destination:not(:empty) {
+  margin-top: .8rem;
+  padding: .7rem;
+  border: 1px solid #526e89;
+  border-radius: 8px;
+  background: #172b40;
+}
+.travel-destination strong { font-size: .9rem; }
+.travel-location-menu, .travel-notes { margin: .55rem 0; }
+.travel-location-menu > summary, .travel-notes > summary {
+  min-height: 44px;
+  align-content: center;
+  cursor: pointer;
+  color: #abcef1;
+  font-size: .84rem;
+}
+.travel-notes { border-top: 1px solid #344c65; }
