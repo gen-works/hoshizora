@@ -101,3 +101,17 @@
   font-size: .84rem;
 }
 .travel-notes { border-top: 1px solid #344c65; }
+
+.travel-photo { margin: .65rem 0 .8rem; }
+.travel-photo img {
+  display: block;
+  width: 100%;
+  height: min(182px, 32cqh);
+  object-fit: contain;
+  border-radius: 7px;
+  background: #080f19;
+}
+.travel-photo figcaption { margin-top: .35rem; font-size: .73rem; line-height: 1.45; color: #c0d1e4; }
+.travel-photo figcaption > span { display: block; margin-top: .22rem; }
+.travel-meteor-guide { margin-block: .7rem; }
+.travel-meteor-guide > strong { font-size: .84rem; }

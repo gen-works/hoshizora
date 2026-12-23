@@ -168,3 +168,32 @@ for (const change of [
   assert.throws(() => validate(bad));
 }
 console.log("PASS: four offline masters, provenance, missing data and 15 invalid fixtures.");
+
+const photos = read("comet-photos");
+const cometEvents = read("events").filter(event => event.phenomenon === "comet");
+assert.deepEqual(Object.keys(photos).sort(), cometEvents.map(event => event.target).sort());
+assert.deepEqual(photos["halley-2061"], photos["halley-1986"]);
+const files = new Set();
+for (const photo of Object.values(photos)) {
+  for (const field of ["author", "alt", "date", "license"]) nonempty(photo[field]);
+  assert.match(photo.file, /^[a-z0-9-]+\.webp$/);
+  const source = new URL(photo.source);
+  assert.equal(source.origin, "https://commons.wikimedia.org");
+  assert(source.pathname.startsWith("/wiki/File:"));
+  if (photo.licenseUrl) {
+    const license = new URL(photo.licenseUrl);
+    assert.equal(license.origin, "https://creativecommons.org");
+    assert.match(license.pathname, /^\/licenses\/by(?:-sa)?\/[234]\.[05]\/$/);
+  } else {
+    assert.equal(photo.license, "Public Domain");
+  }
+  num(photo.width, 1, 640);
+  num(photo.height, 1, 640);
+  const buffer = fs.readFileSync(path.join(__dirname, "../docs/assets/comet-photos", photo.file));
+  assert.equal(buffer.toString("ascii", 0, 4), "RIFF");
+  assert.equal(buffer.toString("ascii", 8, 12), "WEBP");
+  assert(buffer.length < 115000);
+  files.add(photo.file);
+}
+assert.equal(files.size, cometEvents.length - 1);
+console.log("PASS: comet photo coverage, sources, licenses, WebP format and size.");

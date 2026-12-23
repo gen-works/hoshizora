@@ -7,6 +7,9 @@ for (const file of ["locations", "observation", "sky", "view", "sky-conditions",
   require("../docs/assets/" + file + ".js");
 }
 
+const fs = require("node:fs");
+const ids = ["lyr", "eta", "per", "gem", "leo", "leonids-2001"];
+const scenesPath = process.argv[2] === "--scenes" ? process.argv[3] : undefined;
 const duration = 120;
 const seeds = Array.from({ length: 12 }, (_, index) => index + 1);
 const frameRate = 30;
@@ -68,10 +71,15 @@ function sample(timeline, camera, speed, seed) {
   return { born: born.size, visible: visible.size, first, firstMinute };
 }
 
+const scenes = scenesPath && fs.existsSync(scenesPath)
+  ? JSON.parse(fs.readFileSync(scenesPath, "utf8"))
+  : Object.fromEntries(ids.map(id => [id, bestObservation(id)]));
+if (scenesPath && !fs.existsSync(scenesPath)) fs.writeFileSync(scenesPath, JSON.stringify(scenes, null, 2));
+
 console.log("390×844 CSS px; 30 Hz; 12 seeds; 120 s wall time; both rates use the same candidate and view.");
 console.log("A visible trail needs ≥7 px, alpha ≥0.35 and a midpoint above the maximum terrain ridge.");
-for (const id of ["lyr", "per", "gem", "leo", "leonids-2001"]) {
-  const candidate = bestObservation(id);
+for (const id of ids) {
+  const candidate = scenes[id];
   const { site, instant, azimuth, aimAltitude } = candidate;
   const observer = NightSky.createObserver(site.latitude, site.longitude);
   const camera = SkyView.camera(SkyView.orientation(azimuth, aimAltitude), 390, 844);

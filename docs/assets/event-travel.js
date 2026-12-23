@@ -1,7 +1,7 @@
 "use strict";
 
 globalThis.EventTravel = (() => {
-  const { events, sources } = globalThis.AstronomyEventCatalog;
+  const { events, sources, cometPhotos } = globalThis.AstronomyEventCatalog;
   const calculate = globalThis.EventObservations;
   const observation = globalThis.Observation;
   const jp = globalThis.HoshizoraJapanese;
@@ -43,6 +43,45 @@ globalThis.EventTravel = (() => {
     if (detail.comet.predicted) return "予測・JPL Horizons";
     return detail.comet.photometry === "observed" ? "眼視光度の実測・COBS" : "標準近似・JPLモデル光度";
   }
+  function photoFigure(photo, predicted) {
+    const figure = node("figure", undefined, "travel-photo");
+    const image = node("img");
+    image.alt = photo.alt;
+    image.width = photo.width;
+    image.height = photo.height;
+    image.decoding = "async";
+    image.loading = "lazy";
+    image.src = "assets/comet-photos/" + photo.file;
+    const caption = node("figcaption");
+    if (predicted) caption.append(node("strong", "1986年の回帰時の写真。2061年の姿は予測です。 "));
+    const credit = node("a", photo.author);
+    credit.href = photo.source;
+    credit.rel = "noreferrer";
+    const license = node("a", photo.license);
+    license.href = photo.licenseUrl ?? photo.source;
+    license.rel = "noreferrer";
+    caption.append(photo.date, " · ", photo.location ?? "撮影地未確認", " · ", credit, " · ", license,
+      node("span", (photo.note ?? "観測写真です。") +
+        " 肉眼や鑑賞用の描画とは見え方が異なります。配信用に縮小・WebP化。"));
+    figure.append(image, caption);
+    return figure;
+  }
+
+  function meteorOverview(d) {
+    const group = node("div", undefined, "travel-meteor-guide");
+    const { shower, storm } = d;
+    const hourly = storm
+      ? `日本の極大付近の観測記録 · 1時間あたり${storm.hr.toLocaleString("ja-JP")}個超（HR）`
+      : `標準極大 · 1時間あたり約${shower.zhr}個（ZHR）`;
+    const fireballs = storm?.fireballs ? "日本の主極大では火球も報告されています。"
+      : shower.fireballs ? "極大後にも明るい流星・火球の報告があります。" : "";
+    const meaning = storm ? "HRは当時の観測記録です。通常年のしし座流星群は標準ZHR約" + shower.zhr + "個です。"
+      : "ZHRは空が十分暗く、放射点が天頂にある理想条件での目安です。";
+    group.append(node("strong", hourly), node("p", `流星の速さは約${shower.speedKmS} km/s。${fireballs}`),
+      node("p", meaning + " 画面内の出現数は鑑賞用の演出で、視野や空の明るさなどで変わります。"));
+    return group;
+  }
+
   function create({ current, travel, record }) {
     const get = id => document.getElementById(id);
     const list = get("travel-list"), detailPane = get("travel-detail");
@@ -114,6 +153,7 @@ globalThis.EventTravel = (() => {
         fact("観測記録", "日本では1時間に1,000個超の報告。主極大は2001年11月19日 03:25ごろ（日本時間）。");
       } else if (d.shower) {
         fact("標準極大・活動量", date(d.peak) + "ごろ（UTC） · 標準ZHR " + d.shower.zhr + " · 速度 " + d.shower.speedKmS + " km/s");
+        fact("観測資料にある特徴", d.shower.features);
         fact("標準ZHR", "理想的な空で放射点が天頂にあるときの、1時間あたりの指標です。");
       } else if (!d.event.hold) {
         const observed = d.comet.photometry === "observed";
@@ -159,8 +199,10 @@ globalThis.EventTravel = (() => {
       });
       const observing = node("section");
       observing.setAttribute("aria-label", "観測条件");
-      detailPane.replaceChildren(back, heading, node("p", range(d)), node("p", d.event.description),
-        node("p", d.event.highlight), observing, notes);
+      const photo = d.comet && cometPhotos[d.event.target];
+      const intro = photo ? [photoFigure(photo, d.comet.predicted)] : [node("p", range(d))];
+      detailPane.replaceChildren(back, heading, ...intro, node("p", d.event.description),
+        node("p", d.event.highlight), ...(d.shower ? [meteorOverview(d)] : []), observing, notes);
       screen(detailPane);
       if (d.event.hold) {
         observing.append(node("p", "光度資料が揃うまで、星空への移動はできません。"));

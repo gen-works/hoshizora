@@ -87,6 +87,11 @@ globalThis.EventObservations = (() => {
       let score, elongation;
       if (shower) {
         score = target.rate * heightFactor * clamp((-sunHeight - 8) / 10) * (1 - 0.7 * moon);
+        if (!storm) {
+          // Prefer an ordinary shower's dark viewing window that lasts into playback.
+          const laterSun = globalThis.SkyConditions.sunHeight(instant + 90 * minute, observer);
+          score *= 0.65 + 0.35 * clamp((-laterSun - 6) / 12);
+        }
       } else {
         const visible = globalThis.SkyComets.visibility(vector, sun, light, target.magnitude);
         if (visible < 0.018) return;

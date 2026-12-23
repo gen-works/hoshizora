@@ -8,7 +8,10 @@ const screens = [
   ["pc", 1280, 850], ["ipad-portrait", 820, 1180], ["ipad-landscape", 1180, 820],
   ["phone-portrait", 390, 844], ["phone-landscape", 844, 390],
 ];
-const root = pathToFileURL(path.join(__dirname, "../docs/index.html")).href;
+const localURL = process.env.HOSHIZORA_TEST_URL;
+const root = localURL ?? pathToFileURL(path.join(__dirname, "../docs/index.html")).href;
+const origin = localURL && new URL(localURL).origin;
+if (origin && !/^http:\/\/127\.0\.0\.1:\d+$/.test(origin)) throw Error("Expected a loopback test server.");
 const output = process.argv[2];
 const onlyScreen = process.argv[3];
 if (onlyScreen && !screens.some(([name]) => name === onlyScreen)) throw Error("Unknown viewport.");
@@ -16,9 +19,16 @@ if (output) fs.mkdirSync(output, { recursive: true });
 
 async function setup(browser, width, height) {
   const page = await browser.newPage({ viewport: { width, height }, hasTouch: width === 390 || width === 844 });
-  const errors = [], requests = [];
+  const errors = [], requests = [], photos = [];
+  page.on("request", request => {
+    if (new URL(request.url()).pathname.includes("/assets/comet-photos/")) photos.push(request.url());
+  });
   page.on("pageerror", error => errors.push(error.message));
-  await page.route(/^https?:/, route => { requests.push(route.request().url()); return route.abort(); });
+  await page.route(/^https?:/, route => {
+    if (new URL(route.request().url()).origin === origin) return route.continue();
+    requests.push(route.request().url());
+    return route.abort();
+  });
   await page.addInitScript(openedAt => {
     Object.defineProperty(performance, "timeOrigin", { value: openedAt });
     Date.now = () => openedAt;
@@ -27,12 +37,20 @@ async function setup(browser, width, height) {
   await page.locator("#toggle-play:enabled").waitFor();
   await page.evaluate(() => document.fonts.ready);
   await page.selectOption("#speed", "30");
-  return { page, errors, requests };
+  return { page, errors, requests, photos };
 }
 
 async function enterEvent(page, id) {
   if (!(await page.isVisible("#travel-list"))) await page.click("#panel-travel");
   await page.locator(`[data-event="${id}"]`).click();
+}
+
+async function verifyPhoto(page) {
+  const figure = page.locator("#travel-detail figure");
+  await figure.locator("img").scrollIntoViewIfNeeded();
+  await page.waitForFunction(() => document.querySelector("#travel-detail figure img")?.naturalWidth > 0);
+  assert.match(await figure.textContent(), /肉眼.*鑑賞用/);
+  assert.match(await figure.locator("img").getAttribute("src"), /^assets\/comet-photos\/.+\.webp$/);
 }
 
 async function pick(page, capture) {
@@ -70,7 +88,7 @@ async function pick(page, capture) {
   try {
     for (const [name, width, height] of screens) {
       if (onlyScreen && name !== onlyScreen) continue;
-      const { page, errors, requests } = await setup(browser, width, height);
+      const { page, errors, requests, photos } = await setup(browser, width, height);
       const capture = state => output && page.screenshot({ path: path.join(output, name + "-" + state + ".png") });
       await page.click("#panel-travel");
       assert.equal(await page.locator("#settings-title").textContent(), "時間を旅する");
@@ -79,6 +97,7 @@ async function pick(page, capture) {
       if (width < height) assert(panel.height >= height * 0.60 && panel.height <= height * 0.75);
       else assert(panel.width >= 360 && panel.width <= 420);
       await capture("list");
+      assert.deepEqual(photos, []);
       await enterEvent(page, "leonids-2001");
       assert.match(await page.locator("#travel-detail").textContent(), /1,000個超/);
       assert.equal(await page.locator(".travel-notes").getAttribute("open"), null);
@@ -87,6 +106,25 @@ async function pick(page, capture) {
       assert.equal(await page.locator("#play-label").textContent(), "一時停止");
       assert.match(await page.locator("#trip-caption").textContent(), /2001年/);
       await capture("arrival");
+      assert.deepEqual(photos, []);
+      await enterEvent(page, "hale-bopp-1997");
+      await verifyPhoto(page);
+      if (origin) {
+        assert.equal(photos.length, 1);
+        const photoMs = await page.evaluate(() => {
+          const url = document.querySelector("#travel-detail figure img").currentSrc;
+          return performance.getEntriesByName(url).at(-1)?.duration;
+        });
+        assert(Number.isFinite(photoMs));
+        console.log(name, "single image transfer:", photoMs.toFixed(1), "ms (loopback)");
+      }
+      await capture("comet-photo");
+      const confirm = page.locator("#travel-confirm:enabled");
+      await confirm.scrollIntoViewIfNeeded();
+      const button = await confirm.boundingBox();
+      assert(button.y >= panel.y && button.y + button.height <= panel.y + panel.height);
+      await capture("comet-action");
+      await pick(page);
       assert.deepEqual(requests, []);
       assert.deepEqual(errors, []);
       console.log("PASS:", name, "listing, detail, explicit observer choice and meteor arrival");
@@ -98,9 +136,11 @@ async function pick(page, capture) {
     await enterEvent(page, "ikeya-seki-1965");
     assert.match(await page.locator("#travel-detail").textContent(), /光度資料が揃わない/);
     assert.equal(await page.locator("#travel-confirm").count(), 0);
+    await verifyPhoto(page);
     await page.getByRole("button", { name: "‹ 一覧へ" }).click();
     await enterEvent(page, "halley-2061");
     assert.match(await page.locator("#travel-detail h3").textContent(), /予測/);
+    assert.match(await page.locator("#travel-detail figcaption").textContent(), /1986年.*2061年/);
     await pick(page);
     assert.equal(await page.locator("#play-label").textContent(), "再生");
     assert.match(await page.locator("#trip-caption").textContent(), /2061年/);
@@ -130,6 +170,9 @@ async function pick(page, capture) {
       if (!(await page.isVisible("#travel-list"))) await page.click("#panel-travel");
       await page.click("#travel-" + kind);
       await enterEvent(page, id);
+      if (phenomenon === "comet") await verifyPhoto(page);
+      else assert.match(await page.locator(".travel-meteor-guide").textContent(),
+        /1時間あたり.*個.*(?:ZHR|HR).*km\/s.*鑑賞用/);
       await pick(page);
       assert.equal(await page.locator("#play-label").textContent(), phenomenon === "meteor" ? "一時停止" : "再生");
       assert(await page.isVisible("#trip-caption"), id);

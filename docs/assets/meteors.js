@@ -197,9 +197,12 @@ globalThis.HoshizoraMeteors = (() => {
       const candidates = [{ shower: sporadic, rate: 5 }];
       let hourly = 5;
       for (const source of active) {
-        // Boost the display, not the source activity. Blend the additional
-        // storm emphasis in and out as the historical activity changes.
-        const displayGain = 1.8 + (source.special ? smooth((source.rate - 80) / 500) : 0);
+        // Lift active ordinary showers most at middling rates. Preserve the
+        // quieter showers and the historical storm's separate display curve.
+        const displayGain = source.special
+          ? 1.8 + smooth((source.rate - 80) / 500)
+          : 1.8 + 0.85 * smooth((source.shower.zhr - 12) / 40) *
+            (1 - 0.9 * smooth((source.rate - 55) / 85));
         const rate = source.rate * displayGain * Math.max(0, source.radiant.z);
         if (rate > 0) {
           hourly += rate;
