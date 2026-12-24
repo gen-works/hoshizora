@@ -37,6 +37,7 @@ async function setup(browser, width, height) {
   await page.locator("#toggle-play:enabled").waitFor();
   await page.evaluate(() => document.fonts.ready);
   await page.selectOption("#speed", "30");
+  await page.click("#toggle-play");
   return { page, errors, requests, photos };
 }
 
@@ -46,11 +47,11 @@ async function enterEvent(page, id) {
 }
 
 async function verifyPhoto(page) {
-  const figure = page.locator("#travel-detail figure");
-  await figure.locator("img").scrollIntoViewIfNeeded();
+  const figure = page.locator("#travel-detail .travel-photo");
+  await figure.locator(".travel-photo-open img").scrollIntoViewIfNeeded();
   await page.waitForFunction(() => document.querySelector("#travel-detail figure img")?.naturalWidth > 0);
   assert.match(await figure.textContent(), /肉眼.*鑑賞用/);
-  assert.match(await figure.locator("img").getAttribute("src"), /^assets\/comet-photos\/.+\.webp$/);
+  assert.match(await figure.locator(".travel-photo-open img").getAttribute("src"), /^assets\/comet-photos\/.+\.webp$/);
 }
 
 async function pick(page, capture) {
@@ -105,6 +106,7 @@ async function pick(page, capture) {
       assert(await page.locator("#show-radiants").isChecked());
       assert.equal(await page.locator("#play-label").textContent(), "一時停止");
       assert.match(await page.locator("#trip-caption").textContent(), /2001年/);
+      await page.click("#toggle-play");
       await capture("arrival");
       assert.deepEqual(photos, []);
       await enterEvent(page, "hale-bopp-1997");
@@ -119,6 +121,28 @@ async function pick(page, capture) {
         console.log(name, "single image transfer:", photoMs.toFixed(1), "ms (loopback)");
       }
       await capture("comet-photo");
+      const enlarge = page.getByRole("button", { name: "観測写真を拡大する" });
+      if (width === 390 || width === 844) await enlarge.tap();
+      else await enlarge.click();
+      const dialog = page.getByRole("dialog", { name: "彗星の観測写真" });
+      await dialog.waitFor();
+      const expanded = await dialog.locator("img").evaluate(image => {
+        const bounds = image.getBoundingClientRect();
+        return {
+          aspect: bounds.width / bounds.height,
+          originalAspect: image.naturalWidth / image.naturalHeight,
+          width: bounds.width,
+          filled: image.complete && image.naturalWidth > 0,
+        };
+      });
+      assert(expanded.filled && expanded.width > 100);
+      assert(Math.abs(expanded.aspect - expanded.originalAspect) < 0.01);
+      await capture("comet-zoom");
+      if (name === "pc") await page.keyboard.press("Escape");
+      else await dialog.getByRole("button", { name: "写真を閉じる" }).click();
+      await dialog.waitFor({ state: "hidden" });
+      await page.waitForFunction(() => document.activeElement?.classList.contains("travel-photo-open"));
+      if (origin) assert.equal(photos.length, 1);
       const confirm = page.locator("#travel-confirm:enabled");
       await confirm.scrollIntoViewIfNeeded();
       const button = await confirm.boundingBox();
@@ -140,7 +164,7 @@ async function pick(page, capture) {
     await page.getByRole("button", { name: "‹ 一覧へ" }).click();
     await enterEvent(page, "halley-2061");
     assert.match(await page.locator("#travel-detail h3").textContent(), /予測/);
-    assert.match(await page.locator("#travel-detail figcaption").textContent(), /1986年.*2061年/);
+    assert.match(await page.locator("#travel-detail .travel-photo > figcaption").textContent(), /1986年.*2061年/);
     await pick(page);
     assert.equal(await page.locator("#play-label").textContent(), "再生");
     assert.match(await page.locator("#trip-caption").textContent(), /2061年/);
@@ -171,8 +195,11 @@ async function pick(page, capture) {
       await page.click("#travel-" + kind);
       await enterEvent(page, id);
       if (phenomenon === "comet") await verifyPhoto(page);
-      else assert.match(await page.locator(".travel-meteor-guide").textContent(),
-        /1時間あたり.*個.*(?:ZHR|HR).*km\/s.*鑑賞用/);
+      else {
+        const guide = await page.locator(".travel-meteor-guide").textContent();
+        assert.match(guide, /1時間あたり.*個.*(?:ZHR|HR).*km\/s/);
+        assert.match(guide, /120倍速で実時間1分あたり平均約.*年・地点/);
+      }
       await pick(page);
       assert.equal(await page.locator("#play-label").textContent(), phenomenon === "meteor" ? "一時停止" : "再生");
       assert(await page.isVisible("#trip-caption"), id);

@@ -1,7 +1,7 @@
 "use strict";
 
 globalThis.EventTravel = (() => {
-  const { events, sources, cometPhotos } = globalThis.AstronomyEventCatalog;
+  const { events, sources, cometPhotos, meteorViewing } = globalThis.AstronomyEventCatalog;
   const calculate = globalThis.EventObservations;
   const observation = globalThis.Observation;
   const jp = globalThis.HoshizoraJapanese;
@@ -63,7 +63,29 @@ globalThis.EventTravel = (() => {
     caption.append(photo.date, " · ", photo.location ?? "撮影地未確認", " · ", credit, " · ", license,
       node("span", (photo.note ?? "観測写真です。") +
         " 肉眼や鑑賞用の描画とは見え方が異なります。配信用に縮小・WebP化。"));
-    figure.append(image, caption);
+    const zoomLabel = node("span", "写真を拡大");
+    const dialog = node("dialog", undefined, "travel-photo-dialog");
+    dialog.setAttribute("aria-label", "彗星の観測写真");
+    const close = button("写真を閉じる", () => dialog.close());
+    close.autofocus = true;
+    const expanded = node("figure");
+    expanded.append(caption.cloneNode(true));
+    const enlarge = button(undefined, () => {
+      dialog.showModal();
+      expanded.prepend(image);
+    }, "travel-photo-open");
+    enlarge.setAttribute("aria-label", "観測写真を拡大する");
+    enlarge.setAttribute("aria-haspopup", "dialog");
+    enlarge.append(image, zoomLabel);
+    dialog.append(close, expanded);
+    dialog.addEventListener("keydown", event => {
+      if (event.key === "Escape") event.stopPropagation();
+    });
+    dialog.addEventListener("close", () => {
+      enlarge.prepend(image);
+      enlarge.focus({ preventScroll: true });
+    });
+    figure.append(enlarge, caption, dialog);
     return figure;
   }
 
@@ -79,6 +101,11 @@ globalThis.EventTravel = (() => {
       : "ZHRは空が十分暗く、放射点が天頂にある理想条件での目安です。";
     group.append(node("strong", hourly), node("p", `流星の速さは約${shower.speedKmS} km/s。${fireballs}`),
       node("p", meaning + " 画面内の出現数は鑑賞用の演出で、視野や空の明るさなどで変わります。"));
+    const { count, site } = meteorViewing.results[d.event.eventId];
+    const viewingYear = storm ? "2001年" : meteorViewing.year + "年";
+    const amount = count.toLocaleString("ja-JP", { maximumFractionDigits: 1 });
+    group.append(node("strong", `鑑賞用の目安 · 120倍速で実時間1分あたり平均約${amount}個`, "travel-viewing-amount"),
+      node("p", `${viewingYear}のおすすめ条件（${siteName(observation.locations[site])}）をスマートフォン相当の画面で${meteorViewing.trials}回再現した参考値です。年・地点・空の明るさ・視野や出現間隔によって変わり、見えないこともあります。`));
     return group;
   }
 

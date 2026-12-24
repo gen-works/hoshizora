@@ -6,6 +6,11 @@ globalThis.HoshizoraMeteors = (() => {
   const day = 86400000;
   const samplePeriod = 30000;
   const maxTrails = 3;
+  // Display-only multipliers at 120×, calibrated on the measured event views.
+  const fastPlaybackScale = {
+    qua: 1.8, lyr: 1.1, eta: 3.2, sda: 2.5, per: 1,
+    dra: 3.2, ori: 1.85, sta: 1.9, nta: 2.7, leo: 1.1, gem: 0.96,
+  };
   const sporadic = { speedKmS: 37, populationIndex: 2.7 };
   const clamp = (x, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, x));
   const smooth = x => {
@@ -174,7 +179,7 @@ globalThis.HoshizoraMeteors = (() => {
 
         const fireball = (source.special?.fireballs ?? source.shower.fireballs) && random() < 0.035;
         const brightness = (storm ? 0.75 : 0.58) + 0.20 * random() ** (source.shower.populationIndex - 1);
-        trails.push({ now, duration, path, brightness, fireball });
+        trails.push({ now, duration, path, brightness, fireball, showerId: source.shower.showerId });
         return;
       }
     }
@@ -196,6 +201,7 @@ globalThis.HoshizoraMeteors = (() => {
 
       const candidates = [{ shower: sporadic, rate: 5 }];
       let hourly = 5;
+      const blendScale = active.some(source => source.special) ? 0 : smooth((speed - 30) / 90);
       for (const source of active) {
         // Lift active ordinary showers most at middling rates. Preserve the
         // quieter showers and the historical storm's separate display curve.
@@ -203,7 +209,8 @@ globalThis.HoshizoraMeteors = (() => {
           ? 1.8 + smooth((source.rate - 80) / 500)
           : 1.8 + 0.85 * smooth((source.shower.zhr - 12) / 40) *
             (1 - 0.9 * smooth((source.rate - 55) / 85));
-        const rate = source.rate * displayGain * Math.max(0, source.radiant.z);
+        const scale = fastPlaybackScale[source.shower.showerId] ?? 1;
+        const rate = source.rate * displayGain * (1 + (scale - 1) * blendScale) * Math.max(0, source.radiant.z);
         if (rate > 0) {
           hourly += rate;
           candidates.push({ ...source, rate });

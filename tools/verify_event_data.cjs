@@ -197,3 +197,19 @@ for (const photo of Object.values(photos)) {
 }
 assert.equal(files.size, cometEvents.length - 1);
 console.log("PASS: comet photo coverage, sources, licenses, WebP format and size.");
+
+const viewing = read("meteor-viewing-sample");
+const meteorEvents = read("events").filter(event => event.phenomenon === "meteor");
+assert.deepEqual(Object.keys(viewing.results).sort(), [...meteorEvents.map(event => event.eventId), "sporadic"].sort());
+num(viewing.trials, 100, 1000);
+const showers = read("showers");
+for (const event of meteorEvents.filter(event => event.kind === "annual")) {
+  const result = viewing.results[event.eventId];
+  const { zhr } = showers.find(group => group.showerId === event.target);
+  assert(Object.hasOwn(Observation.locations, result.site));
+  instant(result.utc);
+  const range = zhr >= 80 ? [8, 15] : zhr >= 20 ? [3, 6] : [1, 3];
+  num(result.count, ...range);
+  num(result.zero, 0, viewing.trials);
+}
+console.log("PASS: measured 120× viewing estimates for all showers and the storm.");

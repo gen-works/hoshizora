@@ -61,15 +61,15 @@
   },
   "mcnaught-2007": {
     "file": "mcnaught-2007.webp",
-    "width": 436,
-    "height": 640,
-    "alt": "低い空に明るい頭部があり、淡い尾が上へ扇状に広がる。",
-    "author": "Golden Wattle",
-    "source": "https://commons.wikimedia.org/wiki/File:2007_01_21_Comet_McNaught_Canberra_Red_Hill.jpg",
-    "license": "CC BY-SA 2.5",
-    "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.5/",
-    "date": "2007年1月21日",
-    "location": "オーストラリア・キャンベラ、レッドヒル"
+    "width": 640,
+    "height": 427,
+    "alt": "夕空でマックノート彗星の尾が、筋を描きながら扇状に広がる。",
+    "author": "Sjbmgrtl",
+    "source": "https://commons.wikimedia.org/wiki/File:Sat_comet_WEB.jpg",
+    "license": "Public Domain",
+    "licenseUrl": null,
+    "date": "2007年1月20日",
+    "location": "オーストラリア西部・ローラーズ金鉱"
   },
   "neowise-2020": {
     "file": "neowise-2020.webp",
@@ -86,16 +86,15 @@
   },
   "tsuchinshan-atlas-2024": {
     "file": "tsuchinshan-atlas-2024.webp",
-    "width": 427,
-    "height": 640,
-    "alt": "木々の上の夕空に淡い尾が伸びる。空と地上を合成した写真。",
-    "author": "Jim Vajda",
-    "source": "https://commons.wikimedia.org/wiki/File:Comet_Tsuchinshan%E2%80%93ATLAS_over_Ohio_(Composite).jpg",
-    "license": "CC BY 2.0",
-    "licenseUrl": "https://creativecommons.org/licenses/by/2.0/",
-    "date": "2024年10月17日 20:15（出典記載）",
-    "location": "アメリカ・オハイオ州",
-    "note": "空と地上を別々に撮影した合成写真です。"
+    "width": 640,
+    "height": 427,
+    "alt": "温泉地の上に天の川と、紫金山・アトラス彗星の長い尾が見える。",
+    "author": "NPS / Jacob W. Frank",
+    "source": "https://commons.wikimedia.org/wiki/File:Comet_C2023_A3_Tsuchinshan-ATLAS_and_Milky_Way_over_Canary_Hot_Springs.jpg",
+    "license": "Public Domain",
+    "licenseUrl": null,
+    "date": "2024年10月20日 20:16（出典記載）",
+    "location": "アメリカ・イエローストーン国立公園、カナリーホットスプリングス"
   },
   "halley-2061": {
     "file": "halley-1986.webp",

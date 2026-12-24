@@ -8,10 +8,13 @@ for (const file of ["locations", "observation", "sky", "view", "sky-conditions",
 }
 
 const fs = require("node:fs");
-const ids = ["lyr", "eta", "per", "gem", "leo", "leonids-2001"];
+const events = AstronomyEventCatalog.events.filter(event => event.phenomenon === "meteor");
+const ids = events.map(event => event.eventId).concat("sporadic");
+const json = process.argv.includes("--json");
+const year = 2026;
 const scenesPath = process.argv[2] === "--scenes" ? process.argv[3] : undefined;
-const duration = 120;
-const seeds = Array.from({ length: 12 }, (_, index) => index + 1);
+const duration = 60;
+const seeds = Array.from({ length: 128 }, (_, index) => index + 1);
 const frameRate = 30;
 const ridgeTop = Math.max(...Array.from({ length: 360 }, (_, azimuth) => SkyTerrain.ridgeAltitude(azimuth)));
 const bodiesAt = SolarSystem.create();
@@ -25,18 +28,19 @@ function randomFrom(seed) {
 }
 
 function bestObservation(id) {
-  const event = AstronomyEventCatalog.events.find(item => item.eventId === id);
-  const detail = EventObservations.describe(event, 2026);
+  if (id === "sporadic") return {
+    site: Observation.locations.tokyo, instant: Date.parse("2026-02-14T13:00:00Z"), azimuth: 180, aimAltitude: 45,
+  };
+  const event = events.find(item => item.eventId === id);
+  const detail = EventObservations.describe(event, year);
   return Object.values(Observation.locations).map(site => EventObservations.forSite(detail, site).best)
     .filter(Boolean).sort((a, b) => b.score - a.score)[0];
 }
 
-function sample(timeline, camera, speed, seed) {
+function sample(timeline, camera, speed, seed, target) {
   const meteor = HoshizoraMeteors.create(Astronomy, HoshizoraMeteorCatalog, randomFrom(seed));
-  const born = new Set();
   const visible = new Set();
-  let first = null;
-  let firstMinute = 0;
+  const times = [];
   let strokes;
   let eligible;
   const context = {
@@ -55,20 +59,18 @@ function sample(timeline, camera, speed, seed) {
     const frameTrails = trails.slice();
     // Use the production screen clipping and alpha even when a birth is off-screen or still fading in.
     for (const trail of frameTrails) {
-      born.add(trail);
-      if (visible.has(trail)) continue;
+      if (visible.has(trail) || trail.showerId !== target) continue;
       trails.splice(0, trails.length, trail);
       strokes = 0;
       meteor.paint(context, camera, tick);
       if (strokes) {
         visible.add(trail);
-        first ??= tick / 1000;
-        if (tick <= 60000) firstMinute++;
+        times.push(tick / 1000);
       }
     }
     trails.splice(0, trails.length, ...frameTrails);
   }
-  return { born: born.size, visible: visible.size, first, firstMinute };
+  return times;
 }
 
 const scenes = scenesPath && fs.existsSync(scenesPath)
@@ -76,27 +78,42 @@ const scenes = scenesPath && fs.existsSync(scenesPath)
   : Object.fromEntries(ids.map(id => [id, bestObservation(id)]));
 if (scenesPath && !fs.existsSync(scenesPath)) fs.writeFileSync(scenesPath, JSON.stringify(scenes, null, 2));
 
-console.log("390×844 CSS px; 30 Hz; 12 seeds; 120 s wall time; both rates use the same candidate and view.");
-console.log("A visible trail needs ≥7 px, alpha ≥0.35 and a midpoint above the maximum terrain ridge.");
+function median(values) {
+  const sorted = [...values].sort((a, b) => a - b);
+  if (!sorted.length) return null;
+  const center = Math.floor(sorted.length / 2);
+  const value = sorted.length % 2 ? sorted[center] : (sorted[center - 1] + sorted[center]) / 2;
+  return Number.isFinite(value) ? Math.round(value * 10) / 10 : null;
+}
+
+const results = {};
 for (const id of ids) {
-  const candidate = scenes[id];
-  const { site, instant, azimuth, aimAltitude } = candidate;
+  const { site, instant, azimuth, aimAltitude } = scenes[id];
   const observer = NightSky.createObserver(site.latitude, site.longitude);
   const camera = SkyView.camera(SkyView.orientation(azimuth, aimAltitude), 390, 844);
   const sky = HoshizoraMeteors.create(Astronomy);
-  console.log(id, site.id, new Date(instant).toISOString());
-  for (const speed of [60, 120]) {
-    const timeline = Array.from({ length: frameRate * duration + 1 }, (_, frame) => {
-      const tick = frame * 1000 / frameRate;
-      const at = instant + tick * speed;
-      const [sun, moon] = bodiesAt(at, observer);
-      const light = moon.altitude > 0 && sun.altitude < 0 ? Atmosphere.moonlight(sun.altitude, moon) : null;
-      return { tick, sun, light, active: sky.skyAt(at, observer) };
-    });
-    const runs = seeds.map(seed => sample(timeline, camera, speed, seed));
-    const mean = field => (runs.reduce((sum, run) => sum + run[field], 0) / runs.length).toFixed(1);
-    const waits = runs.map(run => run.first ?? Infinity).sort((a, b) => a - b);
-    const median = (waits[waits.length / 2 - 1] + waits[waits.length / 2]) / 2;
-    console.log(`  ${speed}×  births ${mean("born")}  visible ${mean("visible")} (first minute ${mean("firstMinute")})  median wait ${Number.isFinite(median) ? median.toFixed(1) : ">120"} s  no visible ${waits.filter(wait => !Number.isFinite(wait)).length}/${runs.length}  Sun ${timeline[0].sun.altitude.toFixed(1)}→${timeline.at(-1).sun.altitude.toFixed(1)}°`);
-  }
+  const speed = 120;
+  const target = events.find(event => event.eventId === id)?.target;
+  const timeline = Array.from({ length: frameRate * duration + 1 }, (_, frame) => {
+    const tick = frame * 1000 / frameRate;
+    const at = instant + tick * speed;
+    const [sun, moon] = bodiesAt(at, observer);
+    const light = moon.altitude > 0 && sun.altitude < 0 ? Atmosphere.moonlight(sun.altitude, moon) : null;
+    return { tick, sun, light, active: id === "sporadic" ? [] : sky.skyAt(at, observer) };
+  });
+  const runs = seeds.map(seed => sample(timeline, camera, speed, seed, target));
+  const total = runs.reduce((sum, run) => sum + run.length, 0);
+  results[id] = {
+    site: site.id, utc: new Date(instant).toISOString(), count: Math.round(100 * total / runs.length) / 100,
+    first: median(runs.map(run => run[0] ?? Infinity)),
+    gap: median(runs.flatMap(run => run.slice(1).map((tick, index) => tick - run[index]))),
+    zero: runs.filter(run => !run.length).length,
+  };
+}
+if (json) console.log(JSON.stringify({ year, trials: seeds.length, results }, null, 2));
+else {
+  console.log("390×844 CSS px; 30 Hz; 128 seeds; 60 s wall time; 120×.");
+  console.log("Visible target-source trail: ≥7 px, alpha ≥0.35, midpoint above the maximum ridge.");
+  console.log("First/gap in seconds. Null first = censored beyond 60 s; null gap = no consecutive pair.");
+  console.table(results);
 }
