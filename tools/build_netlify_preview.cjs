@@ -72,8 +72,15 @@ const previewStyle = `
   #meteor-review .meteor-reduced-motion { display:block; }
 }
 #preview-controls[hidden] { display:none; }
-@container sky-layout (max-width: 390px) {
+@container sky-layout (max-width: 420px) {
   .sky-app .controls:has(#panel-review) { width: 100%; gap: 2px; }
+  .sky-app .controls:has(#panel-review) .speed-control { position: relative; }
+  .sky-app .controls:has(#panel-review) .speed-control::after {
+    content: ""; position: absolute; right: 4px; top: calc(50% - 2px);
+    width: 4px; height: 4px; border: solid currentColor; border-width: 0 1px 1px 0;
+    transform: rotate(45deg); pointer-events: none;
+  }
+  .sky-app .controls:has(#panel-review) #speed { appearance: none; width: 49px; padding-inline: 2px 10px; font-size: .68rem; }
   .sky-app .observation-nav:has(#panel-review) button { flex: 1 0 44px; padding-inline: 0; font-size: .65rem; }
 }
 .development-preview {
