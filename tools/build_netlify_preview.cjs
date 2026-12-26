@@ -20,7 +20,7 @@ const deployId = /^[a-f0-9]{24}$/;
 const prNumber = /^[1-9][0-9]{0,9}$/;
 const robots = '<meta name="robots" content="noindex, nofollow">';
 const noScriptPolicy = "default-src 'none'; base-uri 'none'; form-action 'none'";
-const headers = "/*\n  X-Robots-Tag: noindex, nofollow\n  Referrer-Policy: no-referrer\n";
+const headers = "/*\n  X-Robots-Tag: noindex, nofollow\n  Referrer-Policy: no-referrer\n  X-Content-Type-Options: nosniff\n  X-Frame-Options: DENY\n";
 const discReview = `<section id="disc-review" aria-label="太陽・月の確認条件">
       <select id="disc-case" aria-label="東京で対象を中央に表示して一時停止">
         <option value="">東京で確認する ▸ 条件を選択</option>

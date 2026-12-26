@@ -1,7 +1,7 @@
 "use strict";
 
 globalThis.EventTravel = (() => {
-  const { events, sources, cometPhotos, meteorViewing } = globalThis.AstronomyEventCatalog;
+  const { events, sources, cometPhotos, leonidsPhoto, meteorViewing } = globalThis.AstronomyEventCatalog;
   const calculate = globalThis.EventObservations;
   const observation = globalThis.Observation;
   const jp = globalThis.HoshizoraJapanese;
@@ -43,7 +43,7 @@ globalThis.EventTravel = (() => {
     if (detail.comet.predicted) return "予測・JPL Horizons";
     return detail.comet.photometry === "observed" ? "眼視光度の実測・COBS" : "標準近似・JPLモデル光度";
   }
-  function photoFigure(photo, predicted) {
+  function photoFigure(photo, predicted, meteor = false) {
     const figure = node("figure", undefined, "travel-photo");
     const image = node("img");
     image.alt = photo.alt;
@@ -51,7 +51,7 @@ globalThis.EventTravel = (() => {
     image.height = photo.height;
     image.decoding = "async";
     image.loading = "lazy";
-    image.src = "assets/comet-photos/" + photo.file;
+    image.src = (meteor ? "assets/meteor-photos/" : "assets/comet-photos/") + photo.file;
     const caption = node("figcaption");
     if (predicted) caption.append(node("strong", "1986年の回帰時の写真。2061年の姿は予測です。 "));
     const credit = node("a", photo.author);
@@ -65,7 +65,7 @@ globalThis.EventTravel = (() => {
         " 肉眼や鑑賞用の描画とは見え方が異なります。配信用に縮小・WebP化。"));
     const zoomLabel = node("span", "写真を拡大");
     const dialog = node("dialog", undefined, "travel-photo-dialog");
-    dialog.setAttribute("aria-label", "彗星の観測写真");
+    dialog.setAttribute("aria-label", meteor ? "流星の観測写真" : "彗星の観測写真");
     const close = button("写真を閉じる", () => dialog.close());
     close.autofocus = true;
     const expanded = node("figure");
@@ -228,6 +228,7 @@ globalThis.EventTravel = (() => {
       observing.setAttribute("aria-label", "観測条件");
       const photo = d.comet && cometPhotos[d.event.target];
       const intro = photo ? [photoFigure(photo, d.comet.predicted)] : [node("p", range(d))];
+      if (d.storm) intro.push(photoFigure(leonidsPhoto, false, true));
       detailPane.replaceChildren(back, heading, ...intro, node("p", d.event.description),
         node("p", d.event.highlight), ...(d.shower ? [meteorOverview(d)] : []), observing, notes);
       screen(detailPane);

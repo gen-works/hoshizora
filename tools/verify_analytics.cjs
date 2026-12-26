@@ -19,6 +19,16 @@ const names = [
   "astronomy_event_list_open", "astronomy_event_select",
 ];
 
+const readme = fs.readFileSync(path.join(__dirname, "../README.md"), "utf8");
+const spec = readme.split("### GA4の計測仕様")[1].split("### 公開後にGA4を確認する")[0];
+const documented = [...spec.matchAll(/^\| `([a-z_]+)` \|/gm)].map(row => row[1]);
+assert.deepEqual(documented, names);
+assert.match(spec, /`immersive_mode_enter` は段階D1のモード統合で終了/);
+const emitters = ["app.js", "event-travel.js"].flatMap(file =>
+  [...fs.readFileSync(path.join(__dirname, "../docs/assets", file), "utf8")
+    .matchAll(/\brecord\("([a-z_]+)"\)/g)].map(row => row[1]));
+assert.deepEqual([...new Set(emitters)].sort(), [...names].sort());
+
 function browser({ href = live, shared = new Map(), tab = new Map(), referrer = safeOrigin + "/",
   lockedReferrer = false, readError = false, writeError = false, removeError = false,
   sessionError = false, navigationName = href, pending = false } = {}) {

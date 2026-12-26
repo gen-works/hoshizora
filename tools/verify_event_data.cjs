@@ -174,7 +174,10 @@ const cometEvents = read("events").filter(event => event.phenomenon === "comet")
 assert.deepEqual(Object.keys(photos).sort(), cometEvents.map(event => event.target).sort());
 assert.deepEqual(photos["halley-2061"], photos["halley-1986"]);
 const files = new Set();
-for (const photo of Object.values(photos)) {
+const leonidsPhoto = read("leonids-photo");
+for (const [photo, directory] of [
+  ...Object.values(photos).map(photo => [photo, "comet-photos"]), [leonidsPhoto, "meteor-photos"],
+]) {
   for (const field of ["author", "alt", "date", "license"]) nonempty(photo[field]);
   assert.match(photo.file, /^[a-z0-9-]+\.webp$/);
   const source = new URL(photo.source);
@@ -189,14 +192,15 @@ for (const photo of Object.values(photos)) {
   }
   num(photo.width, 1, 640);
   num(photo.height, 1, 640);
-  const buffer = fs.readFileSync(path.join(__dirname, "../docs/assets/comet-photos", photo.file));
+  const buffer = fs.readFileSync(path.join(__dirname, "../docs/assets", directory, photo.file));
   assert.equal(buffer.toString("ascii", 0, 4), "RIFF");
   assert.equal(buffer.toString("ascii", 8, 12), "WEBP");
   assert(buffer.length < 115000);
   files.add(photo.file);
 }
-assert.equal(files.size, cometEvents.length - 1);
-console.log("PASS: comet photo coverage, sources, licenses, WebP format and size.");
+assert.equal(files.size, cometEvents.length);
+assert.match(leonidsPhoto.note, /10秒露光/);
+console.log("PASS: comet and Leonids photo coverage, sources, licenses, WebP format and size.");
 
 const viewing = read("meteor-viewing-sample");
 const meteorEvents = read("events").filter(event => event.phenomenon === "meteor");

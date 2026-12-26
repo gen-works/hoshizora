@@ -61,10 +61,22 @@ for (const record of catalog) {
   for (const [w, h] of [[358, 410], [768, 560], [1100, 570]]) {
     const camera = SkyView.camera(coordinates, w, h);
     let strokes = 0, fanFills = 0;
+    let begin, end, ionChecked = false;
+    const sunOnCamera = SkyView.toCamera(sun.vector.x, sun.vector.y, sun.vector.z, camera);
     const fanGradient = { addColorStop() {} };
     const ctx = {
-      save() {}, restore() {}, beginPath() {}, moveTo() {}, lineTo() {},
-      stroke() { assert(this.globalAlpha >= 0 && this.globalAlpha <= 1); strokes++; },
+      save() {}, restore() {}, beginPath() {},
+      moveTo(x, y) { begin = { x, y }; },
+      lineTo(x, y) { end = { x, y }; },
+      stroke() {
+        assert(this.globalAlpha >= 0 && this.globalAlpha <= 1);
+        strokes++;
+        if (!ionChecked && this.strokeStyle === "#b2c9e3") {
+          assert((end.x - begin.x) * sunOnCamera.x - (end.y - begin.y) * sunOnCamera.y < 0,
+            "Ion tail must point away from the Sun on screen.");
+          ionChecked = true;
+        }
+      },
       closePath() {},
       createLinearGradient(...points) {
         assert(points.every(Number.isFinite));
@@ -114,3 +126,15 @@ assert.equal(C.interpolate({ ...sample, maxGapSeconds: 1800 }, 1800000), null);
 assert.equal(C.observedMagnitude([["2000-01-01", 1, 3], ["2000-01-03", 2, 3]], Date.UTC(2000, 0, 2)), null);
 assert(catalog.find(x => x.apparitionId === "halley-2061").name.includes("予測"));
 console.log("PASS: nine Horizons returns, 6h interpolation, observer parallax, blackout rules and tail rendering.");
+
+// A marginal naked-eye comet isolates the lunar attenuation without changing ephemerides.
+const faintComet = vector(30, 42);
+const nightSun = { altitude: -24, vector: vector(180, -24) };
+const nearby = Atmosphere.moonlight(-24, { illuminated: 1, altitude: 42, vector: faintComet });
+const distant = Atmosphere.moonlight(-24, { illuminated: 1, altitude: 42, vector: vector(210, 42) });
+const half = Atmosphere.moonlight(-24, { illuminated: 0.5, altitude: 42, vector: faintComet });
+const cometVisibility = [null, half, distant, nearby].map(light => C.visibility(faintComet, nightSun, light, 4.8));
+assert(cometVisibility[0] > cometVisibility[1] && cometVisibility[0] > cometVisibility[2]);
+assert(cometVisibility[1] > cometVisibility[3] && cometVisibility[2] > cometVisibility[3]);
+console.log("Comet opacity factor (dark/half-near/full-far/full-near):",
+  cometVisibility.map(value => value.toFixed(3)).join(", "));

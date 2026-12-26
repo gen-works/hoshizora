@@ -9,3 +9,7 @@ Source: International Meteor Organization (IMO) – [www.imo.net](https://www.im
 標準の活動期間は2027年版の暦日を地心から見た太陽黄経（J2000）に換算しています。放射点の日移動は表6の値から求めた傾きで近似し、10月りゅう座は極大時の放射点を使用します。通常年の活動曲線は資料の記述を踏まえた鑑賞用の近似で、突発的な増加の予報には使えません。2001年のデータは日本での観測の時間帯を対象にし、観測報告の下限値を使ってピーク前後の鑑賞用曲線を作っています。
 
 出典、単位、取得日、公表日、加工方法と欠損の理由は、リポジトリの [tools/data](https://github.com/gen-works/hoshizora/tree/main/tools/data) に記録します。
+
+## 2001年しし座流星嵐の観測写真
+
+イベント詳細にAlpsdakeの観測写真を掲載しています。Wikimedia Commonsの作品ページで撮影者本人の作品と利用条件を確認しました。原本のEXIFにある撮影記録は2001年11月19日02:52:29、露光10秒です。作品ページによる撮影地は日本です。タイムゾーンと詳細地点は確認できませんでした。原本を切り取らず長辺640pxに縮小し、メタデータを除いてWebP化しています。配信用画像はCC BY-SA 3.0で、著作者表示・ライセンス表示・変更の明示と継承条件に従って再配布、加工、商用利用ができます。 [Alpsdakeの原本とクレジット](https://commons.wikimedia.org/wiki/File:Leonids_and_Orion_in_Japan_01.jpg) · [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)

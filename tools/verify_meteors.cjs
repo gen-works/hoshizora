@@ -80,8 +80,8 @@ function random(seed) {
     return state / 2 ** 32;
   };
 }
-function simulate(sources, { width = 390, height = 430, speed = 120, sun = night, light = null, fps = 30, duration = 120000 } = {}) {
-  const renderer = M.create(A, HoshizoraMeteorCatalog, random(1234));
+function simulate(sources, { width = 390, height = 430, speed = 120, sun = night, light = null, fps = 30, duration = 120000, seed = 1234 } = {}) {
+  const renderer = M.create(A, HoshizoraMeteorCatalog, random(seed));
   const geometry = camera(orientation(110, 48), width, height);
   const entered = new Set();
   let max = 0;
@@ -130,3 +130,18 @@ console.log("PASS: 11 real showers, J2000 peak times, wrap, annual bounds, drift
   "storm vs ordinary, bright trails, moonlight, twilight, sporadics, widths, frame rate, and reset.");
 console.log({ storm: high.count, ordinary: low.count, sporadic: scattered.count, fullMoon: moonlight.count,
   twilight: twilight.count, fireballs: high.fireballs, speedCounts, coarseFrames: coarseFrames.count });
+
+// Match the scene and random seeds across moon phases and directions.
+const nearVector = { x: -0.25, y: -0.62, z: 0.74 };
+const farVector = { x: 0.25, y: 0.62, z: 0.74 };
+const lunar = (illuminated, vector) => Atmosphere.moonlight(-22, { illuminated, altitude: 50, vector });
+const scenarios = [null, lunar(0.5, nearVector), lunar(1, farVector), lunar(1, nearVector)];
+const meteorCounts = scenarios.map(light => {
+  let count = 0;
+  for (let seed = 1; seed <= 24; seed++) count += simulate(storm, { light, seed: seed * 1099087573, duration: 60000 }).count;
+  return count / 24;
+});
+for (const count of meteorCounts.slice(1)) assert(count < meteorCounts[0]);
+assert(meteorCounts[3] < meteorCounts[1] && meteorCounts[3] < meteorCounts[2]);
+console.log("Moon impact on accepted storm trails in 60 seconds (24 seeds, dark/half-near/full-far/full-near):",
+  meteorCounts.map(count => count.toFixed(2)).join(", "));

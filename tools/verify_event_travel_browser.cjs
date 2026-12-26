@@ -21,7 +21,7 @@ async function setup(browser, width, height) {
   const page = await browser.newPage({ viewport: { width, height }, hasTouch: width === 390 || width === 844 });
   const errors = [], requests = [], photos = [];
   page.on("request", request => {
-    if (new URL(request.url()).pathname.includes("/assets/comet-photos/")) photos.push(request.url());
+    if (/\/assets\/(?:comet|meteor)-photos\//.test(new URL(request.url()).pathname)) photos.push(request.url());
   });
   page.on("pageerror", error => errors.push(error.message));
   await page.route(/^https?:/, route => {
@@ -46,12 +46,36 @@ async function enterEvent(page, id) {
   await page.locator(`[data-event="${id}"]`).click();
 }
 
-async function verifyPhoto(page) {
+async function verifyPhoto(page, kind = "comet") {
   const figure = page.locator("#travel-detail .travel-photo");
   await figure.locator(".travel-photo-open img").scrollIntoViewIfNeeded();
   await page.waitForFunction(() => document.querySelector("#travel-detail figure img")?.naturalWidth > 0);
   assert.match(await figure.textContent(), /肉眼.*鑑賞用/);
-  assert.match(await figure.locator(".travel-photo-open img").getAttribute("src"), /^assets\/comet-photos\/.+\.webp$/);
+  assert.match(await figure.locator(".travel-photo-open img").getAttribute("src"), new RegExp(`^assets/${kind}-photos/[a-z0-9-]+\\.webp$`));
+}
+
+async function verifyZoom(page, label, width, keyboard, capture) {
+  const enlarge = page.getByRole("button", { name: "観測写真を拡大する" });
+  if (width === 390 || width === 844) await enlarge.tap();
+  else await enlarge.click();
+  const dialog = page.getByRole("dialog", { name: label });
+  await dialog.waitFor();
+  const expanded = await dialog.locator("img").evaluate(image => {
+    const bounds = image.getBoundingClientRect();
+    return {
+      aspect: bounds.width / bounds.height,
+      originalAspect: image.naturalWidth / image.naturalHeight,
+      width: bounds.width,
+      filled: image.complete && image.naturalWidth > 0,
+    };
+  });
+  assert(expanded.filled && expanded.width > 100);
+  assert(Math.abs(expanded.aspect - expanded.originalAspect) < 0.01);
+  await capture?.();
+  if (keyboard) await page.keyboard.press("Escape");
+  else await dialog.getByRole("button", { name: "写真を閉じる" }).click();
+  await dialog.waitFor({ state: "hidden" });
+  await page.waitForFunction(() => document.activeElement?.classList.contains("travel-photo-open"));
 }
 
 async function pick(page, capture) {
@@ -101,6 +125,10 @@ async function pick(page, capture) {
       assert.deepEqual(photos, []);
       await enterEvent(page, "leonids-2001");
       assert.match(await page.locator("#travel-detail").textContent(), /1,000個超/);
+      await verifyPhoto(page, "meteor");
+      assert.match(await page.locator(".travel-photo > figcaption").textContent(), /2001年11月19日.*Alpsdake.*CC BY-SA 3.0.*10秒露光/);
+      await verifyZoom(page, "流星の観測写真", width, name === "pc");
+      if (origin) assert.equal(photos.length, 1);
       assert.equal(await page.locator(".travel-notes").getAttribute("open"), null);
       await pick(page, output ? capture : undefined);
       assert(await page.locator("#show-radiants").isChecked());
@@ -108,11 +136,11 @@ async function pick(page, capture) {
       assert.match(await page.locator("#trip-caption").textContent(), /2001年/);
       await page.click("#toggle-play");
       await capture("arrival");
-      assert.deepEqual(photos, []);
+      if (origin) assert.equal(photos.length, 1);
       await enterEvent(page, "hale-bopp-1997");
       await verifyPhoto(page);
       if (origin) {
-        assert.equal(photos.length, 1);
+        assert.equal(photos.length, 2);
         const photoMs = await page.evaluate(() => {
           const url = document.querySelector("#travel-detail figure img").currentSrc;
           return performance.getEntriesByName(url).at(-1)?.duration;
@@ -121,28 +149,8 @@ async function pick(page, capture) {
         console.log(name, "single image transfer:", photoMs.toFixed(1), "ms (loopback)");
       }
       await capture("comet-photo");
-      const enlarge = page.getByRole("button", { name: "観測写真を拡大する" });
-      if (width === 390 || width === 844) await enlarge.tap();
-      else await enlarge.click();
-      const dialog = page.getByRole("dialog", { name: "彗星の観測写真" });
-      await dialog.waitFor();
-      const expanded = await dialog.locator("img").evaluate(image => {
-        const bounds = image.getBoundingClientRect();
-        return {
-          aspect: bounds.width / bounds.height,
-          originalAspect: image.naturalWidth / image.naturalHeight,
-          width: bounds.width,
-          filled: image.complete && image.naturalWidth > 0,
-        };
-      });
-      assert(expanded.filled && expanded.width > 100);
-      assert(Math.abs(expanded.aspect - expanded.originalAspect) < 0.01);
-      await capture("comet-zoom");
-      if (name === "pc") await page.keyboard.press("Escape");
-      else await dialog.getByRole("button", { name: "写真を閉じる" }).click();
-      await dialog.waitFor({ state: "hidden" });
-      await page.waitForFunction(() => document.activeElement?.classList.contains("travel-photo-open"));
-      if (origin) assert.equal(photos.length, 1);
+      await verifyZoom(page, "彗星の観測写真", width, name === "pc", () => capture("comet-zoom"));
+      if (origin) assert.equal(photos.length, 2);
       const confirm = page.locator("#travel-confirm:enabled");
       await confirm.scrollIntoViewIfNeeded();
       const button = await confirm.boundingBox();

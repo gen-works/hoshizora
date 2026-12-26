@@ -56,6 +56,8 @@ function test() {
         assert.doesNotMatch(read(page), /<(?:script|iframe)|G-MS0MQBBWB9|G-HBPGF5HYFC|canonical|google-site-verification/);
       }
       assert.match(read("_headers"), /^\/\*\n  X-Robots-Tag: noindex, nofollow\n/);
+    assert.match(read("_headers"), /X-Content-Type-Options: nosniff\n/);
+    assert.match(read("_headers"), /X-Frame-Options: DENY\n/);
       assert.match(read("_headers"), /Content-Security-Policy: default-src 'none'/);
     }
 
@@ -73,6 +75,8 @@ function test() {
     assert.equal(buildPreview(env, root), output);
     assert(!fs.existsSync(path.join(output, "sitemap.xml")));
     assert.match(read("_headers"), /^\/\*\n  X-Robots-Tag: noindex, nofollow\n/);
+    assert.match(read("_headers"), /X-Content-Type-Options: nosniff\n/);
+    assert.match(read("_headers"), /X-Frame-Options: DENY\n/);
     const [applicationPolicy] = top.match(/<meta http-equiv="Content-Security-Policy" content="[^"]+">/);
     assert(read("_headers").includes(`Content-Security-Policy: ${applicationPolicy.split('"')[3]}\n`));
     for (const page of ["index.html", "about/index.html", "privacy.html", "404.html"]) {
