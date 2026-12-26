@@ -182,6 +182,35 @@ async function pick(page, capture) {
     await page.click("#travel-annual");
     assert(await page.getByRole("button", { name: "彗星", exact: true }).isDisabled());
     assert.equal(await page.locator("#travel-events li").count(), 11);
+    const yearField = page.locator("#travel-year");
+    const currentInstant = () => page.locator("#clock-time").getAttribute("datetime");
+    assert.equal(await yearField.inputValue(), "2061");
+    const beforeYearEdit = await currentInstant();
+    await yearField.fill("1977");
+    await yearField.press("Tab");
+    await page.click("#close-panel");
+    await page.click("#panel-travel");
+    assert.equal(await yearField.inputValue(), "1977");
+    assert.equal(await currentInstant(), beforeYearEdit);
+    for (const year of ["1900", "2100"]) {
+      await page.click("#panel-date");
+      await page.locator("#date").fill(year + "-01-02");
+      await page.locator("#date").press("Tab");
+      await page.click("#panel-travel");
+      assert.equal(await yearField.inputValue(), year);
+      assert.match(await page.locator('#travel-events [data-event="qua"] time').textContent(), new RegExp(year));
+    }
+    await page.click("#panel-date");
+    await page.locator("#date").fill("1900-12-31");
+    await page.locator("#local-time").fill("23:59");
+    await page.locator("#local-time").press("Tab");
+    await page.click("#panel-travel");
+    assert.equal(await yearField.inputValue(), "1900");
+    await page.selectOption("#speed", "120");
+    await page.click("#toggle-play");
+    await page.waitForFunction(() => document.getElementById("travel-year").value === "1901");
+    await page.click("#toggle-play");
+    await page.selectOption("#speed", "30");
     for (const year of ["1900", "2100", "1899", "2001"]) {
       await page.fill("#travel-year", year);
       await page.locator("#travel-year").press("Tab");

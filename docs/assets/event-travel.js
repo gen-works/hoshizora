@@ -116,7 +116,7 @@ globalThis.EventTravel = (() => {
     const yearInput = get("travel-year");
     const recommend = calculate.create();
     const dates = new Map();
-    let timeClass = "special", kind = null, year, selected, scroll = 0, returnFocus;
+    let timeClass = "special", kind = null, year, observationYear, selected, scroll = 0, returnFocus;
     let request = 0;
 
     function getDetail(event) {
@@ -345,18 +345,24 @@ globalThis.EventTravel = (() => {
       renderList();
     });
 
+    function syncYear(value, updateList = true) {
+      if (!calculate.validYear(value) || value === observationYear) return;
+      observationYear = year = value;
+      yearInput.value = String(year);
+      yearInput.setAttribute("aria-invalid", "false");
+      get("travel-year-error").textContent = "";
+      if (updateList && timeClass === "annual") renderList();
+    }
+
     function open(explicit) {
       if (explicit) record("astronomy_event_list_open");
       request++;
-      if (!year) {
-        const state = current();
-        year = Number(observation.fieldValues(state.instant, state.site.timeZone).date.slice(0, 4));
-        yearInput.value = String(year);
-      }
+      const state = current();
+      syncYear(Number(observation.fieldValues(state.instant, state.site.timeZone).date.slice(0, 4)), false);
       renderList();
       screen(list);
     }
-    return { open };
+    return { open, syncYear };
   }
 
   return { create };

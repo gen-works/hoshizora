@@ -107,7 +107,13 @@ function browser({ href = live, shared = new Map(), tab = new Map(), referrer = 
     const original = context.dataLayer.push;
     context.dataLayer.push = function (entry) {
       const args = JSON.parse(JSON.stringify(Array.from(entry)));
-      if (args[0] === "event" && !context[disabled]) sent.push(args);
+      if (!context[disabled]) {
+        if (args[0] === "event") sent.push(args);
+        if (args[0] === "config" && args[2].send_page_view === true) {
+          const page = Object.fromEntries(Object.entries(args[2]).filter(([key]) => /^(page|campaign)_/.test(key)));
+          sent.push(["event", "page_view", { ...page, send_to: args[1] }]);
+        }
+      }
       return original.call(this, entry);
     };
     tag.load();
@@ -180,7 +186,9 @@ assert(!Object.hasOwn(set[1], "ignore_referrer"));
 assert.equal(config[2].page_referrer, safeOrigin);
 assert.equal(js[0], "js");
 assert.equal(config[0], "config");
-assert.equal(config[2].send_page_view, false);
+assert.equal(config[2].send_page_view, true);
+assert.equal(granted.reloads(), 0);
+assert(!commands.some(([command, name]) => command === "event" && name === "page_view"));
 assert.equal(config[2].allow_google_signals, false);
 assert.equal(config[2].allow_ad_personalization_signals, false);
 assert.equal(config[2].cookie_domain, "none");

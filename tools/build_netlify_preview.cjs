@@ -72,6 +72,10 @@ const previewStyle = `
   #meteor-review .meteor-reduced-motion { display:block; }
 }
 #preview-controls[hidden] { display:none; }
+@container sky-layout (max-width: 390px) {
+  .sky-app .controls:has(#panel-review) { width: 100%; gap: 2px; }
+  .sky-app .observation-nav:has(#panel-review) button { flex: 1 0 44px; padding-inline: 0; font-size: .65rem; }
+}
 .development-preview {
   margin: 0;
   padding: 8px 16px;

@@ -50,7 +50,8 @@ const fakeTagFor = (measurement) => `
       for (const name of ["_ga", "_ga_" + id.slice(2)]) {
         document.cookie = options.cookie_prefix + name + "=fixture; Path=" + options.cookie_path + "; Secure";
       }
-      if (options.send_page_view !== false) throw new Error("Automatic page view");
+      if (options.send_page_view !== true) throw new Error("Expected one configured page view");
+      send("page_view", options);
       // Exercise the DOM default that an automatically collected event can use.
       send("user_engagement", { page_referrer: document.referrer });
     }

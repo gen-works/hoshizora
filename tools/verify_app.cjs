@@ -798,6 +798,10 @@ for (const { value: region } of reachable.element("region").options) {
 }
 assert.equal(visited.size, 23);
 
+const labelSource = fs.readFileSync(path.join(docs, "assets/ja.js"), "utf8");
+const jp = vm.runInNewContext(labelSource + "\nHoshizoraJapanese;");
+assert.equal(jp.polarLabel(269.99999999999994), "西経 90°");
+assert.equal(jp.polarLabel(359.99999999999994), "経度 0°");
 const polarSky = startApp({ saved: new Map([[storageKey, "north_pole"]]) });
 polarSky.element("toggle-play").click();
 for (const [pole, date, polarDay] of [

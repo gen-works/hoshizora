@@ -94,7 +94,10 @@
   padding: 2px 6px;
   background: transparent;
 }
-.sky-app #toggle-play { min-width: 44px; background: #20344b; color: #e6f3ff; border-color: #45617e; }
+.sky-app #toggle-play { min-width: 44px; background: #244768; color: #f0f7ff; border-color: #709ac2; }
+.sky-app #toggle-play:not(:disabled):hover { background: #305a80; }
+.sky-app #toggle-play[data-playing="true"] { background: #f3d797; color: #1b2231; border-color: #ffe4a5; }
+.sky-app #toggle-play[data-playing="true"]:not(:disabled):hover { background: #ffe7ad; }
 .sky-app .speed-control > span { display: none; }
 .sky-app .speed-control select { font-size: .78rem; }
 .observation-nav {

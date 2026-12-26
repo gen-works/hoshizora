@@ -53,7 +53,8 @@ globalThis.HoshizoraJapanese = {
   cardinals: ["北", "東", "南", "西"],
   directions: ["北", "北東", "東", "南東", "南", "南西", "西", "北西"],
   polarShortcuts: ["0°", "東90°", "180°", "西90°"],
-  polarLabel(degrees) {
+  polarLabel(bearing) {
+    const degrees = Math.round(bearing) % 360;
     if (degrees === 0 || degrees === 180) return `経度 ${degrees}°`;
     return degrees < 180 ? `東経 ${degrees}°` : `西経 ${360 - degrees}°`;
   },

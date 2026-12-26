@@ -115,7 +115,7 @@
   let turn = null;
   let pointer = null;
   let geometry = null;
-  let lastClockSecond = NaN;
+  let lastClockSecond = NaN, clockYear;
   let lastStarCount = -1;
   let lastAzimuth = NaN;
   let lastAltitude = NaN;
@@ -629,8 +629,10 @@
       clockMinutes.textContent = local.time.slice(0, 5);
       clockSeconds.textContent = local.time.slice(5);
       timezone.textContent = local.offset;
+      clockYear = Number(local.parts.year);
       lastClockSecond = second;
     }
+    if (previewInstant === null) eventTravel?.syncYear(clockYear);
     panel.sync(milliseconds, appliedDate, place, observer, appliedTime);
     const starTotal = upperStars.length + lowerStars.length;
     if (starTotal !== lastStarCount) {
@@ -642,6 +644,7 @@
   function updatePlayButton() {
     const paused = runningSince === null;
     playLabel.textContent = paused ? labels.play : labels.pause;
+    playButton.dataset.playing = String(!paused);
     playIcon.classList.toggle("is-paused", paused);
   }
 
