@@ -50,7 +50,8 @@ const fakeTagFor = (measurement) => `
       for (const name of ["_ga", "_ga_" + id.slice(2)]) {
         document.cookie = options.cookie_prefix + name + "=fixture; Path=" + options.cookie_path + "; Secure";
       }
-      if (options.send_page_view !== false) throw new Error("Automatic page view");
+      if (options.send_page_view !== true) throw new Error("Expected one configured page view");
+      send("page_view", options);
       // Exercise the DOM default that an automatically collected event can use.
       send("user_engagement", { page_referrer: document.referrer });
     }
@@ -122,10 +123,18 @@ async function test(browser, viewport, mobile, query, campaign = {}, preview) {
     const page = await context.newPage();
     const errors = [];
     page.on("pageerror", (error) => errors.push(error.message));
-    const hit = (name) => page.waitForRequest((request) => {
-      const url = new URL(request.url());
+    const hit = (name) => page.waitForResponse((response) => {
+      const url = new URL(response.url());
       return url.origin + url.pathname === collector && url.searchParams.get("en") === name;
     });
+    const openTab = async name => {
+      const button = page.locator("#panel-" + name);
+      if (await button.getAttribute("aria-expanded") !== "true") await button.click();
+    };
+    const selectPreset = async (selector, label) => {
+      await openTab("review");
+      await page.selectOption(selector, { label });
+    };
     const load = async (url, referrer) => {
       const response = url === page.url()
         ? await page.reload({ waitUntil: "load" })
@@ -136,7 +145,6 @@ async function test(browser, viewport, mobile, query, campaign = {}, preview) {
       }
     };
     await page.addInitScript((raw) => {
-      Object.defineProperty(document, "fullscreenEnabled", { value: false });
       if (location.search) Object.defineProperty(document, "referrer", { value: raw, configurable: true });
     }, testReferrer);
     await load(decorated);
@@ -177,55 +185,169 @@ async function test(browser, viewport, mobile, query, campaign = {}, preview) {
       Math.abs(acceptRect.height - rejectRect.height) <= 1, JSON.stringify({ viewport, acceptRect, rejectRect }));
     assert(acceptRect.x >= 0 && rejectRect.x + rejectRect.width <= viewport.width);
 
+    await openTab("travel");
+    await page.keyboard.press("Escape");
+    assert(!(await page.isVisible("#observation-panel")));
+    assert.deepEqual(messages, []);
     await reject.click();
     await load(decorated);
     assert(!(await panel.isVisible()));
     assert.deepEqual(messages, []);
+    await openTab("info");
     await page.locator("#analytics-settings").click();
     await Promise.all([hit("page_view"), hit("user_engagement"), agree.click()]);
     assert.equal(page.url(), live);
     assert.equal(await page.evaluate(() => document.referrer), safeOrigin);
     assert.equal(await page.evaluate(() => sessionStorage.length), 0);
+    if (preview) {
+      await selectPreset("#disc-case", "三日月");
+      await selectPreset("#disc-case", "満月");
+    }
     await Promise.all([hit("speed_change"), page.locator("#speed").selectOption("120")]);
     await page.locator("#speed").selectOption("120");
+    await openTab("date");
     await Promise.all([hit("date_change"), page.locator("#date").fill("2030-03-20")]);
     await Promise.all([hit("time_change"), page.locator("#local-time").fill("07:35")]);
+    const beforeSlider = messages.length;
+    const slider = page.locator("#day-time");
+    await slider.evaluate(input => {
+      for (const value of [480, 500]) {
+        input.value = String(value);
+        input.dispatchEvent(new Event("input"));
+      }
+    });
+    await page.waitForFunction(() => document.querySelector("#clock-minutes").textContent === "08:20");
+    assert.equal(messages.length, beforeSlider);
+    await Promise.all([hit("time_change"), slider.dispatchEvent("change")]);
+    await openTab("place");
     await Promise.all([hit("location_change"), page.locator("#region").selectOption("europe")]);
     assert.equal(await page.locator("#city").inputValue(), "london");
     assert.equal(await page.locator("#city option").count(), 3);
     await page.locator("#region").selectOption("europe");
     await Promise.all([hit("direction_change"), page.locator("#look-north").click()]);
+    await openTab("guide");
     await Promise.all([hit("guide_toggle"), page.locator("#show-lines").uncheck()]);
+    await openTab("date");
     await Promise.all([hit("now_sky_select"), page.locator("#now-sky").click()]);
     await Promise.all([hit("tonight_sky_select"), page.locator("#tonight-sky").click()]);
 
     assert(await page.locator("#clock-seconds").isVisible());
-    await Promise.all([hit("immersive_mode_enter"), page.locator("#toggle-immersive").click()]);
-    assert(!(await page.locator("#clock-seconds").isVisible()));
-    const [canvas, deck, play, exit] = await Promise.all(
-      ["#sky", "#command-deck", "#toggle-play", "#toggle-immersive"].map((selector) => page.locator(selector).boundingBox()),
-    );
-    assert(canvas.height >= viewport.height - 1);
-    assert(deck.height <= canvas.height * .45, JSON.stringify({ viewport, canvas, deck, play, exit }));
-    assert(play.height >= 40 && exit.height >= 40);
-    assert(play.y + play.height <= canvas.height && exit.y >= 0);
-    await page.locator("#toggle-play").click();
-    await page.locator("#toggle-immersive").click();
+    await page.click("#close-panel");
+    assert.equal(await page.locator("#toggle-immersive").count(), 0);
     assert(await page.locator("#clock-seconds").isVisible());
+    const [canvas, deck, play] = await Promise.all(
+      ["#sky", "#command-deck", "#toggle-play"].map(selector => page.locator(selector).boundingBox()),
+    );
+    assert.equal(canvas.height, viewport.height);
+    assert(deck.height <= 55 && play.height >= 44);
+    await page.locator("#toggle-play").click();
     await checkIcons(page);
+    await Promise.all([hit("astronomy_event_list_open"), openTab("travel")]);
+    await page.locator('[data-event="leonids-2001"]').click();
+    const guideHits = () => messages.filter(({ en }) => en === "guide_toggle").length;
+    const beforeJourney = guideHits();
+    await Promise.all([hit("astronomy_event_select"), page.click("#travel-confirm")]);
+    assert(await page.locator("#show-radiants").isChecked());
+    assert.equal(guideHits(), beforeJourney);
+    await openTab("guide");
+    await Promise.all([hit("guide_toggle"), page.locator("#show-radiants").uncheck()]);
+    await page.locator("#close-panel").click();
+
+    if (preview) {
+      await page.evaluate(() => {
+        window.meteorLines = 0;
+        window.radiantLabel = null;
+        const fillText = CanvasRenderingContext2D.prototype.fillText;
+        CanvasRenderingContext2D.prototype.fillText = function (label, ...args) {
+          if (this.canvas.id === "sky" && label === "しし座流星群") window.radiantLabel = this.font;
+          return fillText.call(this, label, ...args);
+        };
+        const gradient = CanvasRenderingContext2D.prototype.createLinearGradient;
+        CanvasRenderingContext2D.prototype.createLinearGradient = function (...args) {
+          if (this.canvas.id === "sky") window.meteorLines++;
+          return gradient.apply(this, args);
+        };
+      });
+      await selectPreset("#meteor-case", "通常年のしし座（2026年）");
+      assert.doesNotMatch(await page.locator("#meteor-status").textContent(), /流星嵐/);
+      await selectPreset("#meteor-case", "2001年のしし座流星嵐");
+      assert.match(await page.locator("#meteor-status").textContent(), /2001年しし座流星嵐.*極大付近/);
+      assert.equal(await page.locator("#speed").inputValue(), "120");
+      assert(!(await page.isChecked("#show-radiants")));
+      assert.notEqual(await page.locator("#meteor-review-status").getAttribute("hidden"), null);
+      await selectPreset("#meteor-case", "2001年の流星嵐（極大時刻を固定）");
+      assert.equal(await page.locator("#meteor-review-status").getAttribute("hidden"), null);
+      const peakClock = "2001-11-18T18:25:00.000Z";
+      await page.evaluate(() => {
+        window.meteorLines = 0;
+        document.querySelector("#show-radiants").checked = true;
+      });
+      await page.waitForFunction(() => window.meteorLines > 0 && window.radiantLabel, null, { timeout: 15000 });
+      assert.match(await page.evaluate(() => window.radiantLabel), /12px/);
+      assert.equal(await page.locator("#clock-time").getAttribute("datetime"), peakClock);
+      await page.locator("#toggle-play").click();
+      const pausedLines = await page.evaluate(() => window.meteorLines);
+      await page.locator("#sky").press("ArrowUp");
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      assert.equal(await page.evaluate(() => window.meteorLines), pausedLines);
+      await page.locator("#toggle-play").click();
+      await page.waitForFunction(count => window.meteorLines > count, pausedLines, { timeout: 15000 });
+      assert.equal(await page.locator("#clock-time").getAttribute("datetime"), peakClock);
+      await selectPreset("#meteor-case", "2001年のしし座流星嵐");
+      assert.notEqual(await page.locator("#meteor-review-status").getAttribute("hidden"), null);
+      await page.waitForFunction(peak => document.querySelector("#clock-time").dateTime !== peak, peakClock);
+      await page.locator("#toggle-play").click();
+      await page.evaluate(() => {
+        window.cometLabel = null;
+        const text = CanvasRenderingContext2D.prototype.fillText;
+        CanvasRenderingContext2D.prototype.fillText = function (label, ...args) {
+          if (this.canvas.id === "sky" && label.includes("彗星")) window.cometLabel = label;
+          return text.call(this, label, ...args);
+        };
+      });
+      await selectPreset("#comet-case", "ハレー2061年・東京（予測）");
+      assert.equal(await page.evaluate(() => window.cometLabel), "ハレー彗星（予測）");
+      await selectPreset("#comet-case", "ヘール・ボップ・札幌");
+      assert.equal(await page.evaluate(() => window.cometLabel), "ヘール・ボップ彗星");
+      await page.evaluate(() => {
+        window.cometFanFills = 0;
+        const gradient = CanvasRenderingContext2D.prototype.createLinearGradient;
+        const fill = CanvasRenderingContext2D.prototype.fill;
+        const fanGradients = new WeakSet();
+        CanvasRenderingContext2D.prototype.createLinearGradient = function (...args) {
+          const result = gradient.apply(this, args);
+          if (this.canvas.id === "sky") fanGradients.add(result);
+          return result;
+        };
+        CanvasRenderingContext2D.prototype.fill = function (...args) {
+          if (fanGradients.has(this.fillStyle)) window.cometFanFills++;
+          return fill.apply(this, args);
+        };
+      });
+      await selectPreset("#comet-case", "マックノート・テカポ");
+      assert.equal(await page.evaluate(() => window.cometLabel), "マックノート彗星");
+      assert(await page.evaluate(() => window.cometFanFills >= 4));
+      await selectPreset("#comet-case", "ハレー1986年・テカポ");
+      const southernClock = await page.locator("#clock-time").getAttribute("datetime");
+      assert.equal(await page.evaluate(() => window.cometLabel), "ハレー彗星");
+      await selectPreset("#comet-case", "ハレー1986年・東京（同時刻）");
+      assert.equal(await page.locator("#clock-time").getAttribute("datetime"), southernClock);
+      assert.match(await page.locator("#observation-notice").textContent(), /地平線より下/);
+    }
 
     assert.equal(messages.filter(({ kind }) => kind === "tag").length, 1);
     assert(!messages.find(({ kind }) => kind === "tag").headers.referer);
     const hits = messages.filter(({ kind }) => kind === "hit");
     assert.deepEqual(hits.map(({ en }) => en).sort(), [
-      "page_view", "user_engagement", "speed_change", "date_change", "time_change", "location_change",
-      "now_sky_select", "tonight_sky_select", "immersive_mode_enter", "direction_change", "guide_toggle",
+      "page_view", "user_engagement", "speed_change", "date_change", "time_change", "time_change", "location_change",
+      "now_sky_select", "tonight_sky_select", "direction_change", "guide_toggle", "guide_toggle",
+      "astronomy_event_list_open", "astronomy_event_select",
     ].sort());
     assert(hits.every(({ dl, dr, dt, tid }) => dl === live && dr === safeOrigin && dt === "あの日の星空" && tid === measurement));
     assert(hits.every(({ actual, navigation, campaign_source, campaign_medium, campaign_name }) =>
       actual === live && navigation === live && campaign_source === campaign.source &&
       campaign_medium === campaign.medium && campaign_name === campaign.name));
-    assert(!/private|%40|2030-03-20|07:35|london|europe/.test(JSON.stringify(hits)));
+    assert(!/private|%40|2030-03-20|07:35|08:20|london|europe|leonids-2001|2001-11|しし座/.test(JSON.stringify(hits)));
     assert(messages.every(({ kind }) => kind !== "unexpected"));
     assert((await context.cookies(live)).some(({ name }) => name === `${cookiePrefix}_ga`));
 
@@ -235,6 +357,7 @@ async function test(browser, viewport, mobile, query, campaign = {}, preview) {
     assert.equal(await page.locator("#region").inputValue(), "europe");
     assert.equal(messages.filter(({ en }) => en === "location_change").length, 1);
     assert.equal(messages.filter(({ kind, en }) => kind === "hit" && en === "page_view").length, 2);
+    await openTab("info");
     await page.locator("#analytics-settings").click();
     await Promise.all([page.waitForNavigation({ waitUntil: "load" }), reject.click()]);
     assert(!(await panel.isVisible()));
@@ -252,6 +375,7 @@ async function test(browser, viewport, mobile, query, campaign = {}, preview) {
     }
     await load(development);
     assert(!(await page.locator("#analytics-settings").isVisible()));
+    await openTab("place");
     const regionPicker = page.locator("#region");
     await regionPicker.press("Home");
     await regionPicker.press("ArrowDown");
@@ -266,6 +390,8 @@ async function test(browser, viewport, mobile, query, campaign = {}, preview) {
     await failed.goto(development);
     await failed.evaluate(() => {
       document.querySelector("#observation-fields").disabled = false;
+      document.querySelector("#observation-panel").hidden = false;
+      document.querySelector("#place-controls").hidden = false;
     });
     await failed.locator("#city").selectOption("tokyo");
     await failed.locator("#date").fill("2030-03-20");
@@ -290,7 +416,8 @@ async function test(browser, viewport, mobile, query, campaign = {}, preview) {
       await about.locator("a[href='../index.html']").first().click();
       assert.equal(about.url(), live + "index.html");
       await about.locator('#toggle-play:enabled').waitFor({ state: "attached" });
-      await about.locator("a[href='about/index.html']").click();
+      await about.click("#panel-info");
+      await about.locator("#site-controls a[href='about/index.html']").click();
       assert.equal(about.url(), live + "about/index.html");
     }
     assert.equal(messages.length, after);
@@ -320,12 +447,15 @@ async function checkIcons(page) {
   try {
     await test(browser, { width: 1280, height: 850 }, false,
       "utm_source=note&utm_medium=referral&utm_campaign=launch", { source: "note", medium: "referral", name: "launch" });
-    await test(browser, { width: 320, height: 420 }, true, "utm_source=chatgpt.com", { source: "chatgpt.com" });
-    await test(browser, { width: 568, height: 320 }, true,
-      "utm_source=not-allowed&utm_medium=private&utm_campaign=private%40example.com&email=other%40example.com#private");
-    await test(browser, { width: 768, height: 1024 }, true,
-      "utm_source=note&utm_source=chatgpt.com&utm_medium=referral", { medium: "referral" });
-    console.log("PASS: desktop, 320×420 portrait, 568×320 landscape and tablet viewports, CSP, icons and intercepted transport.");
+    if (process.env.HOSHIZORA_GA4_FOCUSED !== "1") {
+      await test(browser, { width: 320, height: 420 }, true, "utm_source=chatgpt.com", { source: "chatgpt.com" });
+      await test(browser, { width: 568, height: 320 }, true,
+        "utm_source=not-allowed&utm_medium=private&utm_campaign=private%40example.com&email=other%40example.com#private");
+      await test(browser, { width: 768, height: 1024 }, true,
+        "utm_source=note&utm_source=chatgpt.com&utm_medium=referral", { medium: "referral" });
+      console.log("PASS: desktop, 320×420 portrait, 568×320 landscape and tablet viewports, CSP, icons and intercepted transport.");
+    }
+    console.log("PASS: production event allowlist, consent, CSP, icons and intercepted transport.");
 
     const fixture = buildFixture();
     try {
@@ -333,7 +463,7 @@ async function checkIcons(page) {
       await test(browser, { width: 390, height: 844 }, true,
         "utm_source=chatgpt.com&utm_medium=referral&private=person%40example.com#private",
         { source: "chatgpt.com", medium: "referral" }, preview);
-      console.log("PASS: preview analytics, all nine events, preview-only links and inactive aliases.");
+      console.log("PASS: preview analytics, all ten events, meteor review presets, peak hold, pause/resume, radiant label, and inactive aliases.");
     } finally {
       fs.rmSync(fixture.root, { recursive: true, force: true });
     }

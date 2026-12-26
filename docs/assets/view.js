@@ -9,7 +9,7 @@ globalThis.SkyView = (() => {
   }
 
   function orientation(azimuth, altitude) {
-    return { azimuth: wrap(azimuth), altitude: Math.min(90, Math.max(0, altitude)) };
+    return { azimuth: wrap(azimuth), altitude: Math.min(90, Math.max(-90, altitude)) };
   }
 
   // At reference longitude 0 the north tangent faces Greenwich at the south pole.
@@ -57,8 +57,8 @@ globalThis.SkyView = (() => {
       y: camera.height / 2 - camera.focal * y / depth };
   }
 
-  function point(x, y, z, camera) {
-    if (z < -1e-12) return null;
+  function point(x, y, z, camera, side = 1) {
+    if (side * z < -1e-12) return null;
     const oriented = toCamera(x, y, z, camera);
     const { depth } = oriented;
     if (depth <= 0 || Math.abs(oriented.x) > depth * camera.halfX ||
@@ -66,15 +66,29 @@ globalThis.SkyView = (() => {
     return screen(oriented.x, oriented.y, depth, camera);
   }
 
-  function clipLine(a, b, camera) {
+  // Local horizontal axes are north, west, up. Earth's rotation axis
+  // is fixed in this frame, including at the zenith (no azimuth needed).
+  function celestialPoles(latitude, camera, side = 1) {
+    const phi = latitude * radians;
+    const results = [];
+    for (const sign of [1, -1]) {
+      if (side === -1 ? sign * latitude >= 0 : sign * latitude < 0) continue;
+      const position = point(sign * Math.cos(phi), 0, sign * Math.sin(phi), camera, side);
+      if (position) results.push({ key: sign === 1 ? "north" : "south", point: position });
+    }
+    return results;
+  }
+
+  function clipLine(a, b, camera, side = 1) {
     // Positive combinations of two star vectors trace their minor great-circle arc.
-    // Clip that arc against the horizon and camera frustum before perspective division.
+    // Clip that arc against the requested hemisphere and frustum before perspective division.
+    if (side * a.up < 0 && side * b.up < 0) return null;
     const planesA = [
-      a.up, a.depth - 1e-7, a.depth * camera.halfX + a.x, a.depth * camera.halfX - a.x,
+      side * a.up, a.depth - 1e-7, a.depth * camera.halfX + a.x, a.depth * camera.halfX - a.x,
       a.depth * camera.halfY + a.y, a.depth * camera.halfY - a.y,
     ];
     const planesB = [
-      b.up, b.depth - 1e-7, b.depth * camera.halfX + b.x, b.depth * camera.halfX - b.x,
+      side * b.up, b.depth - 1e-7, b.depth * camera.halfX + b.x, b.depth * camera.halfX - b.x,
       b.depth * camera.halfY + b.y, b.depth * camera.halfY - b.y,
     ];
     let start = 0;
@@ -96,6 +110,13 @@ globalThis.SkyView = (() => {
     return camera.height / 2 + camera.focal * camera.sinAlt / camera.cosAlt;
   }
 
+  function elevationAt(camera, x, y) {
+    const right = (x - camera.width / 2) / camera.focal;
+    const up = (camera.height / 2 - y) / camera.focal;
+    const z = (camera.sinAlt + up * camera.cosAlt) / Math.hypot(1, right, up);
+    return Math.asin(Math.max(-1, Math.min(1, z))) / radians;
+  }
+
   return { initial, wrap, orientation, polarBearing, interpolate, drag,
-    camera, toCamera, point, clipLine, horizon };
+    camera, toCamera, point, celestialPoles, clipLine, horizon, elevationAt };
 })();

@@ -37,6 +37,11 @@ globalThis.HoshizoraJapanese = {
     south_pole: ["南極点"],
   },
   bodies: { Sun: "太陽", Moon: "月", Mercury: "水星", Venus: "金星", Mars: "火星", Jupiter: "木星", Saturn: "土星" },
+  poles: { north: "天の北極", south: "天の南極" },
+  skyStates: {
+    day: "昼", civil: "市民薄明", nautical: "航海薄明", astronomical: "天文薄明", night: "夜",
+    polarDay: "白夜", polarNight: "極夜",
+  },
   missingData: "恒星・星座・観測地点・天体計算のデータを読み込めませんでした。ZIP全体を展開したフォルダから開いてください。",
   noCanvas: "このブラウザでは Canvas を利用できません。",
   drawFailed: "星空の計算または描画に失敗しました。ページを開き直してください。",
@@ -45,12 +50,11 @@ globalThis.HoshizoraJapanese = {
   requestDate: "別の日時を指定するか、日時をリセットしてください。",
   play: "再生",
   pause: "一時停止",
-  enterImmersive: "没入モード",
-  exitImmersive: "通常に戻る",
   cardinals: ["北", "東", "南", "西"],
   directions: ["北", "北東", "東", "南東", "南", "南西", "西", "北西"],
   polarShortcuts: ["0°", "東90°", "180°", "西90°"],
-  polarLabel(degrees) {
+  polarLabel(bearing) {
+    const degrees = Math.round(bearing) % 360;
     if (degrees === 0 || degrees === 180) return `経度 ${degrees}°`;
     return degrees < 180 ? `東経 ${degrees}°` : `西経 ${360 - degrees}°`;
   },
@@ -74,5 +78,6 @@ globalThis.HoshizoraJapanese = {
   skyDirection: "方角を選ぶ",
   polarDirection: "経線方向を選ぶ",
   zenith: "天頂 90°",
-  altitude: (degrees) => `仰角 ${degrees}°`,
+  nadir: "天底 −90°",
+  altitude: (degrees) => degrees < 0 ? `俯角 ${-degrees}°` : `仰角 ${degrees}°`,
 };

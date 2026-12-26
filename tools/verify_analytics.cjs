@@ -15,8 +15,19 @@ const originalReferrer = "https://member:password@outside.invalid:8443/path?refe
 const safeOrigin = "https://outside.invalid:8443";
 const names = [
   "date_change", "time_change", "location_change", "direction_change", "speed_change",
-  "immersive_mode_enter", "guide_toggle", "now_sky_select", "tonight_sky_select",
+  "guide_toggle", "now_sky_select", "tonight_sky_select",
+  "astronomy_event_list_open", "astronomy_event_select",
 ];
+
+const readme = fs.readFileSync(path.join(__dirname, "../README.md"), "utf8");
+const spec = readme.split("### GA4の計測仕様")[1].split("### 公開後にGA4を確認する")[0];
+const documented = [...spec.matchAll(/^\| `([a-z_]+)` \|/gm)].map(row => row[1]);
+assert.deepEqual(documented, names);
+assert.match(spec, /`immersive_mode_enter` は段階D1のモード統合で終了/);
+const emitters = ["app.js", "event-travel.js"].flatMap(file =>
+  [...fs.readFileSync(path.join(__dirname, "../docs/assets", file), "utf8")
+    .matchAll(/\brecord\("([a-z_]+)"\)/g)].map(row => row[1]));
+assert.deepEqual([...new Set(emitters)].sort(), [...names].sort());
 
 function browser({ href = live, shared = new Map(), tab = new Map(), referrer = safeOrigin + "/",
   lockedReferrer = false, readError = false, writeError = false, removeError = false,
@@ -96,7 +107,13 @@ function browser({ href = live, shared = new Map(), tab = new Map(), referrer = 
     const original = context.dataLayer.push;
     context.dataLayer.push = function (entry) {
       const args = JSON.parse(JSON.stringify(Array.from(entry)));
-      if (args[0] === "event" && !context[disabled]) sent.push(args);
+      if (!context[disabled]) {
+        if (args[0] === "event") sent.push(args);
+        if (args[0] === "config" && args[2].send_page_view === true) {
+          const page = Object.fromEntries(Object.entries(args[2]).filter(([key]) => /^(page|campaign)_/.test(key)));
+          sent.push(["event", "page_view", { ...page, send_to: args[1] }]);
+        }
+      }
       return original.call(this, entry);
     };
     tag.load();
@@ -169,7 +186,9 @@ assert(!Object.hasOwn(set[1], "ignore_referrer"));
 assert.equal(config[2].page_referrer, safeOrigin);
 assert.equal(js[0], "js");
 assert.equal(config[0], "config");
-assert.equal(config[2].send_page_view, false);
+assert.equal(config[2].send_page_view, true);
+assert.equal(granted.reloads(), 0);
+assert(!commands.some(([command, name]) => command === "event" && name === "page_view"));
 assert.equal(config[2].allow_google_signals, false);
 assert.equal(config[2].allow_ad_personalization_signals, false);
 assert.equal(config[2].cookie_domain, "none");
@@ -179,6 +198,7 @@ assert.equal(config[2].cookie_path, "/hoshizora/");
 
 for (const name of names) granted.record(name, { forbidden: "private-date-time-city" });
 granted.record("drag");
+granted.record("immersive_mode_enter"); // The unified view no longer emits or accepts the retired event.
 granted.record("page_view");
 granted.record("form_submit");
 assert.deepEqual(granted.sent.map((message) => message[1]), ["page_view", ...names]);

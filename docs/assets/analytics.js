@@ -24,7 +24,8 @@
   let safePage;
   const eventNames = new Set([
     "date_change", "time_change", "location_change", "direction_change",
-    "speed_change", "immersive_mode_enter", "guide_toggle", "now_sky_select", "tonight_sky_select",
+    "speed_change", "guide_toggle", "now_sky_select", "tonight_sky_select",
+    "astronomy_event_list_open", "astronomy_event_select",
   ]);
   const panel = document.getElementById("analytics-consent");
   const settings = document.getElementById("analytics-settings");
@@ -36,7 +37,6 @@
   let script = null;
   let tagAttempted = false;
   let ready = false;
-  let pageViewSent = false;
   window[disableKey] = true;
   window.HoshizoraAnalytics = Object.freeze({ record });
 
@@ -207,7 +207,8 @@
           gtag("js", new Date());
           gtag("config", measurement, {
             ...safePage,
-            send_page_view: false,
+            // Let this single configuration own the initial page view.
+            send_page_view: true,
             allow_google_signals: false,
             allow_ad_personalization_signals: false,
             cookie_prefix: cookiePrefix,
@@ -217,10 +218,6 @@
             cookie_expires: cookieLifetime,
             cookie_update: false,
           });
-          if (!pageViewSent) {
-            gtag("event", "page_view", { ...safePage, send_to: measurement });
-            pageViewSent = true;
-          }
           ready = true;
         } catch {
           stop();

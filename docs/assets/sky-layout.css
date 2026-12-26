@@ -1,0 +1,240 @@
+/* The sky keeps the same viewport and projection when a panel opens. */
+.sky-app { overflow: hidden; }
+.sky-app .layout {
+  --top: max(10px, env(safe-area-inset-top));
+  --bottom-safe: max(7px, env(safe-area-inset-bottom));
+  --bottom: max(var(--bottom-safe), var(--keyboard-inset, 0px));
+  --left: max(10px, env(safe-area-inset-left));
+  --right: max(10px, env(safe-area-inset-right));
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  padding: 0;
+  margin: 0;
+  container: sky-layout / size;
+}
+.sky-app .page-header, .sky-app .view-instructions {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.sky-app [hidden] { display: none !important; }
+.sky-app .sky-view { position: absolute; inset: 0; border: 0; border-radius: 0; }
+.sky-app .plot { height: 100%; }
+.sky-app .clock {
+  position: absolute;
+  z-index: 1;
+  top: var(--top);
+  left: var(--left);
+  min-width: 0;
+  max-width: 62%;
+  padding: 3px 7px;
+  border-radius: 7px;
+  background: #081321d9;
+  pointer-events: none;
+}
+.sky-app .clock-label {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  margin: 0;
+  color: var(--text);
+  letter-spacing: 0;
+}
+.sky-app .timezone { margin: 0; }
+.sky-app .clock time { gap: 0 8px; }
+.sky-app .clock-date, .sky-app .clock-figures { font-size: .8rem; }
+.sky-app .sky-state { font-size: .64rem; letter-spacing: 0; }
+.sky-app .view-title {
+  inset: calc(var(--top) + 64px) auto auto var(--left);
+  color: #dce8f6;
+  font-size: .72rem;
+}
+.sky-app .view-controls {
+  position: absolute;
+  inset: var(--top) var(--right) auto auto;
+  max-width: calc(100% - var(--left) - var(--right));
+  z-index: 1;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.sky-app .direction-buttons button { min-height: 44px; background: #101a2ae8; }
+.sky-app .direction-buttons button[aria-pressed="true"] { background: #244667; }
+
+.sky-app .command-deck {
+  position: absolute;
+  inset: auto var(--right) var(--bottom) var(--left);
+  z-index: 2;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+.sky-app .controls {
+  pointer-events: auto;
+  justify-content: center;
+  min-width: 0;
+  max-width: 100%;
+  width: fit-content;
+  min-height: 0;
+  gap: 8px;
+  margin: 0;
+  padding: 2px 6px;
+  border: 1px solid var(--stroke);
+  border-radius: 12px;
+  background: #0c1727f5;
+}
+.sky-app .actions { flex: 0 0 auto; flex-wrap: nowrap; width: auto; gap: 3px; }
+.sky-app .actions button, .sky-app .speed-control select, .observation-nav button {
+  min-height: 44px;
+  padding: 2px 6px;
+  background: transparent;
+}
+.sky-app #toggle-play { min-width: 44px; background: #244768; color: #f0f7ff; border-color: #709ac2; }
+.sky-app #toggle-play:not(:disabled):hover { background: #305a80; }
+.sky-app #toggle-play[data-playing="true"] { background: #f3d797; color: #1b2231; border-color: #ffe4a5; }
+.sky-app #toggle-play[data-playing="true"]:not(:disabled):hover { background: #ffe7ad; }
+.sky-app .speed-control > span { display: none; }
+.sky-app .speed-control select { font-size: .78rem; }
+.observation-nav {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  gap: 3px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.observation-nav button {
+  flex: 1 0 auto;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  min-width: 44px;
+  gap: 0;
+  padding-inline: 9px;
+  border-color: transparent;
+  font-size: .7rem;
+  line-height: 1.2;
+}
+.observation-nav svg { width: 17px; height: 17px; stroke: #a8c0db; fill: none; stroke-width: 1.5; }
+.observation-nav button[aria-expanded="true"] { background: #28425d; border-color: #527597; }
+.sky-app .actions button:not(:disabled):hover, .observation-nav button:not(:disabled):hover { background: #243954; }
+
+.sky-app .settings {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  width: min(100%, 600px);
+  max-height: 38cqh;
+  max-height: min(38cqh, calc(100cqh - var(--keyboard-inset, 0px) - 64px));
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  pointer-events: auto;
+  border: 1px solid #354961;
+  border-radius: 13px;
+  background: #142236f5;
+}
+.observation-panel-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 5px 0 12px;
+  border-bottom: 1px solid #2b3e55;
+}
+.observation-panel-bar h2 { margin: 0; font-size: .94rem; font-weight: 600; }
+#close-panel {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  color: #c4d5e8;
+  font-size: 1.3rem;
+}
+.observation-panel-content {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 8px 12px 10px;
+}
+.sky-app .settings[data-category="site-controls"], .sky-app .settings[data-category="preview-controls"] { max-height: 53cqh; }
+.sky-app .settings.keyboard-open { max-height: min(58cqh, calc(100cqh - var(--keyboard-inset, 0px) - 63px)); }
+.sky-app .settings-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.sky-app .setting-field { gap: 2px; }
+.sky-app .time-shortcuts { margin: 6px 0 0; gap: 4px; }
+.sky-app .time-shortcuts button { min-height: 44px; padding-inline: 8px; font-size: .75rem; }
+.time-scale-label { display: flex; justify-content: space-between; margin-top: 5px; font-size: .76rem; }
+.time-scale { position: relative; min-height: 44px; display: grid; align-items: center; isolation: isolate; }
+#time-band { width: 100%; height: 9px; border-radius: 8px; position: absolute; pointer-events: none; }
+#day-time { z-index: 1; width: 100%; margin: 0; height: 44px; background: transparent; appearance: none; accent-color: var(--accent); cursor: pointer; touch-action: pan-y; }
+#day-time::-moz-range-track { background: transparent; border: 0; }
+#day-time::-webkit-slider-runnable-track { background: transparent; }
+#day-time::-webkit-slider-thumb { appearance: none; width: 17px; height: 17px; border: 2px solid #0b1625; border-radius: 50%; background: var(--accent); }
+.time-band-legend { display: flex; flex-wrap: wrap; gap: 2px 8px; margin: -2px 0 0; font-size: .65rem; color: var(--muted); }
+.time-band-legend span::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-inline-end: 3px; border-radius: 2px; background: var(--phase); }
+.time-band-legend .day { --phase: #77b8e9; }
+.time-band-legend .civil { --phase: #eca982; }
+.time-band-legend .nautical { --phase: #a483ae; }
+.time-band-legend .astronomical { --phase: #53759b; }
+.time-band-legend .night { --phase: #253b60; }
+.sky-app .settings .guide-settings { margin: 0; }
+.sky-app .guide-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; gap: 5px; }
+.sky-app .guide-options label { min-height: 44px; padding-inline: 5px; font-size: .77rem; }
+.panel-hint { margin: 5px 0 0; font-size: .72rem; color: var(--muted); }
+.sky-app .settings-notice { margin-block: 6px; }
+.sky-app .sky-notice { position: absolute; z-index: 1; inset: auto var(--right) 74px var(--left); margin: 0 auto; width: fit-content; max-width: 90%; padding: 7px 10px; border-radius: 8px; background: #0f192ae9; color: var(--accent); }
+.sky-app:has(#observation-panel:not([hidden])[data-category="date-controls"], #observation-panel:not([hidden])[data-category="place-controls"]) .sky-notice { display: none; }
+.sky-app .analytics-consent:not([hidden]) { top: max(85px, calc(env(safe-area-inset-top) + 66px)); bottom: auto; max-height: 48dvh; align-items: flex-start; }
+.sky-app .nojs-links { position: absolute; bottom: var(--bottom); left: var(--left); }
+.sky-app .settings .footer { font-size: .76rem; margin: 8px 0 0; }
+.sky-app .development-preview {
+  position: absolute;
+  z-index: 1;
+  top: calc(max(10px, env(safe-area-inset-top)) + 48px);
+  right: max(10px, env(safe-area-inset-right));
+  max-width: min(48vw, 440px);
+  padding: 3px 6px;
+  font-size: .61rem;
+  pointer-events: none;
+}
+@container sky-layout (orientation: landscape) {
+  .sky-app .settings {
+    right: 0;
+    width: clamp(252px, 30cqw, 376px);
+    max-height: calc(100cqh - var(--bottom) - 118px);
+  }
+  .sky-app .settings[data-category="site-controls"], .sky-app .settings[data-category="preview-controls"] {
+    max-height: calc(100cqh - var(--bottom) - 118px);
+  }
+}
+@container sky-layout (max-width: 530px) {
+  .sky-app .controls { gap: 4px; padding-inline: 3px; }
+  .observation-nav { gap: 0; }
+  .observation-nav button { padding-inline: 3px; }
+  .sky-app #play-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .sky-app .direction-buttons { gap: 1px; }
+  .sky-app .direction-buttons button { min-width: 34px; padding-inline: 5px; }
+  .sky-app .clock { max-width: calc(100% - var(--left) - var(--right) - 147px); }
+}
+@container sky-layout (max-height: 400px) and (orientation: landscape) {
+  .sky-app .settings { width: min(50%, 316px); }
+}
+
+.sky-app .below-horizon {
+  position: absolute;
+  top: calc(100% + 3px);
+  left: 0;
+  padding: 2px 5px;
+  border-radius: 4px;
+  white-space: nowrap;
+  background: #081321e8;
+  color: #cee1f4;
+  font-size: .65rem;
+  letter-spacing: 0;
+}
