@@ -89,6 +89,14 @@ globalThis.EventTravel = (() => {
     return figure;
   }
 
+  function viewingEstimate(d) {
+    const { count, site } = meteorViewing.results[d.event.eventId];
+    return {
+      amount: count.toLocaleString("ja-JP", { maximumFractionDigits: 1 }),
+      reference: `${d.storm ? 2001 : meteorViewing.year}年・${siteName(observation.locations[site])}`,
+    };
+  }
+
   function meteorOverview(d) {
     const group = node("div", undefined, "travel-meteor-guide");
     const { shower, storm } = d;
@@ -101,11 +109,9 @@ globalThis.EventTravel = (() => {
       : "ZHRは空が十分暗く、放射点が天頂にある理想条件での目安です。";
     group.append(node("strong", hourly), node("p", `流星の速さは約${shower.speedKmS} km/s。${fireballs}`),
       node("p", meaning + " 画面内の出現数は鑑賞用の演出で、視野や空の明るさなどで変わります。"));
-    const { count, site } = meteorViewing.results[d.event.eventId];
-    const viewingYear = storm ? "2001年" : meteorViewing.year + "年";
-    const amount = count.toLocaleString("ja-JP", { maximumFractionDigits: 1 });
+    const { amount, reference } = viewingEstimate(d);
     group.append(node("strong", `鑑賞用の目安 · 120倍速で実時間1分あたり平均約${amount}個`, "travel-viewing-amount"),
-      node("p", `${viewingYear}のおすすめ条件（${siteName(observation.locations[site])}）をスマートフォン相当の画面で${meteorViewing.trials}回再現した参考値です。年・地点・空の明るさ・視野や出現間隔によって変わり、見えないこともあります。`));
+      node("p", `${reference}のおすすめ条件をスマートフォン相当の画面で${meteorViewing.trials}回再現した参考値です。年・地点・空の明るさ・視野や出現間隔によって変わり、見えないこともあります。`));
     return group;
   }
 
@@ -150,6 +156,7 @@ globalThis.EventTravel = (() => {
       if (timeClass === "annual") rows.sort((a, b) => a.peak - b.peak);
       else rows.sort((a, b) => Number(Boolean(b.storm)) - Number(Boolean(a.storm)) || a.start - b.start);
       get("travel-empty").hidden = Boolean(rows.length);
+      get("travel-viewing-note").hidden = !rows.some(d => d.shower);
       get("travel-events").replaceChildren(...rows.map(d => {
         const li = node("li");
         const open = button(undefined, () => {
@@ -160,8 +167,14 @@ globalThis.EventTravel = (() => {
         });
         open.dataset.event = d.event.eventId;
         const timing = d.event.kind === "annual" ? date(d.peak) + "ごろの標準極大（UTC）" : range(d);
-        open.append(node("strong", d.title), node("time", timing), node("p", d.event.description),
-          node("p", d.event.highlight), node("span", proven(d), "travel-option-meta"));
+        open.append(node("strong", d.title), node("time", timing), node("p", d.event.description));
+        if (d.shower) {
+          const { amount, reference } = viewingEstimate(d);
+          open.append(node("strong", `鑑賞用 約${amount}個／分`, "travel-viewing-rate"),
+            node("span", `測定条件 ${reference}`, "travel-viewing-reference"));
+        }
+        if (d.event.highlight) open.append(node("p", d.event.highlight));
+        open.append(node("span", proven(d), "travel-option-meta"));
         li.append(open);
         return li;
       }));
@@ -230,7 +243,8 @@ globalThis.EventTravel = (() => {
       const intro = photo ? [photoFigure(photo, d.comet.predicted)] : [node("p", range(d))];
       if (d.storm) intro.push(photoFigure(leonidsPhoto, false, true));
       detailPane.replaceChildren(back, heading, ...intro, node("p", d.event.description),
-        node("p", d.event.highlight), ...(d.shower ? [meteorOverview(d)] : []), observing, notes);
+        ...(d.event.highlight ? [node("p", d.event.highlight)] : []),
+        ...(d.shower ? [meteorOverview(d)] : []), observing, notes);
       screen(detailPane);
       if (d.event.hold) {
         observing.append(node("p", "光度資料が揃うまで、星空への移動はできません。"));

@@ -13,3 +13,5 @@ Source: International Meteor Organization (IMO) – [www.imo.net](https://www.im
 ## 2001年しし座流星嵐の観測写真
 
 イベント詳細にAlpsdakeの観測写真を掲載しています。Wikimedia Commonsの作品ページで撮影者本人の作品と利用条件を確認しました。原本のEXIFにある撮影記録は2001年11月19日02:52:29、露光10秒です。作品ページによる撮影地は日本です。タイムゾーンと詳細地点は確認できませんでした。原本を切り取らず長辺640pxに縮小し、メタデータを除いてWebP化しています。配信用画像はCC BY-SA 3.0で、著作者表示・ライセンス表示・変更の明示と継承条件に従って再配布、加工、商用利用ができます。 [Alpsdakeの原本とクレジット](https://commons.wikimedia.org/wiki/File:Leonids_and_Orion_in_Japan_01.jpg) · [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)
+
+Ver.1.2.1の候補調査では、同じ夜の流星を小窓に並べたAlpsdakeのパブリックドメイン作品と、複数の流星を同じ視野に捉えたAPOD掲載作品を確認しました。前者は別カットを小窓で示す構成で、後者は撮影者の著作権表示があり再配布・加工の許諾を確認できなかったため、掲載中の写真を継続します。 [Alpsdakeの候補作品](https://commons.wikimedia.org/wiki/File:Leonids_Shishizaryuuseigun2_2001_11_19.jpg) · [Sherry Buttnorの観測写真](https://apod.nasa.gov/apod/ap011120.html) · [Jerry Lodrigussの観測写真](https://apod.nasa.gov/apod/ap011122.html)

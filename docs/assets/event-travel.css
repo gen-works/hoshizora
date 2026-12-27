@@ -43,6 +43,9 @@
 .travel-events strong, .travel-page h3 { font-size: .99rem; color: #eef5ff; }
 .travel-events time, .travel-page p, .travel-page dt, .travel-option-meta { font-size: .81rem; color: #c0d1e4; }
 .travel-events p { margin: 0; font-size: .8rem; color: #d5e2f0; line-height: 1.45; }
+.travel-viewing-note, .travel-events .travel-viewing-reference { font-size: .8rem; color: #c0d1e4; line-height: 1.45; }
+.travel-viewing-note { margin: 0 0 .65rem; }
+.travel-events .travel-viewing-rate { color: #c4e0ff; }
 .travel-page h3 { margin: .65rem 0 .35rem; }
 .travel-page h4 { font-size: .87rem; margin: .7rem 0 .25rem; }
 .travel-page p { margin: .45rem 0; }

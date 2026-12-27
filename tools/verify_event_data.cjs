@@ -114,14 +114,16 @@ function validate({ sources, showers, annual, comets, events }) {
   for (const e of events) {
     id(e.eventId);
     assert(["annual", "special"].includes(e.kind)); nonempty(e.description);
-    nonempty(e.highlight);
     assert(["meteor", "comet"].includes(e.phenomenon));
     assert(Array.isArray(e.sources) && e.sources.length && e.sources.every(source => Object.hasOwn(sources, source)));
     assert(Array.isArray(e.historicalRegions) && e.historicalRegions.every(region => regions.includes(region)));
     if (e.phenomenon === "meteor") {
+      assert.equal(e.highlight, undefined);
+      assert.match(e.description, /^[^。]+。$/);
       assert(groups.has(e.target) && e.hold === false);
       if (e.kind === "special") assert(annual.some(a => a.showerId === e.target));
     } else {
+      nonempty(e.highlight);
       const comet = comets.find(c => c.apparitionId === e.target);
       assert(comet && e.kind === "special");
       assert.equal(e.hold, comet.photometry === "hold");
