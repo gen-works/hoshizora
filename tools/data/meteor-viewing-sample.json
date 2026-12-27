@@ -1,0 +1,110 @@
+{
+  "year": 2026,
+  "trials": 128,
+  "results": {
+    "qua": {
+      "site": "north_pole",
+      "utc": "2026-01-03T21:24:03.326Z",
+      "count": 9.55,
+      "first": 4.1,
+      "gap": 3.9,
+      "zero": 0
+    },
+    "lyr": {
+      "site": "taipei",
+      "utc": "2026-04-22T18:34:03.767Z",
+      "count": 1.93,
+      "first": 18.2,
+      "gap": 11,
+      "zero": 22
+    },
+    "eta": {
+      "site": "singapore",
+      "utc": "2026-05-06T21:42:17.162Z",
+      "count": 3.31,
+      "first": 3.5,
+      "gap": 3.1,
+      "zero": 2
+    },
+    "sda": {
+      "site": "santiago",
+      "utc": "2026-08-01T06:55:22.833Z",
+      "count": 3.16,
+      "first": 10.1,
+      "gap": 10.6,
+      "zero": 6
+    },
+    "per": {
+      "site": "paris",
+      "utc": "2026-08-13T00:57:26.873Z",
+      "count": 9.95,
+      "first": 4,
+      "gap": 3.7,
+      "zero": 0
+    },
+    "dra": {
+      "site": "new_york",
+      "utc": "2026-10-08T23:57:56.964Z",
+      "count": 1.38,
+      "first": 29.5,
+      "gap": 10.5,
+      "zero": 34
+    },
+    "ori": {
+      "site": "bangkok",
+      "utc": "2026-10-21T20:28:21.050Z",
+      "count": 3.59,
+      "first": 9.6,
+      "gap": 8.5,
+      "zero": 2
+    },
+    "sta": {
+      "site": "bangkok",
+      "utc": "2026-11-05T17:47:13.960Z",
+      "count": 1.41,
+      "first": 25,
+      "gap": 13.4,
+      "zero": 37
+    },
+    "nta": {
+      "site": "taipei",
+      "utc": "2026-11-12T16:21:29.934Z",
+      "count": 1.38,
+      "first": 25.4,
+      "gap": 10.9,
+      "zero": 31
+    },
+    "leo": {
+      "site": "cairo",
+      "utc": "2026-11-18T01:28:00.108Z",
+      "count": 1.45,
+      "first": 27.4,
+      "gap": 12,
+      "zero": 31
+    },
+    "gem": {
+      "site": "los_angeles",
+      "utc": "2026-12-14T09:53:21.723Z",
+      "count": 14.02,
+      "first": 2.7,
+      "gap": 2.8,
+      "zero": 0
+    },
+    "leonids-2001": {
+      "site": "tokyo",
+      "utc": "2001-11-18T18:32:00.000Z",
+      "count": 30.3,
+      "first": 0.8,
+      "gap": 0.9,
+      "zero": 0
+    },
+    "sporadic": {
+      "site": "tokyo",
+      "utc": "2026-02-14T13:00:00.000Z",
+      "count": 0.3,
+      "first": null,
+      "gap": 16.8,
+      "zero": 98
+    }
+  }
+}

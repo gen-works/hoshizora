@@ -1,0 +1,1225 @@
+[
+  {
+    "showerId": "qua",
+    "name": "しぶんぎ座",
+    "approved": true,
+    "startDate": "2026-12-28",
+    "endDate": "2027-01-12",
+    "startDeg": 275.86,
+    "peakDeg": 283.15,
+    "endDeg": 292.17,
+    "raDeg": 230,
+    "decDeg": 49,
+    "equinox": "J2000",
+    "radiantFrame": "EQJ",
+    "speedKmS": 41,
+    "zhr": 80,
+    "populationIndex": 2.1,
+    "raDrift": 0.6,
+    "decDrift": -0.2,
+    "curve": {
+      "beforeDeg": 0.11,
+      "afterDeg": 0.16
+    },
+    "features": "鋭い極大。極大後にも明るい流星・火球の報告があります。",
+    "fireballs": true,
+    "origin": {
+      "default": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "label",
+        "method": "Shower identification, notes and coordinate convention from IMO 2027."
+      },
+      "startDate": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "date",
+        "method": "IMO 2027 Table 5. Calendar dates describe the reference activity window."
+      },
+      "endDate": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "date",
+        "method": "IMO 2027 Table 5. Calendar dates describe the reference activity window."
+      },
+      "startDeg": {
+        "source": "imo2027",
+        "kind": "calculated",
+        "unit": "deg",
+        "method": "Apparent geocentric solar longitude on the listed 2027 date in ECL J2000. End is exclusive."
+      },
+      "endDeg": {
+        "source": "imo2027",
+        "kind": "calculated",
+        "unit": "deg",
+        "method": "Apparent geocentric solar longitude on the listed 2027 date in ECL J2000. End is exclusive."
+      },
+      "peakDeg": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "deg",
+        "method": "IMO 2027 Table 5, J2000."
+      },
+      "raDeg": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "deg",
+        "method": "IMO 2027 Table 5, at reference peak."
+      },
+      "decDeg": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "deg",
+        "method": "IMO 2027 Table 5, at reference peak."
+      },
+      "speedKmS": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "km/s",
+        "method": "IMO 2027 Table 5, geocentric speed."
+      },
+      "zhr": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "meteors/h",
+        "method": "IMO 2027 Table 5; nominal reference value. Plus signs indicate variability, not a fixed forecast."
+      },
+      "populationIndex": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "ratio",
+        "method": "IMO 2027 Table 5, reference brightness distribution."
+      },
+      "raDrift": {
+        "source": "imo2027",
+        "kind": "calculated",
+        "unit": "deg/deg",
+        "method": "Rounded local slope derived from IMO 2027 Table 6 samples. Seasonal solar longitude approximates elapsed days."
+      },
+      "decDrift": {
+        "source": "imo2027",
+        "kind": "calculated",
+        "unit": "deg/deg",
+        "method": "Rounded local slope derived from IMO 2027 Table 6 samples. Seasonal solar longitude approximates elapsed days."
+      },
+      "curve": {
+        "source": "imo2027",
+        "kind": "effect",
+        "unit": "deg",
+        "method": "Preview half widths by side, informed by the calendar text and listed activity window."
+      }
+    }
+  },
+  {
+    "showerId": "lyr",
+    "name": "4月こと座",
+    "approved": true,
+    "startDate": "2027-04-14",
+    "endDate": "2027-04-30",
+    "startDeg": 23.45,
+    "peakDeg": 32.32,
+    "endDeg": 40.03,
+    "raDeg": 271,
+    "decDeg": 34,
+    "equinox": "J2000",
+    "radiantFrame": "EQJ",
+    "speedKmS": 49,
+    "zhr": 18,
+    "populationIndex": 2.1,
+    "raDrift": 1.07,
+    "decDrift": 0,
+    "curve": {
+      "beforeDeg": 0.65,
+      "afterDeg": 0.55
+    },
+    "features": "極大の幅や出現数に年ごとの差があります。",
+    "fireballs": false,
+    "origin": {
+      "default": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "label",
+        "method": "Shower identification, notes and coordinate convention from IMO 2027."
+      },
+      "startDate": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "date",
+        "method": "IMO 2027 Table 5. Calendar dates describe the reference activity window."
+      },
+      "endDate": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "date",
+        "method": "IMO 2027 Table 5. Calendar dates describe the reference activity window."
+      },
+      "startDeg": {
+        "source": "imo2027",
+        "kind": "calculated",
+        "unit": "deg",
+        "method": "Apparent geocentric solar longitude on the listed 2027 date in ECL J2000. End is exclusive."
+      },
+      "endDeg": {
+        "source": "imo2027",
+        "kind": "calculated",
+        "unit": "deg",
+        "method": "Apparent geocentric solar longitude on the listed 2027 date in ECL J2000. End is exclusive."
+      },
+      "peakDeg": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "deg",
+        "method": "IMO 2027 Table 5, J2000."
+      },
+      "raDeg": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "deg",
+        "method": "IMO 2027 Table 5, at reference peak."
+      },
+      "decDeg": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "deg",
+        "method": "IMO 2027 Table 5, at reference peak."
+      },
+      "speedKmS": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "km/s",
+        "method": "IMO 2027 Table 5, geocentric speed."
+      },
+      "zhr": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "meteors/h",
+        "method": "IMO 2027 Table 5; nominal reference value. Plus signs indicate variability, not a fixed forecast."
+      },
+      "populationIndex": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "ratio",
+        "method": "IMO 2027 Table 5, reference brightness distribution."
+      },
+      "raDrift": {
+        "source": "imo2027",
+        "kind": "calculated",
+        "unit": "deg/deg",
+        "method": "Rounded local slope derived from IMO 2027 Table 6 samples. Seasonal solar longitude approximates elapsed days."
+      },
+      "decDrift": {
+        "source": "imo2027",
+        "kind": "calculated",
+        "unit": "deg/deg",
+        "method": "Rounded local slope derived from IMO 2027 Table 6 samples. Seasonal solar longitude approximates elapsed days."
+      },
+      "curve": {
+        "source": "imo2027",
+        "kind": "effect",
+        "unit": "deg",
+        "method": "Preview half widths by side, informed by the calendar text and listed activity window."
+      }
+    }
+  },
+  {
+    "showerId": "eta",
+    "name": "みずがめ座η",
+    "approved": true,
+    "startDate": "2027-04-19",
+    "endDate": "2027-05-28",
+    "startDeg": 28.34,
+    "peakDeg": 45.5,
+    "endDeg": 67.05,
+    "raDeg": 338,
+    "decDeg": -1,
+    "equinox": "J2000",
+    "radiantFrame": "EQJ",
+    "speedKmS": 66,
+    "zhr": 50,
+    "populationIndex": 2.4,
+    "raDrift": 0.97,
+    "decDrift": 0.4,
+    "curve": {
+      "beforeDeg": 3.5,
+      "afterDeg": 4.5
+    },
+    "features": "速度が速く、放射点が高くなる南側の地域で見やすくなります。",
+    "fireballs": false,
+    "origin": {
+      "default": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "label",
+        "method": "Shower identification, notes and coordinate convention from IMO 2027."
+      },
+      "startDate": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "date",
+        "method": "IMO 2027 Table 5. Calendar dates describe the reference activity window."
+      },
+      "endDate": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "date",
+        "method": "IMO 2027 Table 5. Calendar dates describe the reference activity window."
+      },
+      "startDeg": {
+        "source": "imo2027",
+        "kind": "calculated",
+        "unit": "deg",
+        "method": "Apparent geocentric solar longitude on the listed 2027 date in ECL J2000. End is exclusive."
+      },
+      "endDeg": {
+        "source": "imo2027",
+        "kind": "calculated",
+        "unit": "deg",
+        "method": "Apparent geocentric solar longitude on the listed 2027 date in ECL J2000. End is exclusive."
+      },
+      "peakDeg": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "deg",
+        "method": "IMO 2027 Table 5, J2000."
+      },
+      "raDeg": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "deg",
+        "method": "IMO 2027 Table 5, at reference peak."
+      },
+      "decDeg": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "deg",
+        "method": "IMO 2027 Table 5, at reference peak."
+      },
+      "speedKmS": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "km/s",
+        "method": "IMO 2027 Table 5, geocentric speed."
+      },
+      "zhr": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "meteors/h",
+        "method": "IMO 2027 Table 5; nominal reference value. Plus signs indicate variability, not a fixed forecast."
+      },
+      "populationIndex": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "ratio",
+        "method": "IMO 2027 Table 5, reference brightness distribution."
+      },
+      "raDrift": {
+        "source": "imo2027",
+        "kind": "calculated",
+        "unit": "deg/deg",
+        "method": "Rounded local slope derived from IMO 2027 Table 6 samples. Seasonal solar longitude approximates elapsed days."
+      },
+      "decDrift": {
+        "source": "imo2027",
+        "kind": "calculated",
+        "unit": "deg/deg",
+        "method": "Rounded local slope derived from IMO 2027 Table 6 samples. Seasonal solar longitude approximates elapsed days."
+      },
+      "curve": {
+        "source": "imo2027",
+        "kind": "effect",
+        "unit": "deg",
+        "method": "Preview half widths by side, informed by the calendar text and listed activity window."
+      }
+    }
+  },
+  {
+    "showerId": "sda",
+    "name": "みずがめ座δ南",
+    "approved": true,
+    "startDate": "2027-07-12",
+    "endDate": "2027-08-23",
+    "startDeg": 109.08,
+    "peakDeg": 128,
+    "endDeg": 150.24,
+    "raDeg": 340,
+    "decDeg": -16,
+    "equinox": "J2000",
+    "radiantFrame": "EQJ",
+    "speedKmS": 41,
+    "zhr": 25,
+    "populationIndex": 2.5,
+    "raDrift": 0.75,
+    "decDrift": 0.22,
+    "curve": {
+      "beforeDeg": 4.5,
+      "afterDeg": 3
+    },
+    "features": "南天で放射点が高くなります。極大付近で明るい流星が多く見られます。",
+    "fireballs": false,
+    "origin": {
+      "default": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "label",
+        "method": "Shower identification, notes and coordinate convention from IMO 2027."
+      },
+      "startDate": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "date",
+        "method": "IMO 2027 Table 5. Calendar dates describe the reference activity window."
+      },
+      "endDate": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "date",
+        "method": "IMO 2027 Table 5. Calendar dates describe the reference activity window."
+      },
+      "startDeg": {
+        "source": "imo2027",
+        "kind": "calculated",
+        "unit": "deg",
+        "method": "Apparent geocentric solar longitude on the listed 2027 date in ECL J2000. End is exclusive."
+      },
+      "endDeg": {
+        "source": "imo2027",
+        "kind": "calculated",
+        "unit": "deg",
+        "method": "Apparent geocentric solar longitude on the listed 2027 date in ECL J2000. End is exclusive."
+      },
+      "peakDeg": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "deg",
+        "method": "IMO 2027 Table 5, J2000."
+      },
+      "raDeg": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "deg",
+        "method": "IMO 2027 Table 5, at reference peak."
+      },
+      "decDeg": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "deg",
+        "method": "IMO 2027 Table 5, at reference peak."
+      },
+      "speedKmS": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "km/s",
+        "method": "IMO 2027 Table 5, geocentric speed."
+      },
+      "zhr": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "meteors/h",
+        "method": "IMO 2027 Table 5; nominal reference value. Plus signs indicate variability, not a fixed forecast."
+      },
+      "populationIndex": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "ratio",
+        "method": "IMO 2027 Table 5, reference brightness distribution."
+      },
+      "raDrift": {
+        "source": "imo2027",
+        "kind": "calculated",
+        "unit": "deg/deg",
+        "method": "Rounded local slope derived from IMO 2027 Table 6 samples. Seasonal solar longitude approximates elapsed days."
+      },
+      "decDrift": {
+        "source": "imo2027",
+        "kind": "calculated",
+        "unit": "deg/deg",
+        "method": "Rounded local slope derived from IMO 2027 Table 6 samples. Seasonal solar longitude approximates elapsed days."
+      },
+      "curve": {
+        "source": "imo2027",
+        "kind": "effect",
+        "unit": "deg",
+        "method": "Preview half widths by side, informed by the calendar text and listed activity window."
+      }
+    }
+  },
+  {
+    "showerId": "per",
+    "name": "ペルセウス座",
+    "approved": true,
+    "startDate": "2027-07-17",
+    "endDate": "2027-08-24",
+    "startDeg": 113.84,
+    "peakDeg": 140,
+    "endDeg": 151.21,
+    "raDeg": 48,
+    "decDeg": 58,
+    "equinox": "J2000",
+    "radiantFrame": "EQJ",
+    "speedKmS": 59,
+    "zhr": 110,
+    "populationIndex": 2.2,
+    "raDrift": 1.3,
+    "decDrift": 0.12,
+    "curve": {
+      "beforeDeg": 1.2,
+      "afterDeg": 1.6
+    },
+    "features": "速度が速く、年によって主極大後にも活動が高まります。",
+    "fireballs": false,
+    "origin": {
+      "default": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "label",
+        "method": "Shower identification, notes and coordinate convention from IMO 2027."
+      },
+      "startDate": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "date",
+        "method": "IMO 2027 Table 5. Calendar dates describe the reference activity window."
+      },
+      "endDate": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "date",
+        "method": "IMO 2027 Table 5. Calendar dates describe the reference activity window."
+      },
+      "startDeg": {
+        "source": "imo2027",
+        "kind": "calculated",
+        "unit": "deg",
+        "method": "Apparent geocentric solar longitude on the listed 2027 date in ECL J2000. End is exclusive."
+      },
+      "endDeg": {
+        "source": "imo2027",
+        "kind": "calculated",
+        "unit": "deg",
+        "method": "Apparent geocentric solar longitude on the listed 2027 date in ECL J2000. End is exclusive."
+      },
+      "peakDeg": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "deg",
+        "method": "IMO 2027 Table 5, J2000."
+      },
+      "raDeg": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "deg",
+        "method": "IMO 2027 Table 5, at reference peak."
+      },
+      "decDeg": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "deg",
+        "method": "IMO 2027 Table 5, at reference peak."
+      },
+      "speedKmS": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "km/s",
+        "method": "IMO 2027 Table 5, geocentric speed."
+      },
+      "zhr": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "meteors/h",
+        "method": "IMO 2027 Table 5; nominal reference value. Plus signs indicate variability, not a fixed forecast."
+      },
+      "populationIndex": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "ratio",
+        "method": "IMO 2027 Table 5, reference brightness distribution."
+      },
+      "raDrift": {
+        "source": "imo2027",
+        "kind": "calculated",
+        "unit": "deg/deg",
+        "method": "Rounded local slope derived from IMO 2027 Table 6 samples. Seasonal solar longitude approximates elapsed days."
+      },
+      "decDrift": {
+        "source": "imo2027",
+        "kind": "calculated",
+        "unit": "deg/deg",
+        "method": "Rounded local slope derived from IMO 2027 Table 6 samples. Seasonal solar longitude approximates elapsed days."
+      },
+      "curve": {
+        "source": "imo2027",
+        "kind": "effect",
+        "unit": "deg",
+        "method": "Preview half widths by side, informed by the calendar text and listed activity window."
+      }
+    }
+  },
+  {
+    "showerId": "dra",
+    "name": "10月りゅう座",
+    "approved": true,
+    "startDate": "2027-10-06",
+    "endDate": "2027-10-10",
+    "startDeg": 192.13,
+    "peakDeg": 195.4,
+    "endDeg": 197.07,
+    "raDeg": 263,
+    "decDeg": 56,
+    "equinox": "J2000",
+    "radiantFrame": "EQJ",
+    "speedKmS": 20,
+    "zhr": 5,
+    "populationIndex": 2.6,
+    "raDrift": null,
+    "decDrift": null,
+    "curve": {
+      "beforeDeg": 0.45,
+      "afterDeg": 0.35
+    },
+    "features": "速度が遅く、年によって活動が大きく変わります。",
+    "fireballs": false,
+    "origin": {
+      "default": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "label",
+        "method": "Shower identification, notes and coordinate convention from IMO 2027."
+      },
+      "startDate": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "date",
+        "method": "IMO 2027 Table 5. Calendar dates describe the reference activity window."
+      },
+      "endDate": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "date",
+        "method": "IMO 2027 Table 5. Calendar dates describe the reference activity window."
+      },
+      "startDeg": {
+        "source": "imo2027",
+        "kind": "calculated",
+        "unit": "deg",
+        "method": "Apparent geocentric solar longitude on the listed 2027 date in ECL J2000. End is exclusive."
+      },
+      "endDeg": {
+        "source": "imo2027",
+        "kind": "calculated",
+        "unit": "deg",
+        "method": "Apparent geocentric solar longitude on the listed 2027 date in ECL J2000. End is exclusive."
+      },
+      "peakDeg": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "deg",
+        "method": "IMO 2027 Table 5, J2000."
+      },
+      "raDeg": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "deg",
+        "method": "IMO 2027 Table 5, at reference peak."
+      },
+      "decDeg": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "deg",
+        "method": "IMO 2027 Table 5, at reference peak."
+      },
+      "speedKmS": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "km/s",
+        "method": "IMO 2027 Table 5, geocentric speed."
+      },
+      "zhr": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "meteors/h",
+        "method": "IMO 2027 Table 5; nominal reference value. Plus signs indicate variability, not a fixed forecast."
+      },
+      "populationIndex": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "ratio",
+        "method": "IMO 2027 Table 5, reference brightness distribution."
+      },
+      "raDrift": {
+        "source": "imo2027",
+        "kind": "calculated",
+        "unit": "deg/deg",
+        "method": "Rounded local slope derived from IMO 2027 Table 6 samples. Seasonal solar longitude approximates elapsed days.",
+        "reason": "Table 6 lists only one position for this shower."
+      },
+      "decDrift": {
+        "source": "imo2027",
+        "kind": "calculated",
+        "unit": "deg/deg",
+        "method": "Rounded local slope derived from IMO 2027 Table 6 samples. Seasonal solar longitude approximates elapsed days.",
+        "reason": "Table 6 lists only one position for this shower."
+      },
+      "curve": {
+        "source": "imo2027",
+        "kind": "effect",
+        "unit": "deg",
+        "method": "Preview half widths by side, informed by the calendar text and listed activity window."
+      }
+    }
+  },
+  {
+    "showerId": "ori",
+    "name": "オリオン座",
+    "approved": true,
+    "startDate": "2027-10-02",
+    "endDate": "2027-11-07",
+    "startDeg": 188.19,
+    "peakDeg": 208,
+    "endDeg": 224.96,
+    "raDeg": 95,
+    "decDeg": 16,
+    "equinox": "J2000",
+    "radiantFrame": "EQJ",
+    "speedKmS": 66,
+    "zhr": 20,
+    "populationIndex": 2.5,
+    "raDrift": 0.65,
+    "decDrift": 0.1,
+    "curve": {
+      "beforeDeg": 2.8,
+      "afterDeg": 3.5
+    },
+    "features": "速度が速く、明るい流星の報告があります。",
+    "fireballs": false,
+    "origin": {
+      "default": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "label",
+        "method": "Shower identification, notes and coordinate convention from IMO 2027."
+      },
+      "startDate": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "date",
+        "method": "IMO 2027 Table 5. Calendar dates describe the reference activity window."
+      },
+      "endDate": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "date",
+        "method": "IMO 2027 Table 5. Calendar dates describe the reference activity window."
+      },
+      "startDeg": {
+        "source": "imo2027",
+        "kind": "calculated",
+        "unit": "deg",
+        "method": "Apparent geocentric solar longitude on the listed 2027 date in ECL J2000. End is exclusive."
+      },
+      "endDeg": {
+        "source": "imo2027",
+        "kind": "calculated",
+        "unit": "deg",
+        "method": "Apparent geocentric solar longitude on the listed 2027 date in ECL J2000. End is exclusive."
+      },
+      "peakDeg": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "deg",
+        "method": "IMO 2027 Table 5, J2000."
+      },
+      "raDeg": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "deg",
+        "method": "IMO 2027 Table 5, at reference peak."
+      },
+      "decDeg": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "deg",
+        "method": "IMO 2027 Table 5, at reference peak."
+      },
+      "speedKmS": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "km/s",
+        "method": "IMO 2027 Table 5, geocentric speed."
+      },
+      "zhr": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "meteors/h",
+        "method": "IMO 2027 Table 5; nominal reference value. Plus signs indicate variability, not a fixed forecast."
+      },
+      "populationIndex": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "ratio",
+        "method": "IMO 2027 Table 5, reference brightness distribution."
+      },
+      "raDrift": {
+        "source": "imo2027",
+        "kind": "calculated",
+        "unit": "deg/deg",
+        "method": "Rounded local slope derived from IMO 2027 Table 6 samples. Seasonal solar longitude approximates elapsed days."
+      },
+      "decDrift": {
+        "source": "imo2027",
+        "kind": "calculated",
+        "unit": "deg/deg",
+        "method": "Rounded local slope derived from IMO 2027 Table 6 samples. Seasonal solar longitude approximates elapsed days."
+      },
+      "curve": {
+        "source": "imo2027",
+        "kind": "effect",
+        "unit": "deg",
+        "method": "Preview half widths by side, informed by the calendar text and listed activity window."
+      }
+    }
+  },
+  {
+    "showerId": "sta",
+    "name": "おうし座南",
+    "approved": true,
+    "startDate": "2027-09-20",
+    "endDate": "2027-11-20",
+    "startDeg": 176.43,
+    "peakDeg": 223,
+    "endDeg": 238.04,
+    "raDeg": 52,
+    "decDeg": 15,
+    "equinox": "J2000",
+    "radiantFrame": "EQJ",
+    "speedKmS": 27,
+    "zhr": 7,
+    "populationIndex": 2.3,
+    "raDrift": 0.78,
+    "decDrift": 0.31,
+    "curve": {
+      "beforeDeg": 10,
+      "afterDeg": 5
+    },
+    "features": "速度が遅く、明るい流星が見られます。北群と活動期間が重なります。",
+    "fireballs": false,
+    "origin": {
+      "default": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "label",
+        "method": "Shower identification, notes and coordinate convention from IMO 2027."
+      },
+      "startDate": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "date",
+        "method": "IMO 2027 Table 5. Calendar dates describe the reference activity window."
+      },
+      "endDate": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "date",
+        "method": "IMO 2027 Table 5. Calendar dates describe the reference activity window."
+      },
+      "startDeg": {
+        "source": "imo2027",
+        "kind": "calculated",
+        "unit": "deg",
+        "method": "Apparent geocentric solar longitude on the listed 2027 date in ECL J2000. End is exclusive."
+      },
+      "endDeg": {
+        "source": "imo2027",
+        "kind": "calculated",
+        "unit": "deg",
+        "method": "Apparent geocentric solar longitude on the listed 2027 date in ECL J2000. End is exclusive."
+      },
+      "peakDeg": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "deg",
+        "method": "IMO 2027 Table 5, J2000."
+      },
+      "raDeg": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "deg",
+        "method": "IMO 2027 Table 5, at reference peak."
+      },
+      "decDeg": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "deg",
+        "method": "IMO 2027 Table 5, at reference peak."
+      },
+      "speedKmS": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "km/s",
+        "method": "IMO 2027 Table 5, geocentric speed."
+      },
+      "zhr": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "meteors/h",
+        "method": "IMO 2027 Table 5; nominal reference value. Plus signs indicate variability, not a fixed forecast."
+      },
+      "populationIndex": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "ratio",
+        "method": "IMO 2027 Table 5, reference brightness distribution."
+      },
+      "raDrift": {
+        "source": "imo2027",
+        "kind": "calculated",
+        "unit": "deg/deg",
+        "method": "Rounded local slope derived from IMO 2027 Table 6 samples. Seasonal solar longitude approximates elapsed days."
+      },
+      "decDrift": {
+        "source": "imo2027",
+        "kind": "calculated",
+        "unit": "deg/deg",
+        "method": "Rounded local slope derived from IMO 2027 Table 6 samples. Seasonal solar longitude approximates elapsed days."
+      },
+      "curve": {
+        "source": "imo2027",
+        "kind": "effect",
+        "unit": "deg",
+        "method": "Preview half widths by side, informed by the calendar text and listed activity window."
+      }
+    }
+  },
+  {
+    "showerId": "nta",
+    "name": "おうし座北",
+    "approved": true,
+    "startDate": "2027-10-20",
+    "endDate": "2027-12-10",
+    "startDeg": 205.98,
+    "peakDeg": 230,
+    "endDeg": 258.3,
+    "raDeg": 58,
+    "decDeg": 22,
+    "equinox": "J2000",
+    "radiantFrame": "EQJ",
+    "speedKmS": 29,
+    "zhr": 5,
+    "populationIndex": 2.3,
+    "raDrift": 0.88,
+    "decDrift": 0.15,
+    "curve": {
+      "beforeDeg": 6,
+      "afterDeg": 7
+    },
+    "features": "速度が遅く、11月前半に活動が続きます。",
+    "fireballs": false,
+    "origin": {
+      "default": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "label",
+        "method": "Shower identification, notes and coordinate convention from IMO 2027."
+      },
+      "startDate": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "date",
+        "method": "IMO 2027 Table 5. Calendar dates describe the reference activity window."
+      },
+      "endDate": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "date",
+        "method": "IMO 2027 Table 5. Calendar dates describe the reference activity window."
+      },
+      "startDeg": {
+        "source": "imo2027",
+        "kind": "calculated",
+        "unit": "deg",
+        "method": "Apparent geocentric solar longitude on the listed 2027 date in ECL J2000. End is exclusive."
+      },
+      "endDeg": {
+        "source": "imo2027",
+        "kind": "calculated",
+        "unit": "deg",
+        "method": "Apparent geocentric solar longitude on the listed 2027 date in ECL J2000. End is exclusive."
+      },
+      "peakDeg": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "deg",
+        "method": "IMO 2027 Table 5, J2000."
+      },
+      "raDeg": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "deg",
+        "method": "IMO 2027 Table 5, at reference peak."
+      },
+      "decDeg": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "deg",
+        "method": "IMO 2027 Table 5, at reference peak."
+      },
+      "speedKmS": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "km/s",
+        "method": "IMO 2027 Table 5, geocentric speed."
+      },
+      "zhr": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "meteors/h",
+        "method": "IMO 2027 Table 5; nominal reference value. Plus signs indicate variability, not a fixed forecast."
+      },
+      "populationIndex": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "ratio",
+        "method": "IMO 2027 Table 5, reference brightness distribution."
+      },
+      "raDrift": {
+        "source": "imo2027",
+        "kind": "calculated",
+        "unit": "deg/deg",
+        "method": "Rounded local slope derived from IMO 2027 Table 6 samples. Seasonal solar longitude approximates elapsed days."
+      },
+      "decDrift": {
+        "source": "imo2027",
+        "kind": "calculated",
+        "unit": "deg/deg",
+        "method": "Rounded local slope derived from IMO 2027 Table 6 samples. Seasonal solar longitude approximates elapsed days."
+      },
+      "curve": {
+        "source": "imo2027",
+        "kind": "effect",
+        "unit": "deg",
+        "method": "Preview half widths by side, informed by the calendar text and listed activity window."
+      }
+    }
+  },
+  {
+    "showerId": "leo",
+    "name": "しし座",
+    "approved": true,
+    "startDate": "2027-11-06",
+    "endDate": "2027-11-30",
+    "startDeg": 222.95,
+    "peakDeg": 235.27,
+    "endDeg": 248.16,
+    "raDeg": 152,
+    "decDeg": 22,
+    "equinox": "J2000",
+    "radiantFrame": "EQJ",
+    "speedKmS": 71,
+    "zhr": 15,
+    "populationIndex": 2.5,
+    "raDrift": 0.6,
+    "decDrift": -0.25,
+    "curve": {
+      "beforeDeg": 1.15,
+      "afterDeg": 1.6
+    },
+    "features": "速度が速い流星群です。2001年11月19日未明には日本で流星嵐が観測されました。",
+    "fireballs": false,
+    "origin": {
+      "default": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "label",
+        "method": "Shower identification, notes and coordinate convention from IMO 2027."
+      },
+      "startDate": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "date",
+        "method": "IMO 2027 Table 5. Calendar dates describe the reference activity window."
+      },
+      "endDate": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "date",
+        "method": "IMO 2027 Table 5. Calendar dates describe the reference activity window."
+      },
+      "startDeg": {
+        "source": "imo2027",
+        "kind": "calculated",
+        "unit": "deg",
+        "method": "Apparent geocentric solar longitude on the listed 2027 date in ECL J2000. End is exclusive."
+      },
+      "endDeg": {
+        "source": "imo2027",
+        "kind": "calculated",
+        "unit": "deg",
+        "method": "Apparent geocentric solar longitude on the listed 2027 date in ECL J2000. End is exclusive."
+      },
+      "peakDeg": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "deg",
+        "method": "IMO 2027 Table 5, J2000."
+      },
+      "raDeg": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "deg",
+        "method": "IMO 2027 Table 5, at reference peak."
+      },
+      "decDeg": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "deg",
+        "method": "IMO 2027 Table 5, at reference peak."
+      },
+      "speedKmS": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "km/s",
+        "method": "IMO 2027 Table 5, geocentric speed."
+      },
+      "zhr": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "meteors/h",
+        "method": "IMO 2027 Table 5; nominal reference value. Plus signs indicate variability, not a fixed forecast."
+      },
+      "populationIndex": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "ratio",
+        "method": "IMO 2027 Table 5, reference brightness distribution."
+      },
+      "raDrift": {
+        "source": "imo2027",
+        "kind": "calculated",
+        "unit": "deg/deg",
+        "method": "Rounded local slope derived from IMO 2027 Table 6 samples. Seasonal solar longitude approximates elapsed days."
+      },
+      "decDrift": {
+        "source": "imo2027",
+        "kind": "calculated",
+        "unit": "deg/deg",
+        "method": "Rounded local slope derived from IMO 2027 Table 6 samples. Seasonal solar longitude approximates elapsed days."
+      },
+      "curve": {
+        "source": "imo2027",
+        "kind": "effect",
+        "unit": "deg",
+        "method": "Preview half widths by side, informed by the calendar text and listed activity window."
+      }
+    }
+  },
+  {
+    "showerId": "gem",
+    "name": "ふたご座",
+    "approved": true,
+    "startDate": "2027-12-04",
+    "endDate": "2027-12-20",
+    "startDeg": 251.2,
+    "peakDeg": 262.2,
+    "endDeg": 268.47,
+    "raDeg": 112,
+    "decDeg": 33,
+    "equinox": "J2000",
+    "radiantFrame": "EQJ",
+    "speedKmS": 35,
+    "zhr": 150,
+    "populationIndex": 2.6,
+    "raDrift": 1,
+    "decDrift": -0.1,
+    "curve": {
+      "beforeDeg": 1.45,
+      "afterDeg": 0.72
+    },
+    "features": "活発な流星群で、極大後には活動が比較的早く下がります。",
+    "fireballs": false,
+    "origin": {
+      "default": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "label",
+        "method": "Shower identification, notes and coordinate convention from IMO 2027."
+      },
+      "startDate": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "date",
+        "method": "IMO 2027 Table 5. Calendar dates describe the reference activity window."
+      },
+      "endDate": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "date",
+        "method": "IMO 2027 Table 5. Calendar dates describe the reference activity window."
+      },
+      "startDeg": {
+        "source": "imo2027",
+        "kind": "calculated",
+        "unit": "deg",
+        "method": "Apparent geocentric solar longitude on the listed 2027 date in ECL J2000. End is exclusive."
+      },
+      "endDeg": {
+        "source": "imo2027",
+        "kind": "calculated",
+        "unit": "deg",
+        "method": "Apparent geocentric solar longitude on the listed 2027 date in ECL J2000. End is exclusive."
+      },
+      "peakDeg": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "deg",
+        "method": "IMO 2027 Table 5, J2000."
+      },
+      "raDeg": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "deg",
+        "method": "IMO 2027 Table 5, at reference peak."
+      },
+      "decDeg": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "deg",
+        "method": "IMO 2027 Table 5, at reference peak."
+      },
+      "speedKmS": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "km/s",
+        "method": "IMO 2027 Table 5, geocentric speed."
+      },
+      "zhr": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "meteors/h",
+        "method": "IMO 2027 Table 5; nominal reference value. Plus signs indicate variability, not a fixed forecast."
+      },
+      "populationIndex": {
+        "source": "imo2027",
+        "kind": "standard",
+        "unit": "ratio",
+        "method": "IMO 2027 Table 5, reference brightness distribution."
+      },
+      "raDrift": {
+        "source": "imo2027",
+        "kind": "calculated",
+        "unit": "deg/deg",
+        "method": "Rounded local slope derived from IMO 2027 Table 6 samples. Seasonal solar longitude approximates elapsed days."
+      },
+      "decDrift": {
+        "source": "imo2027",
+        "kind": "calculated",
+        "unit": "deg/deg",
+        "method": "Rounded local slope derived from IMO 2027 Table 6 samples. Seasonal solar longitude approximates elapsed days."
+      },
+      "curve": {
+        "source": "imo2027",
+        "kind": "effect",
+        "unit": "deg",
+        "method": "Preview half widths by side, informed by the calendar text and listed activity window."
+      }
+    }
+  }
+]

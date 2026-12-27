@@ -56,7 +56,13 @@ def verify_pages():
         assert page.meta(property="og:image:height") == ["630"]
         assert page.meta(property="og:image:alt")
         assert page.meta(name="twitter:card") == ["summary_large_image"]
-        assert page.meta(name="description") == page.meta(property="og:description")
+        description, = page.meta(name="description")
+        assert page.meta(property="og:description") == [description]
+        assert set(page.meta(itemprop="description")) == {description}
+        title, = re.findall(r"<title>([^<]+)</title>", page.html)
+        assert title.startswith("あの日の星空") and page.meta(property="og:title") == [title]
+        assert all(word in description for word in ("生まれた日", "流星", "彗星"))
+        assert not any(a.get("itemprop") in {"review", "aggregateRating"} for _, a in page.tags)
         assert all("noindex" not in value for value in page.meta(name="robots"))
         assert page.meta(name="referrer") == ["no-referrer"]
         for tag, attributes in page.tags:
@@ -68,10 +74,13 @@ def verify_pages():
                 assert (page.file.parent / parts.path).exists(), (page.file, target)
             else:
                 assert parts.scheme in {"https", "mailto"}, (page.file, target)
-    assert "<title>あの日の星空｜生まれた日・好きな日時の星空シミュレーター</title>" in top.html
-    assert top.meta(name="description")[0] == (
-        "生まれた日や思い出の日の星空を再現。世界23地点から見える星座・太陽・月・惑星を、"
-        "好きな日時で楽しめる無料の星空シミュレーターです。")
+    assert "無料シミュレーター</title>" in top.html
+    assert 'id="time-travel"' in about.html
+    assert not (DOCS / "_headers").exists()
+    assert not (DOCS / "tools").exists()
+    assert 'id="panel-review"' not in top.html and 'id="preview-controls"' not in top.html
+    assert all("G-HBPGF5HYFC" not in file.read_text(encoding="utf-8")
+               for file in DOCS.rglob("*") if file.suffix in {".js", ".html"})
     assert any(a.get("href") == "about/index.html" for a in top.attributes("a"))
     assert any(a.get("href") == "../index.html" for a in about.attributes("a"))
     verification, = top.meta(name="google-site-verification")

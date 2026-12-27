@@ -26,7 +26,7 @@
 
 `file:` はファイルを直接開いたときに同梱JavaScript・CSS・アイコン画像を読み込むための許可です。ポリシーではCSSとアイコン画像に適用します。配布ページから自動で読み込む外部リソースはHTTPSのGoogleタグに限ります。インラインスクリプトと `eval` の許可は設けず、`object-src`、`base-uri`、`form-action`、`frame-src`、`worker-src` を禁止しています。`Referrer-Policy` の `no-referrer` は両ページで維持しています。 [GoogleのCSPガイド](https://developers.google.com/tag-platform/security/guides/csp) · [MDN Content Security Policy](https://developer.mozilla.org/ja/docs/Web/HTTP/Guides/CSP)
 
-meta CSPの `frame-src` はこのアプリからのフレーム読み込みを制限します。他サイトからの埋め込みを制限する `frame-ancestors` はHTTPヘッダーが必要で、この実装には含みません。GitHub Pagesのページ側からは `X-Frame-Options` と `X-Content-Type-Options` も指定できません。埋め込み制限とMIMEタイプの推測抑止について、サイト独自のヘッダーは設定していません。CSPの許可先制限や通常のDOMプロパティの置き換えは、許可済み外部スクリプトの処理全体を隔離するものではありません。
+meta CSPの `frame-src` はこのアプリからのフレーム読み込みを制限します。他サイトからの埋め込みを制限する `frame-ancestors` はHTTPヘッダーが必要で、この実装には含みません。GitHub Pagesのページ側からは `X-Frame-Options` と `X-Content-Type-Options` も指定できません。当時の本番には、これらのカスタムHTTPヘッダーを設定していません。CSPの許可先制限や通常のDOMプロパティの置き換えは、許可済み外部スクリプトの処理全体を隔離するものではありません。
 
 ### ライブラリと整合性
 
@@ -50,3 +50,18 @@ Ver.1.0の開発時は、自動テストで同意の状態遷移、オリジン�
 - 地域変更で地点が切り替わったときは、同意済みの場合にのみ `location_change` を最大1回記録します。地点の復元は計測対象外です。観測地点、年月日時刻、座標、経線の具体値は送信しません。
 - TOPとプライバシーポリシーのCSP、Referrer Policy、GA4の条件付き読み込みと撤回処理を維持しました。紹介ページはスクリプトと計測通信を禁止し、構造化データにはMicrodataを使用しました。観測地点の計算に外部地理APIへの通信はありません。
 - 模擬通信では同意前・拒否・撤回後の通信がなく、UTMの許可外・重複や観測条件が送信されないことを確認しました。公開後は実タグ、本番GA4、HTTP Observatoryを確認します。
+
+
+## Ver.1.2 公開準備
+
+| 項目 | GitHub Pages 本番 | Netlify Deploy Preview |
+| --- | --- | --- |
+| 検索への公開 | トップ・紹介ページはインデックス可能。正規URLとサイトマップを維持 | meta robotsとHTTPの `X-Robots-Tag: noindex, nofollow` |
+| `robots.txt` | クロール制御にはホスト直下が必要。プロジェクト配下に配置せず、Search Consoleにサイトマップを送信 | ルート配置は可能。検索エンジンが `noindex` を読み取れるよう、クロール拒否は追加しない |
+| `X-Content-Type-Options` | `main /docs` のプロジェクト公開側から指定できない | 生成する `_headers` で `nosniff` |
+| `X-Frame-Options` | `main /docs` のプロジェクト公開側から指定できない | 生成する `_headers` で `DENY` |
+| CSP | ページのmeta CSP | HTTPヘッダーとページのmeta CSP |
+
+本番のmeta CSPに `frame-ancestors` を追加しても埋め込みは制限できません。Netlifyのnoindexは検索エンジン向けで、閲覧権限の制御には使いません。既存のCSPが許可する外部通信は同意後のGA4のみで、画像の出典リンクは利用者の操作で開きます。写真は同梱ファイルから遅延読み込みします。
+
+計測は本番の `G-MS0MQBBWB9` と検証用の `G-HBPGF5HYFC` に分離しています。公開前の独立検証と公開後の実通信の確認は検証記録をご覧ください。 [段階D4の検証記録](review/d4/README.md)

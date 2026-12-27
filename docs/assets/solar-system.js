@@ -86,6 +86,15 @@ globalThis.SolarSystem = (() => {
     };
   }
 
+  // Project the angular limb in the tangent plane, then magnify both discs
+  // by the same factor. Perspective stretches the radial axis off-centre.
+  function discGeometry(body, camera) {
+    const { x, y, z } = body.vector;
+    const center = view.toCamera(x, y, z, camera);
+    const radius = 3 * camera.focal * Math.tan(body.angularRadius) / center.depth;
+    return { radius, stretch: 1 / center.depth, rotation: Math.atan2(-center.y, center.x) };
+  }
+
   function lightAngle(moon, camera) {
     const { vector, light } = moon;
     const center = view.toCamera(vector.x, vector.y, vector.z, camera);
@@ -118,5 +127,5 @@ globalThis.SolarSystem = (() => {
     context.restore();
   }
 
-  return { observe, describe, create, lightAngle, phaseEdge, litDisc };
+  return { observe, describe, create, discGeometry, lightAngle, phaseEdge, litDisc };
 })();

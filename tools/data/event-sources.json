@@ -1,0 +1,56 @@
+{
+  "imo2027": {
+    "title": "IMO Meteor Shower Calendar 2027",
+    "url": "https://www.imo.net/files/data/calendar/cal2027.pdf",
+    "published": "2026-07-06",
+    "retrieved": "2026-12-18",
+    "terms": "https://www.imo.net/about/using-imo-data/",
+    "credit": "Source: International Meteor Organization (IMO) – www.imo.net",
+    "reuse": "数値の抜粋のみ。出典表示時に https://www.imo.net へのリンクと版を付け、加工を明記。全データの再配布、ロゴ、記事、火球報告は含めない。"
+  },
+  "horizons": {
+    "title": "JPL Horizons Observer Table",
+    "url": "https://ssd.jpl.nasa.gov/horizons/app.html",
+    "published": null,
+    "retrieved": "2026-12-18",
+    "terms": "https://ssd.jpl.nasa.gov/faq.html",
+    "credit": "NASA/JPL Solar System Dynamics",
+    "reuse": "提供データはパブリックドメイン。資料名・取得日・URL・加工方法を記載。公認を示唆しない。取得時は https://ssd-api.jpl.nasa.gov/doc/ に従う。"
+  },
+  "cobs": {
+    "title": "COBS Comet Observation Database",
+    "url": "https://cobs.si/help/cobs_api/observation_list_api/",
+    "published": null,
+    "retrieved": "2026-12-18",
+    "terms": "https://cobs.si/help/data_policy/",
+    "credit": "Credit: COBS Comet Observation Database – CC BY-NC-SA 4.0",
+    "reuse": "眼視の日別中央値・件数を分離。加工データはCC BY-NC-SA 4.0で配布。観測者情報は同梱しない。"
+  },
+  "naoMajor": {
+    "title": "国立天文台 主な流星群（しし座流星群）",
+    "url": "https://www.nao.ac.jp/astro/basic/major-meteor-shower.html#leonids",
+    "published": null,
+    "retrieved": "2026-12-18",
+    "terms": "https://www.nao.ac.jp/terms/copyright.html",
+    "credit": "国立天文台「主な流星群」",
+    "reuse": "観測の事実と数値下限を出典付きで参照。本文・図表・写真の転載なし。"
+  },
+  "leo2001Japan": {
+    "title": "Wide-Field TV Observation of the Leonid Meteor Storm in 2001: Main Peak over Japan",
+    "url": "https://doi.org/10.1093/pasj/54.2.l23",
+    "published": "2002-04-25",
+    "retrieved": "2026-12-18",
+    "terms": "https://academic.oup.com/pages/standard-publication-reuse-rights",
+    "credit": "PASJ 54(2), L23–L26 (2002), doi:10.1093/pasj/54.2.l23",
+    "reuse": "公開要旨中の測定日時と火球の報告を参照。論文本文・画像・観測表の転載なし。"
+  },
+  "mcnaughtAustralia": {
+    "title": "APOD: The Magnificent Tail of Comet McNaught",
+    "url": "https://science.nasa.gov/image-article/apod-2007-january-22-the-magnificent-tail-of-comet-mcnaught/",
+    "published": "2007-01-22",
+    "retrieved": "2026-12-21",
+    "terms": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+    "credit": "NASA APOD · The Magnificent Tail of Comet McNaught（2007年1月22日）",
+    "reuse": "オーストラリアでの撮影と南半球での観測条件の記録を参照。写真・記事本文は転載しない。"
+  }
+}
