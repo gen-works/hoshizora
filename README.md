@@ -136,6 +136,9 @@ Netlifyの出力には、既存のCSPを保持し、プレビューの公開応�
 - 「探索 → 天体を探す」で、たとえば「ミザール」「すばる」「M31」を検索できます。候補を選ぶと手動では視点を移動し、「空にかざす」使用中は端末をどちらへ向けるかを案内します。すばるはアルキオネを目印に移動します。位置や空の明るさに応じて、地平線下や見つけにくい条件も表示します。「×」で方向案内を閉じられます。
 - M31はJ2000赤道座標の赤経10.6748°・赤緯+41.2666°を採用しました。2026年12月28日にNASA HEASARC MessierカタログのM31の行を確認し、同表のV等級3.4は銀河全体の参考値として記載しています。アプリに収録するのは名称・座標・等級の事実データだけです。画像やカタログ表の転載はありません。見かけの中心部を淡い光で近似し、薄明・月明かり・低高度で薄くなります。光の輪郭や明るさは鑑賞用で、肉眼での観測を保証するものではありません。 [HEASARC Messierカタログ](https://heasarc.gsfc.nasa.gov/W3Browse/all/messier.html) · [M31の座標行](https://heasarc.gsfc.nasa.gov/xamin/vo/cone?table=messier&ra=10.6846&dec=41.269&sr=0.1) · [NASAの利用条件](https://www.nasa.gov/nasa-brand-center/images-and-media/)
 
+- 自動確認は `node tools/verify_sky_hold.cjs`、`node tools/verify_explore_view.cjs`、ループバックで `docs` を配信した上で `node tools/verify_explore_browser.cjs` を使います。ブラウザテストにはPlaywright CoreとChromiumが必要です。1280・820・390px、タブレットとスマートフォンの縦横で、模擬センサー・ピンチ・ホイール・検索・方向案内を確認します。
+- 長時間比較には `node tools/verify_d4_browser.cjs <旧版のループバックURL> <比較版のループバックURL>` を使います。120倍速の流星嵐で1分と10分、彗星と地平線下で各1分を測ります。実機ではiPhone・iPadのセンサー許可、端末回転、バックグラウンド復帰、ピンチを確認し、「すばる」を選んで最大まで拡大したときの恒星名と、M31の暗い空での見え方を比較してください。
+
 ## 観測条件と星空のガイド
 
 ### 観測地点と時刻

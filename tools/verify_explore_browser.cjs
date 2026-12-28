@@ -20,6 +20,27 @@ async function verify(browser, width, height) {
     await page.addInitScript(() => {
       window.DeviceOrientationEvent.requestPermission = async () => window.permissionResult;
       window.permissionResult = "denied";
+      window.namedStars = new Set();
+      const drawText = CanvasRenderingContext2D.prototype.fillText;
+      CanvasRenderingContext2D.prototype.fillText = function (label, ...args) {
+        if (this.canvas.id === "sky") window.namedStars.add(label);
+        return drawText.call(this, label, ...args);
+      };
+      let exploration;
+      window.galaxyPaints = 0;
+      Object.defineProperty(window, "SkyExplore", {
+        configurable: true,
+        get: () => exploration,
+        set(api) {
+          const original = api.paintGalaxy;
+          api.paintGalaxy = (...args) => {
+            const point = original(...args);
+            if (point) window.galaxyPaints++;
+            return point;
+          };
+          exploration = api;
+        },
+      });
       window.dispatchOrientation = (alpha, beta, gamma) => window.dispatchEvent(
         new DeviceOrientationEvent("deviceorientation", { alpha, beta, gamma }));
     });
@@ -97,7 +118,22 @@ async function verify(browser, width, height) {
       await deck.click();
       await page.click("#sky-hold");
       await page.click("#panel-date");
-      await page.fill("#date", "2026-12-28");
+      await page.fill("#date", "2026-12-20");
+      await page.fill("#local-time", "21:00");
+      await deck.click();
+      for (let step = 0; step < 6 && await page.locator("#zoom-in").isEnabled(); step++) await page.click("#zoom-in");
+      assert.equal(await page.locator("#fov-value").textContent(), "10°");
+      await query.fill("すばる");
+      await page.evaluate(() => window.namedStars.clear());
+      await query.press("Enter");
+      await page.waitForFunction(() => ["エレクトラ", "マイア", "メローペ", "アトラス"]
+        .some(label => window.namedStars.has(label)));
+      await deck.click();
+      await query.fill("M31");
+      const paints = await page.evaluate(() => window.galaxyPaints);
+      await query.press("Enter");
+      await page.waitForFunction(count => window.galaxyPaints > count, paints);
+      await page.click("#panel-date");
       await page.fill("#local-time", "12:00");
       await deck.click();
       await query.fill("M31");

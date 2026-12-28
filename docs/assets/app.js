@@ -97,7 +97,10 @@
   const galaxyFrameStar = sky.prepareStar([galaxy.id, galaxy.ra * angleUnits, galaxy.dec * angleUnits,
     0, 0, null, galaxy.magnitude, null, galaxy.name]);
   const allStars = [...stars, ...guideData.extraStars.map(sky.prepareStar), galaxyFrameStar];
-  const positionIndex = new Map(allStars.map((star, index) => [star.id, index * 3]));
+  const positionIndex = new Map([[galaxy.id, (allStars.length - 1) * 3]]);
+  for (const [index, star] of stars.entries()) {
+    if (star.label || star.detailLabel) positionIndex.set(star.id, index * 3);
+  }
   const starsById = new Map(allStars.map((star) => [star.id, star]));
   const { constellations, endpointIds } = guides.compile(guideData, starsById);
   const endpoint = allStars.map(({ id }) => endpointIds.has(id));
@@ -212,9 +215,9 @@
     turn = null;
     void hold.toggle();
   });
-  centerButton.addEventListener("click", () => hold.center(shortcutAzimuth(2)));
+  centerButton.addEventListener("click", () => hold.center(shortcutAzimuth(place.kind === "pole" ? 0 : 2)));
 
-  const findTargets = explore.index(stars, guideData.starNames, globalThis.ExploreStars, labels.bodies);
+  let findTargets;
   const query = element("sky-query");
   const results = element("sky-results");
   const queryStatus = element("sky-query-status");
@@ -259,7 +262,12 @@
   }
 
   function showMatches() {
-    matches = findTargets(query.value);
+    if (query.value.trim()) {
+      findTargets ??= explore.index(stars, guideData.starNames, globalThis.ExploreStars, labels.bodies);
+      matches = findTargets(query.value);
+    } else {
+      matches = [];
+    }
     results.replaceChildren(...matches.map(target => {
       const item = document.createElement("li");
       const choose = document.createElement("button");
