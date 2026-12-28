@@ -372,8 +372,9 @@
         : target.starId === galaxy.id ? camera.focal * Math.tan(.6 * angleUnits) : 0;
       const radius = Math.max(9, extent + 5);
       explore.paintTargetRing(context, inView, radius, Boolean(note));
+      const marker = { x: inView.x - radius, y: inView.y - radius, width: radius * 2, height: radius * 2 };
       drawLabels([{ text: target.label, point: { ...inView, radius }, opacity: .95 }],
-        camera.width, camera.height, occupied, "target");
+        camera.width, camera.height, [...occupied, marker], "target");
     }
     const details = [target.label + (target.constellation ? "（代表方向）" : ""), bearing + " / 高度 " + Math.round(altitude) + "°",
       !inView ? "画面外" : "", (hold.active() || !inView) ? movement : "", note,
@@ -839,7 +840,7 @@
     if (above) meteorShow?.paint(context, camera, tick);
     const ridgeTop = drawTerrain(context, camera, orientation.azimuth, horizon, canvas.width, canvas.height);
     drawHorizon(camera, horizon, ridgeTop);
-    guideTarget(milliseconds, bodies, camera, light, taken);
+    guideTarget(milliseconds, bodies, camera, light, occupied);
 
     if (activeTrip) {
       const { detail, site } = activeTrip;
