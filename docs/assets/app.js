@@ -13,6 +13,7 @@
   const terrain = globalThis.SkyTerrain;
   const meteors = globalThis.HoshizoraMeteors;
   const guideData = globalThis.SKY_GUIDE_DATA;
+  const explore = globalThis.SkyExplore;
   const record = globalThis.HoshizoraAnalytics?.record ?? (() => {});
   const element = (id) => document.getElementById(id);
   const layout = element("layout");
@@ -72,7 +73,7 @@
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const numberFormat = new Intl.NumberFormat("ja-JP");
   const labelWidths = { regular: new Map(), constellation: new Map() };
-  const overlays = layout.querySelectorAll(".clock, .view-title, .below-horizon, .trip-caption, .view-controls, .controls, #observation-panel");
+  const overlays = layout.querySelectorAll(".clock, .view-title, .below-horizon, .trip-caption, .view-controls, .controls, #observation-panel, #target-guide");
   const angleUnits = Math.PI / 180;
   const opaqueGround = Math.sin(terrain.band.opaque * angleUnits);
   const stars = globalThis.HYG_STARS.map((row) => {
@@ -92,7 +93,11 @@
       detailLabel: globalThis.ExploreStars[star.id],
     };
   }).sort((a, b) => b.magnitude - a.magnitude);
-  const allStars = [...stars, ...guideData.extraStars.map(sky.prepareStar)];
+  const galaxy = explore.m31;
+  const galaxyFrameStar = sky.prepareStar([galaxy.id, galaxy.ra * angleUnits, galaxy.dec * angleUnits,
+    0, 0, null, galaxy.magnitude, null, galaxy.name]);
+  const allStars = [...stars, ...guideData.extraStars.map(sky.prepareStar), galaxyFrameStar];
+  const positionIndex = new Map(allStars.map((star, index) => [star.id, index * 3]));
   const starsById = new Map(allStars.map((star) => [star.id, star]));
   const { constellations, endpointIds } = guides.compile(guideData, starsById);
   const endpoint = allStars.map(({ id }) => endpointIds.has(id));
@@ -145,7 +150,7 @@
   let lastDraw = -Infinity;
   let dirty = false;
 
-  let previewInstant = null;
+  let previewInstant = null, trackedTarget;
   let eventTravel, activeTrip;
   const panel = globalThis.ObservationPanel.create({
     redraw: resize,
@@ -208,6 +213,125 @@
     void hold.toggle();
   });
   centerButton.addEventListener("click", () => hold.center(shortcutAzimuth(2)));
+
+  const findTargets = explore.index(stars, guideData.starNames, globalThis.ExploreStars, labels.bodies);
+  const query = element("sky-query");
+  const results = element("sky-results");
+  const queryStatus = element("sky-query-status");
+  const targetGuide = element("target-guide");
+  const targetDescription = element("target-description");
+  let matches = [];
+
+  function targetPosition(target, milliseconds, bodies) {
+    const body = target.body && bodies.find(item => item.key === target.body);
+    if (body) return { vector: body.vector, ...sky.horizontalCoordinates(body.vector), body };
+    const { before, after, fraction } = positionsAt(milliseconds, observer);
+    const index = positionIndex.get(target.starId);
+    const interpolate = offset => before[index + offset] + (after[index + offset] - before[index + offset]) * fraction;
+    const vector = { x: interpolate(0), y: interpolate(1), z: interpolate(2) };
+    return { vector, ...sky.horizontalCoordinates(vector) };
+  }
+
+  function clearTarget() {
+    trackedTarget = null;
+    targetGuide.hidden = true;
+    resize();
+  }
+
+  function selectTarget(target) {
+    const now = performance.now();
+    const instant = timeAt(now);
+    const { azimuth, altitude } = targetPosition(target, instant, bodiesAt(instant, observer));
+    trackedTarget = target;
+    targetDescription.textContent = target.label;
+    targetGuide.hidden = false;
+    if (!hold.active()) {
+      const aim = view.orientation(azimuth, altitude);
+      if (reducedMotion.matches) {
+        orientation = aim;
+        turn = null;
+      } else {
+        turn = { from: orientation, to: aim, started: now };
+      }
+    }
+    panel.setOpen(false);
+    resize();
+  }
+
+  function showMatches() {
+    matches = findTargets(query.value);
+    results.replaceChildren(...matches.map(target => {
+      const item = document.createElement("li");
+      const choose = document.createElement("button");
+      choose.type = "button";
+      choose.textContent = target.label + "（" + target.kind + "）";
+      choose.addEventListener("click", () => selectTarget(target));
+      item.append(choose);
+      return item;
+    }));
+    queryStatus.textContent = !query.value.trim() ? "" : !matches.length ? "候補が見つかりません。" :
+      "候補を選ぶと、対象の方向を確認できます。";
+  }
+
+  query.addEventListener("input", showMatches);
+  query.addEventListener("search", showMatches);
+  query.addEventListener("keydown", event => {
+    if (event.key === "Enter" && !event.isComposing && matches.length === 1) {
+      event.preventDefault();
+      selectTarget(matches[0]);
+    }
+  });
+  element("sky-query-clear").addEventListener("click", () => {
+    query.value = "";
+    showMatches();
+    clearTarget();
+    query.focus();
+  });
+  element("target-clear").addEventListener("click", () => {
+    clearTarget();
+    canvas.focus({ preventScroll: true });
+  });
+
+  function galaxyLight(position, sun, light) {
+    const { altitude, vector: { x, y, z } } = position;
+    return explore.galaxyOpacity(altitude, sun.altitude, light?.sample(x, y, z) ?? 0);
+  }
+
+  function guideTarget(milliseconds, bodies, camera, light) {
+    if (!trackedTarget) return;
+    const target = trackedTarget;
+    const position = targetPosition(target, milliseconds, bodies);
+    const { azimuth, altitude, vector, body } = position;
+    const sun = bodies[0];
+    const magnitude = starsById.get(target.starId)?.magnitude;
+    const moonGlow = light?.sample(vector.x, vector.y, vector.z) ?? 0;
+    const aboveTerrain = altitude >= terrain.ridgeAltitude(azimuth * angleUnits);
+    let note = "";
+    if (altitude < 0) note = "地平線下・実際には観測できません";
+    else if (!aboveTerrain) note = "地平線付近・山並みに隠れる方向";
+    else if (target.starId === galaxy.id && galaxyLight(position, sun, light) < .25) {
+      note = sun.altitude > -15 ? "空が明るく見つけにくい" : moonGlow > .4 ? "月明かりで見つけにくい" : "高度が低く見つけにくい";
+    } else if (target.body !== "Sun") {
+      const visible = body ? (
+        target.body === "Moon" ? atmosphere.moonOpacity(sun.altitude, body) : atmosphere.planetOpacity(sun.altitude, body)
+      ) : atmosphere.litStarOpacity(atmosphere.starOpacity(sun.altitude, magnitude), magnitude, moonGlow);
+      if (visible < .10) note = sun.altitude >= -12 ? "空が明るく見つけにくい"
+        : moonGlow > .35 && !body ? "月明かりで見つけにくい" : "明るさや太陽との角距離により見つけにくい";
+    }
+    const { x, y, z } = vector;
+    const inView = view.point(x, y, z, camera, altitude < 0 ? -1 : 1);
+    const difference = view.wrap(azimuth - orientation.azimuth + 180) - 180;
+    const elevation = Math.round(altitude - orientation.altitude);
+    const movement = [
+      Math.abs(difference) >= 1 ? (difference < 0 ? "左 " : "右 ") + Math.round(Math.abs(difference)) + "°" : "",
+      elevation ? (elevation < 0 ? "下 " : "上 ") + Math.abs(elevation) + "°" : "",
+    ].filter(Boolean).join("・");
+    const bearing = place.kind === "pole" ? labels.polarLabel(view.polarBearing(azimuth, place.latitude))
+      : "方位 " + view.wrap(Math.round(azimuth)) + "°";
+    const details = [target.label, bearing + " / 高度 " + Math.round(altitude) + "°",
+      hold.active() && movement ? movement : !inView ? "画面外" : "", note].filter(Boolean).join(" · ");
+    if (targetDescription.textContent !== details) targetDescription.textContent = details;
+  }
 
   function drawHorizon(camera, y, ridgeTop) {
     const { width, height } = camera;
@@ -492,6 +616,13 @@
     context.globalAlpha = 1;
     if (clipped) clipHemisphere(width, top, bottom);
     const bodyLabels = drawBodies(bodies, camera, below ? 0 : air.daylight, side);
+    if (!below && scene.galaxyPosition) {
+      const opacity = galaxyLight(scene.galaxyPosition, sun, light);
+      const point = explore.paintGalaxy(context, camera, scene.galaxyPosition.vector, opacity);
+      if (point && bodiesInput.checked && camera.fov <= 45) {
+        bodyLabels.push({ text: galaxy.name, point, opacity: bodyLabelOpacity(opacity, scene.galaxyPosition.altitude) });
+      }
+    }
     for (const item of comets) {
       if (side * item.vector.z <= 0) continue;
       const label = globalThis.SkyComets.paint(context, item, sun, below ? null : light, camera, side);
@@ -629,12 +760,15 @@
 
     const taken = occupied.slice();
     const comets = (below || sun.altitude < 0) && cometSky ? cometSky(milliseconds, observer) : [];
-    const scene = { light, air, sun, bodies, comets, activeShowers, directions, occupied: taken, guideOpacity };
+    const galaxyPosition = above && sun.altitude < -12
+      ? targetPosition({ starId: galaxy.id }, milliseconds, bodies) : null;
+    const scene = { light, air, sun, bodies, comets, activeShowers, directions, occupied: taken, guideOpacity, galaxyPosition };
     drawHemisphere(camera, split, height, -1, { ...scene, stars: lowerStars });
     drawHemisphere(camera, 0, split, 1, { ...scene, stars: upperStars });
     if (above) meteorShow?.paint(context, camera, tick);
     const ridgeTop = drawTerrain(context, camera, orientation.azimuth, horizon, canvas.width, canvas.height);
     drawHorizon(camera, horizon, ridgeTop);
+    guideTarget(milliseconds, bodies, camera, light);
 
     if (activeTrip) {
       const { detail, site } = activeTrip;
@@ -889,7 +1023,9 @@
   }
 
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && panel.isOpen()) panel.setOpen(false);
+    if (event.key !== "Escape") return;
+    if (panel.isOpen()) panel.setOpen(false);
+    else if (trackedTarget) clearTarget();
   });
 
   shortcuts.forEach((button, index) => button.addEventListener("click", () => turnTowards(shortcutAzimuth(index))));
@@ -1128,7 +1264,8 @@
   }
   window.addEventListener("resize", resize);
   function setObservationScene(instant, site = observation.locations.tokyo) {
-    if (hold.active()) hold.stop();
+    hold.stop();
+    clearTarget();
     pause();
     activeTrip = null;
     tripCaption.hidden = true;

@@ -63,9 +63,51 @@ async function verify(browser, width, height) {
     assert.equal(await page.locator("#clock-time").getAttribute("datetime"), before);
     assert.equal(await page.locator("#city").inputValue(), site);
     assert.equal(await page.locator("#toggle-play").getAttribute("data-playing"), "false");
+    await deck.click();
+    const query = page.locator("#sky-query");
+    await query.fill("not-a-target");
+    assert.match(await page.locator("#sky-query-status").textContent(), /候補が見つかりません/);
+    await page.click("#sky-query-clear");
+    assert.equal(await query.inputValue(), "");
+    await query.fill("ぷれあです");
+    assert.equal(await page.locator("#sky-results button").count(), 1);
+    assert.match(await page.locator("#sky-results button").textContent(), /すばる/);
+    await query.fill("ミザール");
+    await query.press("Enter");
+    await page.waitForFunction(() => /ミザール/.test(document.getElementById("target-description").textContent));
+    await page.click("#target-clear");
+    await deck.click();
+    await query.fill("Ｍ 31");
+    await page.locator("#sky-results button").click();
+    await page.waitForFunction(() => /アンドロメダ銀河.*高度/.test(document.getElementById("target-description").textContent));
+    assert.equal(await page.locator("#clock-time").getAttribute("datetime"), before);
+    assert.equal(await page.locator("#city").inputValue(), site);
+    assert.equal(await page.locator("#toggle-play").getAttribute("data-playing"), "false");
+    await page.click("#target-clear");
+    await deck.click();
+    await page.click("#sky-hold");
+    await page.evaluate(() => window.dispatchOrientation(0, 120, 0));
+    await page.waitForFunction(() => document.getElementById("view-altitude").textContent === "仰角 30°");
+    const held = await page.locator("#view-bearing").textContent();
+    await query.fill("月");
+    await page.getByRole("button", { name: "月（太陽・月）", exact: true }).click();
+    await page.waitForFunction(() => /月.*高度.*(?:左|右|上|下)/.test(document.getElementById("target-description").textContent));
+    assert.equal(await page.locator("#view-bearing").textContent(), held);
+    if (width === 1280) {
+      await deck.click();
+      await page.click("#sky-hold");
+      await page.click("#panel-date");
+      await page.fill("#date", "2026-12-28");
+      await page.fill("#local-time", "12:00");
+      await deck.click();
+      await query.fill("M31");
+      await query.press("Enter");
+      await page.waitForFunction(() => /見つけにくい|観測できません|山並み/.test(
+        document.getElementById("target-description").textContent));
+    }
     assert.deepEqual(outside, []);
     assert.deepEqual(errors, []);
-    console.log("PASS", width, height, "sensor permission and fallback, local view and zoom");
+    console.log("PASS", width, height, "sensor permission and fallback, zoom, search and local guidance");
   } finally {
     await context.close();
   }

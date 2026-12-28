@@ -35,6 +35,7 @@
   <script defer src="assets/observation.js"></script>
   <script defer src="assets/view.js"></script>
   <script defer src="assets/sky-hold.js"></script>
+  <script defer src="assets/sky-explore.js"></script>
   <script defer src="assets/terrain.js"></script>
   <script defer src="assets/sky-frames.js"></script>
   <script defer src="assets/guides.js"></script>
@@ -99,6 +100,10 @@
           <span class="below-horizon" id="below-horizon" hidden>地平線下・実際には観測不可</span>
         </h2>
         <p class="trip-caption" id="trip-caption" hidden></p>
+        <aside class="target-guide" id="target-guide" aria-label="天体の方向" hidden>
+          <p id="target-description"></p>
+          <button type="button" id="target-clear" aria-label="天体の方向案内を閉じる">×</button>
+        </aside>
         <p class="sky-notice" id="sky-notice" role="status" hidden></p>
         <p class="error" id="sky-error" role="alert" hidden></p>
         <noscript><p class="error">星空の表示には JavaScript を有効にしてください。</p></noscript>
@@ -237,7 +242,14 @@
             <button type="button" id="zoom-out" disabled>縮小</button>
             <button type="button" id="zoom-reset" disabled>視野を戻す</button>
           </div>
-          <p class="panel-hint">ピンチやホイールでも見える範囲を変えられます。</p>
+          <p class="panel-hint">ピンチやホイールでも見える範囲を変えられます。M31の名前は天体名ガイドで表示します。</p>
+          <div class="sky-search">
+            <label for="sky-query">天体を探す</label>
+            <input id="sky-query" type="search" maxlength="60" autocomplete="off" placeholder="ミザール、すばる、M31">
+            <div class="explore-actions"><button type="button" id="sky-query-clear">検索をクリア</button></div>
+            <p class="panel-hint" id="sky-query-status" role="status"></p>
+            <ul id="sky-results" aria-label="天体の候補"></ul>
+          </div>
         </div>
         <div id="site-controls" hidden>
           <details class="meteor-info">

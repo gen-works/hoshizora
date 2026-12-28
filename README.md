@@ -133,6 +133,9 @@ Netlifyの出力には、既存のCSPを保持し、プレビューの公開応�
 - ピンチ、ホイール、または「探索」のボタンで、星空の短辺の視野角を72°から10°まで変えられます。「視野を戻す」で72°です。恒星は光点のまま描き、すばるの名前は狭い視野で段階的に表示します。恒星名ガイドで消せます。
 - すばるの9星とミザール・アルコルの位置、視等級、色は同梱のHYG v4.1を使用します。追加名はHYGの固有名の日本語転写です。アルキオネ、ミザール、アルコルは既存の表記を使用しています。 [HYG v4.1データ](https://raw.githubusercontent.com/astronexus/HYG-Database/c7f7f883fe678cc7680169a50ccd7dcc49b060ce/hyg/CURRENT/hygdata_v41.csv) · [NASA M45](https://science.nasa.gov/mission/hubble/science/explore-the-night-sky/hubble-messier-catalog/messier-45/)
 
+- 「探索 → 天体を探す」で、たとえば「ミザール」「すばる」「M31」を検索できます。候補を選ぶと手動では視点を移動し、「空にかざす」使用中は端末をどちらへ向けるかを案内します。すばるはアルキオネを目印に移動します。位置や空の明るさに応じて、地平線下や見つけにくい条件も表示します。「×」で方向案内を閉じられます。
+- M31はJ2000赤道座標の赤経10.6748°・赤緯+41.2666°を採用しました。2026年12月28日にNASA HEASARC MessierカタログのM31の行を確認し、同表のV等級3.4は銀河全体の参考値として記載しています。アプリに収録するのは名称・座標・等級の事実データだけです。画像やカタログ表の転載はありません。見かけの中心部を淡い光で近似し、薄明・月明かり・低高度で薄くなります。光の輪郭や明るさは鑑賞用で、肉眼での観測を保証するものではありません。 [HEASARC Messierカタログ](https://heasarc.gsfc.nasa.gov/W3Browse/all/messier.html) · [M31の座標行](https://heasarc.gsfc.nasa.gov/xamin/vo/cone?table=messier&ra=10.6846&dec=41.269&sr=0.1) · [NASAの利用条件](https://www.nasa.gov/nasa-brand-center/images-and-media/)
+
 ## 観測条件と星空のガイド
 
 ### 観測地点と時刻
