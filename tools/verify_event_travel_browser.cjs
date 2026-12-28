@@ -37,7 +37,25 @@ async function setup(browser, width, height) {
   await page.locator("#toggle-play:enabled").waitFor();
   await page.evaluate(() => document.fonts.ready);
   await page.selectOption("#speed", "30");
-  await page.click("#toggle-play");
+  const play = page.locator("#toggle-play");
+  for (const [playing, label] of [["true", "一時停止"], ["false", "再生"]]) {
+    assert.equal(await play.getAttribute("data-playing"), playing);
+    assert.equal(await play.textContent().then(text => text.trim()), label);
+    await play.hover();
+    const bounds = await play.boundingBox();
+    assert(bounds.width >= 44 && bounds.height >= 44);
+    const contrast = await play.evaluate(element => {
+      function luminance(color) {
+        const [r, g, b] = color.match(/\d+/g).slice(0, 3).map(value => Number(value) / 255)
+          .map(value => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      }
+      const style = getComputedStyle(element);
+      return (luminance(style.color) + 0.05) / (luminance(style.backgroundColor) + 0.05);
+    });
+    assert(contrast >= 4.5);
+    if (playing === "true") await play.press("Space");
+  }
   return { page, errors, requests, photos };
 }
 
@@ -46,16 +64,47 @@ async function enterEvent(page, id) {
   await page.locator(`[data-event="${id}"]`).click();
 }
 
-async function verifyPhoto(page, kind = "comet") {
+async function loadedFigure(page) {
   const figure = page.locator("#travel-detail .travel-photo");
   await figure.locator(".travel-photo-open img").scrollIntoViewIfNeeded();
   await page.waitForFunction(() => document.querySelector("#travel-detail figure img")?.naturalWidth > 0);
-  assert.match(await figure.textContent(), /肉眼.*鑑賞用/);
-  assert.match(await figure.locator(".travel-photo-open img").getAttribute("src"), new RegExp(`^assets/${kind}-photos/[a-z0-9-]+\\.webp$`));
+  return figure;
 }
 
-async function verifyZoom(page, label, width, keyboard, capture) {
-  const enlarge = page.getByRole("button", { name: "観測写真を拡大する" });
+async function verifyPhoto(page) {
+  const figure = await loadedFigure(page);
+  assert.match(await figure.textContent(), /肉眼.*鑑賞用/);
+  assert.match(await figure.locator(".travel-photo-open img").getAttribute("src"), /^assets\/comet-photos\/[a-z0-9-]+\.webp$/);
+}
+
+async function verifyMeteorEstimates(page, kind) {
+  const note = page.locator("#travel-viewing-note");
+  assert(await note.isVisible());
+  assert.match(await note.textContent(), /120倍速・実時間1分.*平均.*年・地点・時刻・視野.*保証/);
+  const rows = await page.locator("#travel-events button:has(.travel-viewing-rate)").evaluateAll(buttons => buttons.map(button => {
+    const id = button.dataset.event;
+    const data = globalThis.AstronomyEventCatalog.meteorViewing;
+    const { count, site } = data.results[id];
+    const place = globalThis.Observation.locations[site];
+    return {
+      amount: button.querySelector(".travel-viewing-rate").textContent,
+      expectedAmount: `鑑賞用 約${count.toLocaleString("ja-JP", { maximumFractionDigits: 1 })}個／分`,
+      reference: button.querySelector(".travel-viewing-reference").textContent,
+      expectedReference: `測定条件 ${id === "leonids-2001" ? 2001 : data.year}年・${globalThis.HoshizoraJapanese.places[place.nameKey][0]}`,
+      description: Array.from(button.querySelectorAll("p"), p => p.textContent),
+    };
+  }));
+  assert.equal(rows.length, kind === "annual" ? 11 : 1);
+  for (const row of rows) {
+    assert.equal(row.amount, row.expectedAmount);
+    assert.equal(row.reference, row.expectedReference);
+    assert.equal(row.description.length, 1);
+    assert.match(row.description[0], /^[^。]+。$/);
+  }
+}
+
+async function verifyZoom(page, label, width, keyboard, capture, illustration = false) {
+  const enlarge = page.getByRole("button", { name: illustration ? "イメージ画像を拡大する" : "観測写真を拡大する" });
   if (width === 390 || width === 844) await enlarge.tap();
   else await enlarge.click();
   const dialog = page.getByRole("dialog", { name: label });
@@ -73,7 +122,7 @@ async function verifyZoom(page, label, width, keyboard, capture) {
   assert(Math.abs(expanded.aspect - expanded.originalAspect) < 0.01);
   await capture?.();
   if (keyboard) await page.keyboard.press("Escape");
-  else await dialog.getByRole("button", { name: "写真を閉じる" }).click();
+  else await dialog.getByRole("button", { name: illustration ? "イメージ画像を閉じる" : "写真を閉じる" }).click();
   await dialog.waitFor({ state: "hidden" });
   await page.waitForFunction(() => document.activeElement?.classList.contains("travel-photo-open"));
 }
@@ -118,6 +167,7 @@ async function pick(page, capture) {
       await page.click("#panel-travel");
       assert.equal(await page.locator("#settings-title").textContent(), "時間を旅する");
       assert.equal(await page.locator("#travel-events li").count(), 10);
+      await verifyMeteorEstimates(page, "special");
       const panel = await page.locator("#observation-panel").boundingBox();
       if (width < height) assert(panel.height >= height * 0.60 && panel.height <= height * 0.75);
       else assert(panel.width >= 360 && panel.width <= 420);
@@ -125,11 +175,24 @@ async function pick(page, capture) {
       assert.deepEqual(photos, []);
       await enterEvent(page, "leonids-2001");
       assert.match(await page.locator("#travel-detail").textContent(), /1,000個超/);
-      await verifyPhoto(page, "meteor");
-      assert.match(await page.locator(".travel-photo > figcaption").textContent(), /2001年11月19日.*Alpsdake.*CC BY-SA 3.0.*10秒露光/);
-      await verifyZoom(page, "流星の観測写真", width, name === "pc");
-      if (origin) assert.equal(photos.length, 1);
-      assert.equal(await page.locator(".travel-notes").getAttribute("open"), null);
+      const figure = await loadedFigure(page);
+      const mainImage = figure.locator("img");
+      const illustration = "assets/meteor-photos/leonids-2001-illustration.webp";
+      assert.equal(await mainImage.getAttribute("src"), illustration);
+      assert.equal(await mainImage.getAttribute("loading"), "lazy");
+      assert.match(await mainImage.getAttribute("alt"), /AI生成.*イメージ画像/);
+      assert.deepEqual(await mainImage.evaluate(img => [img.naturalWidth, img.naturalHeight]), [959, 540]);
+      assert.match(await figure.locator("figcaption").first().textContent(), /2001年しし座流星嵐（AI生成によるイメージ）.*観測写真ではありません.*星の配置や当時の観測記録/);
+      await verifyZoom(page, "しし座流星嵐のAI生成イメージ", width, name === "pc", undefined, true);
+      if (origin) assert.deepEqual(photos, [new URL(illustration, root).href]);
+      const notes = page.locator(".travel-notes");
+      assert.equal(await notes.getAttribute("open"), null);
+      await notes.locator("summary").click();
+      assert.equal(await notes.getByRole("link", { name: "観測写真を見る" }).getAttribute("href"), "assets/meteor-photos/leonids-2001.webp");
+      assert.equal(await notes.getByRole("link", { name: "Alpsdake" }).getAttribute("href"), "https://commons.wikimedia.org/wiki/File:Leonids_and_Orion_in_Japan_01.jpg");
+      assert.equal(await notes.getByRole("link", { name: "CC BY-SA 3.0" }).getAttribute("href"), "https://creativecommons.org/licenses/by-sa/3.0/");
+      assert.match(await notes.textContent(), /2001年11月19日.*Alpsdake.*CC BY-SA 3.0.*10秒露光/);
+      await notes.locator("summary").click();
       await pick(page, output ? capture : undefined);
       assert(await page.locator("#show-radiants").isChecked());
       assert.equal(await page.locator("#play-label").textContent(), "一時停止");
@@ -179,9 +242,11 @@ async function pick(page, capture) {
 
     await page.click("#panel-travel");
     await page.getByRole("button", { name: "彗星", exact: true }).click();
+    assert(!(await page.locator("#travel-viewing-note").isVisible()));
     await page.click("#travel-annual");
     assert(await page.getByRole("button", { name: "彗星", exact: true }).isDisabled());
     assert.equal(await page.locator("#travel-events li").count(), 11);
+    await verifyMeteorEstimates(page, "annual");
     const yearField = page.locator("#travel-year");
     const currentInstant = () => page.locator("#clock-time").getAttribute("datetime");
     assert.equal(await yearField.inputValue(), "2061");
@@ -199,6 +264,7 @@ async function pick(page, capture) {
       await page.click("#panel-travel");
       assert.equal(await yearField.inputValue(), year);
       assert.match(await page.locator('#travel-events [data-event="qua"] time').textContent(), new RegExp(year));
+      await verifyMeteorEstimates(page, "annual");
     }
     await page.click("#panel-date");
     await page.locator("#date").fill("1900-12-31");
