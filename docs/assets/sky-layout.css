@@ -184,6 +184,9 @@
 .sky-app .settings .guide-settings { margin: 0; }
 .sky-app .guide-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; gap: 5px; }
 .sky-app .guide-options label { min-height: 44px; padding-inline: 5px; font-size: .77rem; }
+.explore-actions { display: flex; flex-wrap: wrap; gap: .35rem; }
+.explore-actions button { min-height: 44px; }
+#sky-hold[aria-pressed="true"] { background: #28425d; border-color: #527597; }
 .panel-hint { margin: 5px 0 0; font-size: .72rem; color: var(--muted); }
 .sky-app .settings-notice { margin-block: 6px; }
 .sky-app .sky-notice { position: absolute; z-index: 1; inset: auto var(--right) 74px var(--left); margin: 0 auto; width: fit-content; max-width: 90%; padding: 7px 10px; border-radius: 8px; background: #0f192ae9; color: var(--accent); }

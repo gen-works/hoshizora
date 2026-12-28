@@ -184,6 +184,27 @@
     return Math.min(timeRange.last, simulatedTime + elapsed * speed);
   }
 
+  const holdButton = element("sky-hold");
+  const centerButton = element("sky-center");
+  const holdStatus = element("sky-hold-status");
+  const hold = globalThis.SkyHold.create({
+    view, current: () => orientation, redraw: requestDraw,
+    reducedMotion: () => reducedMotion.matches,
+    status(state, text) {
+      holdButton.setAttribute("aria-pressed", String(state === "on"));
+      holdButton.textContent = state === "off" ? "空にかざす" : "手動に戻る";
+      centerButton.disabled = state !== "on";
+      holdStatus.textContent = text;
+    },
+  });
+  holdButton.addEventListener("click", () => {
+    if (failed) return;
+    advanceTurn(performance.now());
+    turn = null;
+    void hold.toggle();
+  });
+  centerButton.addEventListener("click", () => hold.center(shortcutAzimuth(2)));
+
   function drawHorizon(camera, y, ridgeTop) {
     const { width, height } = camera;
     if (y < 0 || y >= height) return;
@@ -670,6 +691,7 @@
     try {
       const instant = previewInstant ?? timeAt(now);
       advanceTurn(now);
+      orientation = hold.advance(now, orientation);
       draw(instant, now);
       lastDraw = now;
       if (previewInstant === null && runningSince !== null && (instant === timeRange.last || (followClock && instant === timeRange.first))) {
@@ -694,11 +716,11 @@
 
   function animate(now) {
     nextFrame = null;
-    const active = dirty || runningSince !== null || turn !== null;
+    const active = dirty || runningSince !== null || turn !== null || hold.moving();
     const mobile = compactInput.matches || (geometry?.width ?? 0) < 540;
     const interval = 1000 / (mobile ? 30 : 60);
     if (active && now - lastDraw >= interval - 1.5) refresh(now);
-    if (dirty || runningSince !== null || turn !== null) schedule();
+    if (dirty || runningSince !== null || turn !== null || hold.moving()) schedule();
   }
 
   function start() {
@@ -793,7 +815,9 @@
     advanceTurn(now);
     const previousAzimuth = turn?.to.azimuth ?? orientation.azimuth;
     const target = view.orientation(azimuth, view.initial.altitude);
-    if (reducedMotion.matches) {
+    if (hold.active()) {
+      hold.center(azimuth);
+    } else if (reducedMotion.matches) {
       orientation = target;
       turn = null;
     } else {
@@ -804,6 +828,7 @@
   }
 
   function moveView(dx, dy) {
+    if (hold.active()) return;
     advanceTurn(performance.now());
     turn = null;
     const currentGeometry = geometry ?? measurePlot();
@@ -1022,8 +1047,13 @@
     if (!document.hidden && runningSince !== null) requestDraw();
   }
 
-  document.addEventListener("visibilitychange", syncAfterReturn);
-  window.addEventListener("pageshow", syncAfterReturn);
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) hold.suspend();
+    else hold.resume();
+    syncAfterReturn();
+  });
+  window.addEventListener("pagehide", hold.suspend);
+  window.addEventListener("pageshow", () => { hold.resume(); syncAfterReturn(); });
 
   const guideState = new Map();
   for (const input of [linesInput, constellationsInput, starsInput, bodiesInput, polesInput, radiantsInput]) {
@@ -1043,6 +1073,7 @@
   }
   window.addEventListener("resize", resize);
   function setObservationScene(instant, site = observation.locations.tokyo) {
+    if (hold.active()) hold.stop();
     pause();
     activeTrip = null;
     tripCaption.hidden = true;
