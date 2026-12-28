@@ -28,6 +28,13 @@ async function verify(browser, width, height) {
       };
       let exploration;
       window.galaxyPaints = 0;
+      window.targetRings = 0;
+      window.figureHighlights = 0;
+      const stroke = CanvasRenderingContext2D.prototype.stroke;
+      CanvasRenderingContext2D.prototype.stroke = function (...args) {
+        if (this.canvas.id === "sky" && this.strokeStyle === "#acd7ef") window.figureHighlights++;
+        return stroke.apply(this, args);
+      };
       Object.defineProperty(window, "SkyExplore", {
         configurable: true,
         get: () => exploration,
@@ -38,6 +45,11 @@ async function verify(browser, width, height) {
             if (point) window.galaxyPaints++;
             return point;
           };
+          const ring = api.paintTargetRing;
+          api.paintTargetRing = (...args) => {
+            window.targetRings++;
+            return ring(...args);
+          };
           exploration = api;
         },
       });
@@ -46,8 +58,8 @@ async function verify(browser, width, height) {
     });
     await page.goto(root);
     await page.click("#toggle-play");
-    const before = await page.locator("#clock-time").getAttribute("datetime");
-    const site = await page.locator("#city").inputValue();
+    let before = await page.locator("#clock-time").getAttribute("datetime");
+    let site = await page.locator("#city").inputValue();
     const deck = page.locator("#panel-explore");
     await deck.click();
     await page.click("#sky-hold");
@@ -56,12 +68,60 @@ async function verify(browser, width, height) {
     await page.click("#sky-hold");
     await page.evaluate(() => window.dispatchOrientation(0, 120, 0));
     await page.waitForFunction(() => document.getElementById("view-altitude").textContent === "仰角 30°");
+    assert(!(await page.isVisible("#direction-controls")));
+    assert(await page.isVisible("#sky-center"));
+    await page.click("#close-panel");
+    const beforeDrag = await page.locator("#view-bearing").textContent();
+    const beforeTilt = await page.locator("#view-altitude").textContent();
+    await page.mouse.move(width * .5, height * .38);
+    await page.mouse.down();
+    await page.mouse.move(width * .54, height * .41, { steps: 3 });
+    await page.mouse.up();
+    await page.waitForFunction(previous => document.querySelector("#view-bearing").textContent !== previous, beforeDrag);
+    const adjusted = await page.locator("#view-bearing").textContent();
+    const tilt = await page.locator("#view-altitude").textContent();
+    assert.notEqual(tilt, beforeTilt);
+    await page.evaluate(() => window.dispatchOrientation(0, 120, 0));
+    await page.waitForTimeout(100);
+    assert.equal(await page.locator("#view-bearing").textContent(), adjusted);
+    assert.equal(await page.locator("#view-altitude").textContent(), tilt);
+    if (width === 390) {
+      const x = width / 2, y = height * .36;
+      const session = await context.newCDPSession(page);
+      const touch = (type, touchPoints) => session.send("Input.dispatchTouchEvent", { type, touchPoints });
+      await touch("touchStart", [{ x: x - 20, y, id: 1 }]);
+      await touch("touchStart", [{ x: x - 20, y, id: 1 }, { x: x + 20, y, id: 2 }]);
+      await touch("touchMove", [{ x: x - 65, y, id: 1 }, { x: x + 65, y, id: 2 }]);
+      await touch("touchEnd", []);
+      assert(parseInt(await page.locator("#fov-value").textContent(), 10) < 65);
+      assert.equal(await page.locator("#view-bearing").textContent(), adjusted);
+      await page.setViewportSize({ width: 844, height: 390 });
+      await page.evaluate(() => window.dispatchOrientation(0, 120, 0));
+      assert.equal(await page.locator("#view-bearing").textContent(), adjusted);
+      await page.setViewportSize({ width, height });
+      await page.click("#panel-place");
+      await page.selectOption("#city", "naha");
+      await page.click("#panel-date");
+      await page.fill("#local-time", "20:00");
+      await page.evaluate(() => window.dispatchOrientation(0, 120, 0));
+      assert.equal(await page.locator("#view-bearing").textContent(), adjusted);
+      assert.equal(await page.locator("#view-altitude").textContent(), tilt);
+      assert.equal(await page.locator("#sky-hold").getAttribute("aria-pressed"), "true");
+      before = await page.locator("#clock-time").getAttribute("datetime");
+      site = await page.locator("#city").inputValue();
+      await page.click("#close-panel");
+    }
+    await page.click("#sky-center");
+    await page.waitForFunction(() => document.querySelector("#view-bearing").textContent === "180°" &&
+      document.querySelector("#view-altitude").textContent === "仰角 30°");
+    await deck.click();
     await page.click("#sky-hold");
+    assert(await page.isVisible("#direction-controls"));
     const stopped = await page.locator("#view-altitude").textContent();
     await page.evaluate(() => window.dispatchOrientation(0, 30, 0));
     assert.equal(await page.locator("#view-altitude").textContent(), stopped);
     await page.click("#zoom-in");
-    await page.click("#zoom-in");
+    if (await page.locator("#zoom-in").isEnabled()) await page.click("#zoom-in");
     assert(parseInt(await page.locator("#fov-value").textContent(), 10) < 50);
     await page.click("#zoom-reset");
     assert.equal(await page.locator("#fov-value").textContent(), "72°");
@@ -86,20 +146,33 @@ async function verify(browser, width, height) {
     assert.equal(await page.locator("#toggle-play").getAttribute("data-playing"), "false");
     await deck.click();
     const query = page.locator("#sky-query");
+    const status = page.locator("#sky-query-status");
+    assert.match(await status.textContent(), /名前を入力/);
     await query.fill("not-a-target");
-    assert.match(await page.locator("#sky-query-status").textContent(), /候補が見つかりません/);
+    await page.click("#sky-query-submit");
+    assert.match(await status.textContent(), /0件.*候補が見つかりません/);
+    await status.scrollIntoViewIfNeeded();
+    assert(await status.isVisible());
     await page.click("#sky-query-clear");
     assert.equal(await query.inputValue(), "");
     await query.fill("ぷれあです");
     assert.equal(await page.locator("#sky-results button").count(), 1);
     assert.match(await page.locator("#sky-results button").textContent(), /すばる/);
+    await query.dispatchEvent("compositionstart");
     await query.fill("ミザール");
+    await query.press("Enter");
+    assert(await page.isVisible("#observation-panel"));
+    await query.dispatchEvent("compositionend");
     await query.press("Enter");
     await page.waitForFunction(() => /ミザール/.test(document.getElementById("target-description").textContent));
     await page.click("#target-clear");
     await deck.click();
-    await query.fill("Ｍ 31");
-    await page.locator("#sky-results button").click();
+    await query.fill("アンドロメダ");
+    await page.click("#sky-query-submit");
+    assert.equal(await page.locator("#sky-results button").count(), 2);
+    assert(await page.isVisible("#observation-panel"));
+    await query.fill("アンドロメダ大星雲");
+    await page.click("#sky-query-submit");
     await page.waitForFunction(() => /アンドロメダ銀河.*高度/.test(document.getElementById("target-description").textContent));
     assert.equal(await page.locator("#clock-time").getAttribute("datetime"), before);
     assert.equal(await page.locator("#city").inputValue(), site);
@@ -121,6 +194,43 @@ async function verify(browser, width, height) {
       await page.fill("#date", "2026-12-20");
       await page.fill("#local-time", "21:00");
       await deck.click();
+      await page.click("#zoom-reset");
+      await page.click("#panel-guide");
+      await page.uncheck("#show-bodies");
+      await page.uncheck("#show-constellations");
+      await page.uncheck("#show-lines");
+      await deck.click();
+      const rings = await page.evaluate(() => { window.namedStars.clear(); return window.targetRings; });
+      await query.fill("M31");
+      await page.click("#sky-query-submit");
+      await page.waitForFunction(count => window.targetRings > count, rings);
+      assert.equal(await page.locator("#fov-value").textContent(), "72°");
+      await page.waitForFunction(() => window.namedStars.has("アンドロメダ銀河"));
+      await page.click("#target-clear");
+      const cleared = await page.evaluate(() => window.targetRings);
+      await page.waitForTimeout(110);
+      assert.equal(await page.evaluate(() => window.targetRings), cleared);
+      for (const [input, name] of [["おりおん座", "オリオン座"], ["きょうしちょう座", "きょしちょう座"]]) {
+        await deck.click();
+        await query.fill(input);
+        await page.click("#sky-query-submit");
+        await page.waitForFunction(label => document.querySelector("#target-description").textContent.startsWith(label + "（代表方向）"), name);
+        if (name === "オリオン座") {
+          await page.waitForFunction(() => window.figureHighlights > 0 && window.namedStars.has("オリオン座"));
+        } else {
+          await page.waitForFunction(() => /地平線下/.test(document.querySelector("#target-description").textContent));
+        }
+        await page.waitForTimeout(300);
+        assert.equal(await page.evaluate(() => window.targetRings), cleared);
+        await page.click("#target-clear");
+      }
+      await page.click("#panel-guide");
+      assert(!(await page.locator("#show-constellations").isChecked()));
+      assert(!(await page.locator("#show-lines").isChecked()));
+      await page.check("#show-bodies");
+      await page.check("#show-constellations");
+      await page.check("#show-lines");
+      await deck.click();
       for (let step = 0; step < 6 && await page.locator("#zoom-in").isEnabled(); step++) await page.click("#zoom-in");
       assert.equal(await page.locator("#fov-value").textContent(), "10°");
       await query.fill("すばる");
@@ -133,6 +243,11 @@ async function verify(browser, width, height) {
       const paints = await page.evaluate(() => window.galaxyPaints);
       await query.press("Enter");
       await page.waitForFunction(count => window.galaxyPaints > count, paints);
+      const zoomedRings = await page.evaluate(() => window.targetRings);
+      await page.evaluate(() => window.dispatchEvent(new Event("resize")));
+      await page.waitForFunction(count => window.targetRings > count, zoomedRings);
+      await page.click("#look-north");
+      await page.waitForFunction(() => /画面外/.test(document.getElementById("target-description").textContent));
       await page.click("#panel-date");
       await page.fill("#local-time", "12:00");
       await deck.click();

@@ -20,7 +20,7 @@ globalThis.SkyHold = (() => {
 
   function create({ view, current, redraw, status, reducedMotion }) {
     let state = "off", revision = 0, listening = false, timer;
-    let raw, target, heading, offset, last;
+    let raw, target, reference, offsetAzimuth, offsetAltitude, last;
     const available = () => Boolean(window.isSecureContext && window.DeviceOrientationEvent);
     const active = () => state === "on";
     const moving = () => active() && Boolean(target) && !document.hidden;
@@ -33,10 +33,12 @@ globalThis.SkyHold = (() => {
       if (timer !== undefined) {
         clearTimeout(timer);
         timer = undefined;
-        status("on", "端末の傾きに追従中。方角は現在の見方が基準です。");
+        status("on", "端末の傾きに追従中。方角は画面を基準とした相対値です。ドラッグでも調整できます。");
       }
-      offset ??= (heading ?? current().azimuth) - raw.azimuth;
-      target = view.orientation(raw.azimuth + offset, raw.altitude);
+      offsetAzimuth ??= (reference?.azimuth ?? current().azimuth) - raw.azimuth;
+      offsetAltitude ??= reference?.altitude === undefined ? 0 : reference.altitude - raw.altitude;
+      reference = undefined;
+      target = view.orientation(raw.azimuth + offsetAzimuth, raw.altitude + offsetAltitude);
       redraw();
     }
 
@@ -45,13 +47,14 @@ globalThis.SkyHold = (() => {
       listening = false;
       if (timer !== undefined) clearTimeout(timer);
       timer = undefined;
-      raw = target = heading = offset = last = undefined;
+      reference = active() ? current() : undefined;
+      raw = target = offsetAzimuth = offsetAltitude = last = undefined;
     }
 
     function stop(message = "手動で見回せます。") {
       revision++;
-      suspend();
       state = "off";
+      suspend();
       status(state, message);
     }
 
@@ -83,10 +86,26 @@ globalThis.SkyHold = (() => {
       resume();
     }
 
+    function align(orientation) {
+      if (!active()) return;
+      if (raw) {
+        offsetAzimuth = orientation.azimuth - raw.azimuth;
+        offsetAltitude = orientation.altitude - raw.altitude;
+      } else {
+        reference = orientation;
+      }
+      target = last = undefined;
+    }
+
     function center(azimuth) {
-      heading = azimuth;
-      offset = raw ? heading - raw.azimuth : undefined;
-      if (raw) target = view.orientation(heading, raw.altitude);
+      if (!active()) return;
+      if (raw) {
+        offsetAzimuth = azimuth - raw.azimuth;
+        offsetAltitude = 0;
+        target = view.orientation(azimuth, raw.altitude);
+      } else {
+        reference = { azimuth };
+      }
       redraw();
     }
 
@@ -103,7 +122,7 @@ globalThis.SkyHold = (() => {
       return view.interpolate(orientation, target, 1 - Math.exp(-elapsed / 74));
     }
 
-    return { toggle, stop, active, moving, center, advance, suspend, resume };
+    return { toggle, stop, active, moving, align, center, advance, suspend, resume };
   }
 
   return { sight, create };

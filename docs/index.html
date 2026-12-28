@@ -94,15 +94,16 @@
         <canvas id="sky" role="img" tabindex="0" aria-describedby="view-instructions"
           aria-label="東京都新宿区の星空">星空を表示するには Canvas に対応したブラウザが必要です。</canvas>
         <h2 id="view-title" class="view-title">
+          <span id="view-relative" hidden>仮想</span>
           <span id="view-direction">南</span>
           <span class="view-bearing" id="view-bearing">180°</span>
           <span class="view-altitude" id="view-altitude">仰角 24°</span>
           <span class="below-horizon" id="below-horizon" hidden>地平線下・実際には観測不可</span>
         </h2>
         <p class="trip-caption" id="trip-caption" hidden></p>
-        <aside class="target-guide" id="target-guide" aria-label="天体の方向" hidden>
+        <aside class="target-guide" id="target-guide" aria-label="検索対象の方向" hidden>
           <p id="target-description"></p>
-          <button type="button" id="target-clear" aria-label="天体の方向案内を閉じる">×</button>
+          <button type="button" id="target-clear" aria-label="検索対象の方向案内を閉じる">×</button>
         </aside>
         <p class="sky-notice" id="sky-notice" role="status" hidden></p>
         <p class="error" id="sky-error" role="alert" hidden></p>
@@ -115,6 +116,9 @@
           <button type="button" id="look-east" aria-label="東を向く" aria-pressed="false" disabled>東</button>
           <button type="button" id="look-south" aria-label="南を向く" aria-pressed="true" disabled>南</button>
           <button type="button" id="look-west" aria-label="西を向く" aria-pressed="false" disabled>西</button>
+        </div>
+        <div class="direction-buttons" id="hold-direction-controls" hidden>
+          <button type="button" id="sky-center" aria-label="画面の方角を合わせる">再同期</button>
         </div>
       </figcaption>
     </figure>
@@ -231,25 +235,27 @@
           <p class="panel-hint">実線は高度0°の地平線です。山並みは模式図です。地平線下の天体は地球に遮られ、実際には見えません。</p>
         </fieldset>
         <div id="explore-controls" hidden>
+          <div class="sky-search">
+            <label for="sky-query">天体・星座を探す</label>
+            <div class="sky-search-entry">
+              <input id="sky-query" type="search" maxlength="60" autocomplete="off" placeholder="ミザール、オリオン座、M31" aria-describedby="sky-query-status">
+              <button type="button" id="sky-query-submit"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m14.5 14.5 5 5"/></svg>検索</button>
+            </div>
+            <p id="sky-query-status" role="status" data-state="empty">天体や星座の名前を入力してください。</p>
+            <button type="button" id="sky-query-clear">検索をクリア</button>
+            <ul id="sky-results" aria-label="検索候補"></ul>
+          </div>
           <div class="explore-actions">
             <button type="button" id="sky-hold" aria-pressed="false">空にかざす</button>
-            <button type="button" id="sky-center" disabled>方角を合わせる</button>
           </div>
-          <p class="panel-hint" id="sky-hold-status" role="status">端末の傾きで見回せます。画面の方角を基準にします。</p>
+          <p class="panel-hint" id="sky-hold-status" role="status">端末の傾きで見回せます。画面を基準とした相対方位です。実際の空とはずれる場合があります。</p>
           <p class="panel-hint">視野角 <output id="fov-value">72°</output></p>
           <div class="explore-actions">
             <button type="button" id="zoom-in">拡大</button>
             <button type="button" id="zoom-out" disabled>縮小</button>
             <button type="button" id="zoom-reset" disabled>視野を戻す</button>
           </div>
-          <p class="panel-hint">ピンチやホイールでも見える範囲を変えられます。M31の名前は天体名ガイドで表示します。</p>
-          <div class="sky-search">
-            <label for="sky-query">天体を探す</label>
-            <input id="sky-query" type="search" maxlength="60" autocomplete="off" placeholder="ミザール、すばる、M31">
-            <div class="explore-actions"><button type="button" id="sky-query-clear">検索をクリア</button></div>
-            <p class="panel-hint" id="sky-query-status" role="status"></p>
-            <ul id="sky-results" aria-label="天体の候補"></ul>
-          </div>
+          <p class="panel-hint">ピンチやホイールでも見える範囲を変えられます。</p>
         </div>
         <div id="site-controls" hidden>
           <details class="meteor-info">

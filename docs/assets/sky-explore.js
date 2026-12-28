@@ -6,7 +6,7 @@ globalThis.SkyExplore = (() => {
   const normalize = value => value.normalize("NFKC").toLowerCase().replace(/\s/gu, "")
     .replace(/[ァ-ヶ]/gu, letter => String.fromCharCode(letter.charCodeAt(0) - 0x60));
 
-  function index(stars, starNames, detailNames, bodyNames) {
+  function index(stars, starNames, detailNames, bodyNames, constellations = []) {
     const items = [
       ...stars.flatMap(star => {
         const label = starNames[star.id] ?? detailNames[star.id]?.name;
@@ -15,7 +15,11 @@ globalThis.SkyExplore = (() => {
       ...Object.entries(bodyNames).filter(([key]) => key !== "Earth").map(([body, label]) =>
         ({ label, body, kind: ["Sun", "Moon"].includes(body) ? "太陽・月" : "惑星", aliases: [body] })),
       { label: "すばる", starId: 17661, kind: "星団", aliases: ["プレアデス", "プレアデス星団", "M45", "Pleiades"] },
-      { label: m31.name, starId: m31.id, kind: "銀河", aliases: ["M31", "NGC 224", "Andromeda Galaxy"] },
+      { label: m31.name, starId: m31.id, kind: "銀河", aliases: ["M31", "NGC 224", "Andromeda Galaxy", "アンドロメダ星雲", "アンドロメダ大星雲"] },
+      ...constellations.map(constellation => ({
+        label: constellation.name, constellation, kind: "星座",
+        aliases: constellation.code === "Tuc" ? ["きょうしちょう座"] : [],
+      })),
     ].map(item => ({ item, keys: [item.label, ...item.aliases].filter(Boolean).map(normalize) }));
     return value => {
       const query = normalize(value);
@@ -24,6 +28,30 @@ globalThis.SkyExplore = (() => {
         items.filter(({ keys }) => !keys.includes(query) && keys.some(key => key.includes(query))))
         .map(({ item }) => item);
     };
+  }
+
+  function representativeDirection(vectors) {
+    let x = 0, y = 0, z = 0;
+    for (const vector of vectors) {
+      const length = Math.hypot(vector.x, vector.y, vector.z);
+      x += vector.x / length;
+      y += vector.y / length;
+      z += vector.z / length;
+    }
+    const length = Math.hypot(x, y, z);
+    return length < 1e-8 ? vectors[0] : { x: x / length, y: y / length, z: z / length };
+  }
+
+  function paintTargetRing(context, point, radius, obscured) {
+    context.save();
+    context.beginPath();
+    context.arc(point.x, point.y, radius, 0, 2 * Math.PI);
+    context.strokeStyle = "#a9d6f1";
+    context.lineWidth = 1.25;
+    context.globalAlpha = obscured ? .62 : .9;
+    if (obscured) context.setLineDash([3, 3]);
+    context.stroke();
+    context.restore();
   }
 
   function galaxyOpacity(altitude, sunAltitude, moon) {
@@ -45,5 +73,5 @@ globalThis.SkyExplore = (() => {
     return point;
   }
 
-  return { m31, index, galaxyOpacity, paintGalaxy };
+  return { m31, index, representativeDirection, paintTargetRing, galaxyOpacity, paintGalaxy };
 })();

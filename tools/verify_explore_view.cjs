@@ -46,3 +46,26 @@ assert.equal(explore.galaxyOpacity(60, 0, 0), 0);
 assert(explore.galaxyOpacity(42, -21, 0) > explore.galaxyOpacity(42, -21, .8));
 assert(explore.galaxyOpacity(42, -14, 0) < explore.galaxyOpacity(42, -21, 0));
 console.log("PASS: local names and aliases, missing targets, M31 daylight, horizon and moonlight.");
+
+
+require("../docs/assets/guide-data.js");
+const figures = globalThis.SKY_GUIDE_DATA.constellations;
+const search = explore.index([], {}, {}, {}, figures);
+assert.equal(search("座").filter(item => item.kind === "星座").length, 88);
+for (const [query, code] of [["おりおん座", "Ori"], ["キョシチョウ座", "Tuc"], ["きょうしちょう座", "Tuc"]]) {
+  assert.equal(search(query)[0].constellation.code, code);
+}
+assert.deepEqual(search("アンドロメダ").map(item => item.kind).sort(), ["星座", "銀河"].sort());
+assert.equal(search("アンドロメダ大星雲")[0].starId, "m31");
+assert.equal(search("アンドロメダ星雲")[0].starId, "m31");
+const unit = (longitude, latitude) => {
+  const lon = longitude * Math.PI / 180, lat = latitude * Math.PI / 180;
+  return { x: Math.cos(lat) * Math.cos(lon), y: Math.cos(lat) * Math.sin(lon), z: Math.sin(lat) };
+};
+for (const latitude of [0, 89, -89]) {
+  const result = explore.representativeDirection([unit(1, latitude), unit(359, latitude)]);
+  assert(result.x > 0);
+  assert(Math.abs(result.y) < 1e-12);
+  assert(Math.abs(Math.hypot(result.x, result.y, result.z) - 1) < 1e-12);
+}
+console.log("PASS: 88 constellations, spelling variants, multiple matches and wrap/polar directions.");

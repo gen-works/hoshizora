@@ -127,13 +127,14 @@ Netlifyの出力には、既存のCSPを保持し、プレビューの公開応�
 ## Ver.1.3 探索
 
 - 「探索 → 空にかざす」を押すと、対応端末で向きや傾きに星空が追従します。初回に端末側の許可が必要な場合があります。HTTPSのプレビューなど対応する環境で使えます。「手動に戻る」を押すと、その視点から通常のドラッグを再開できます。
-- 画面の奥へ向かう軸を端末の視線として使います。画面の縦横切替はこの軸を変えません。初回と復帰時の方角は今の画面を基準にし、「方角を合わせる」で南（極点では基準の0°経線）に合わせられます。端末によって相対方位がずれることがあるため、磁気による真北の測定には使えません。位置情報の取得やセンサー値の保存・送信は行いません。 [W3C Device Orientation Events](https://www.w3.org/TR/orientation-event/) · [MDN requestPermission](https://developer.mozilla.org/docs/Web/API/DeviceOrientationEvent/requestPermission_static)
+- 画面の奥へ向かう軸を端末の視線として使います。端末追従中もドラッグと拡大ができ、日時・地点を選び直しても補正を保ちます。初回と復帰時の方角は画面が基準です。「再同期」で仮想の南（極点では0°経線）と端末の傾きに合わせ直せます。画面には仮想の方角を示します。現実の空との一致は端末の設定や姿勢に左右されます。位置情報の取得やセンサー値の保存・送信は行いません。 [W3C Device Orientation Events](https://www.w3.org/TR/orientation-event/) · [MDN requestPermission](https://developer.mozilla.org/docs/Web/API/DeviceOrientationEvent/requestPermission_static)
 - 実機受入ではiPhoneとiPadで、縦横、天頂と足元、許可・拒否、タブ復帰、一時停止中と再生中、手動復帰を確認してください。軸の変換、補正、復帰、許可の分岐は `node tools/verify_sky_hold.cjs` で確認できます。
 
 - ピンチ、ホイール、または「探索」のボタンで、星空の短辺の視野角を72°から10°まで変えられます。「視野を戻す」で72°です。恒星は光点のまま描き、すばるの名前は狭い視野で段階的に表示します。恒星名ガイドで消せます。
 - すばるの9星とミザール・アルコルの位置、視等級、色は同梱のHYG v4.1を使用します。追加名はHYGの固有名の日本語転写です。アルキオネ、ミザール、アルコルは既存の表記を使用しています。 [HYG v4.1データ](https://raw.githubusercontent.com/astronexus/HYG-Database/c7f7f883fe678cc7680169a50ccd7dcc49b060ce/hyg/CURRENT/hygdata_v41.csv) · [NASA M45](https://science.nasa.gov/mission/hubble/science/explore-the-night-sky/hubble-messier-catalog/messier-45/)
 
-- 「探索 → 天体を探す」で、たとえば「ミザール」「すばる」「M31」を検索できます。候補を選ぶと手動では視点を移動し、「空にかざす」使用中は端末をどちらへ向けるかを案内します。すばるはアルキオネを目印に移動します。位置や空の明るさに応じて、地平線下や見つけにくい条件も表示します。「×」で方向案内を閉じられます。
+- 「探索 → 天体・星座を探す」で「ミザール」「すばる」「アンドロメダ大星雲」「オリオン座」などを検索できます。入力中に候補が表示されます。「検索」またはEnterで、候補が1件なら案内し、複数なら一覧から選べます。
+- 手動では視点を移動し、「空にかざす」使用中は端末をどちらへ向けるかを案内します。天体は視野内で位置を囲み、地平線下や昼などの見えにくい条件は理由とともに案内します。すばるはアルキオネを目印にします。星座88種は構成恒星の単位ベクトルの和から代表方向を求め、検索中に星座線と名前を強調します。「×」で案内を閉じられます。 [アンドロメダ銀河の別名](https://ja.wikipedia.org/wiki/アンドロメダ銀河)
 - M31はJ2000赤道座標の赤経10.6748°・赤緯+41.2666°を採用しました。2026年12月28日にNASA HEASARC MessierカタログのM31の行を確認し、同表のV等級3.4は銀河全体の参考値として記載しています。アプリに収録するのは名称・座標・等級の事実データだけです。画像やカタログ表の転載はありません。見かけの中心部を淡い光で近似し、薄明・月明かり・低高度で薄くなります。光の輪郭や明るさは鑑賞用で、肉眼での観測を保証するものではありません。 [HEASARC Messierカタログ](https://heasarc.gsfc.nasa.gov/W3Browse/all/messier.html) · [M31の座標行](https://heasarc.gsfc.nasa.gov/xamin/vo/cone?table=messier&ra=10.6846&dec=41.269&sr=0.1) · [NASAの利用条件](https://www.nasa.gov/nasa-brand-center/images-and-media/)
 
 - 自動確認は `node tools/verify_sky_hold.cjs`、`node tools/verify_explore_view.cjs`、ループバックで `docs` を配信した上で `node tools/verify_explore_browser.cjs` を使います。ブラウザテストにはPlaywright CoreとChromiumが必要です。1280・820・390px、タブレットとスマートフォンの縦横で、模擬センサー・ピンチ・ホイール・検索・方向案内を確認します。
