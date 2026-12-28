@@ -1,7 +1,7 @@
 "use strict";
 
 globalThis.EventTravel = (() => {
-  const { events, sources, cometPhotos, leonidsPhoto, meteorViewing } = globalThis.AstronomyEventCatalog;
+  const { events, sources, cometPhotos, leonidsPhoto, leonidsIllustration, meteorViewing } = globalThis.AstronomyEventCatalog;
   const calculate = globalThis.EventObservations;
   const observation = globalThis.Observation;
   const jp = globalThis.HoshizoraJapanese;
@@ -43,17 +43,7 @@ globalThis.EventTravel = (() => {
     if (detail.comet.predicted) return "予測・JPL Horizons";
     return detail.comet.photometry === "observed" ? "眼視光度の実測・COBS" : "標準近似・JPLモデル光度";
   }
-  function photoFigure(photo, predicted, meteor = false) {
-    const figure = node("figure", undefined, "travel-photo");
-    const image = node("img");
-    image.alt = photo.alt;
-    image.width = photo.width;
-    image.height = photo.height;
-    image.decoding = "async";
-    image.loading = "lazy";
-    image.src = (meteor ? "assets/meteor-photos/" : "assets/comet-photos/") + photo.file;
-    const caption = node("figcaption");
-    if (predicted) caption.append(node("strong", "1986年の回帰時の写真。2061年の姿は予測です。 "));
+  function appendPhotoCredit(caption, photo) {
     const credit = node("a", photo.author);
     credit.href = photo.source;
     credit.rel = "noreferrer";
@@ -63,10 +53,20 @@ globalThis.EventTravel = (() => {
     caption.append(photo.date, " · ", photo.location ?? "撮影地未確認", " · ", credit, " · ", license,
       node("span", (photo.note ?? "観測写真です。") +
         " 肉眼や鑑賞用の描画とは見え方が異なります。配信用に縮小・WebP化。"));
-    const zoomLabel = node("span", "写真を拡大");
+  }
+
+  function imageFigure(asset, caption, { directory, label, dialogLabel, zoomName = label }) {
+    const figure = node("figure", undefined, "travel-photo");
+    const image = node("img");
+    image.alt = asset.alt;
+    image.width = asset.width;
+    image.height = asset.height;
+    image.decoding = "async";
+    image.loading = "lazy";
+    image.src = `assets/${directory}/${asset.file}`;
     const dialog = node("dialog", undefined, "travel-photo-dialog");
-    dialog.setAttribute("aria-label", meteor ? "流星の観測写真" : "彗星の観測写真");
-    const close = button("写真を閉じる", () => dialog.close());
+    dialog.setAttribute("aria-label", dialogLabel);
+    const close = button(label + "を閉じる", () => dialog.close());
     close.autofocus = true;
     const expanded = node("figure");
     expanded.append(caption.cloneNode(true));
@@ -74,9 +74,9 @@ globalThis.EventTravel = (() => {
       dialog.showModal();
       expanded.prepend(image);
     }, "travel-photo-open");
-    enlarge.setAttribute("aria-label", "観測写真を拡大する");
+    enlarge.setAttribute("aria-label", zoomName + "を拡大する");
     enlarge.setAttribute("aria-haspopup", "dialog");
-    enlarge.append(image, zoomLabel);
+    enlarge.append(image, node("span", label + "を拡大"));
     dialog.append(close, expanded);
     dialog.addEventListener("keydown", event => {
       if (event.key === "Escape") event.stopPropagation();
@@ -87,6 +87,15 @@ globalThis.EventTravel = (() => {
     });
     figure.append(enlarge, caption, dialog);
     return figure;
+  }
+
+  function photoFigure(photo, predicted) {
+    const caption = node("figcaption");
+    if (predicted) caption.append(node("strong", "1986年の回帰時の写真。2061年の姿は予測です。 "));
+    appendPhotoCredit(caption, photo);
+    return imageFigure(photo, caption, {
+      directory: "comet-photos", label: "写真", dialogLabel: "彗星の観測写真", zoomName: "観測写真",
+    });
   }
 
   function viewingEstimate(d) {
@@ -232,6 +241,13 @@ globalThis.EventTravel = (() => {
       localSource.href = d.comet ? "about/index.html#comets" : "about/index.html#meteor-showers";
       const notes = node("details", undefined, "travel-notes");
       notes.append(node("summary", "天文データ・出典・詳細説明"), facts, node("h4", "出典"), links, localSource);
+      if (d.storm) {
+        const original = node("a", "観測写真を見る");
+        original.href = "assets/meteor-photos/" + leonidsPhoto.file;
+        const credit = node("p");
+        appendPhotoCredit(credit, leonidsPhoto);
+        notes.append(node("h4", "2001年しし座流星嵐の観測写真"), original, credit);
+      }
       const back = button("‹ 一覧へ", () => {
         request++;
         screen(list);
@@ -241,7 +257,13 @@ globalThis.EventTravel = (() => {
       observing.setAttribute("aria-label", "観測条件");
       const photo = d.comet && cometPhotos[d.event.target];
       const intro = photo ? [photoFigure(photo, d.comet.predicted)] : [node("p", range(d))];
-      if (d.storm) intro.push(photoFigure(leonidsPhoto, false, true));
+      if (d.storm) {
+        const caption = node("figcaption");
+        caption.append(node("strong", leonidsIllustration.caption), node("span", leonidsIllustration.note));
+        intro.push(imageFigure(leonidsIllustration, caption, {
+          directory: "meteor-photos", label: "イメージ画像", dialogLabel: "しし座流星嵐のAI生成イメージ",
+        }));
+      }
       detailPane.replaceChildren(back, heading, ...intro, node("p", d.event.description),
         ...(d.event.highlight ? [node("p", d.event.highlight)] : []),
         ...(d.shower ? [meteorOverview(d)] : []), observing, notes);

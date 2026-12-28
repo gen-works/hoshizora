@@ -64,12 +64,17 @@ async function enterEvent(page, id) {
   await page.locator(`[data-event="${id}"]`).click();
 }
 
-async function verifyPhoto(page, kind = "comet") {
+async function loadedFigure(page) {
   const figure = page.locator("#travel-detail .travel-photo");
   await figure.locator(".travel-photo-open img").scrollIntoViewIfNeeded();
   await page.waitForFunction(() => document.querySelector("#travel-detail figure img")?.naturalWidth > 0);
+  return figure;
+}
+
+async function verifyPhoto(page) {
+  const figure = await loadedFigure(page);
   assert.match(await figure.textContent(), /肉眼.*鑑賞用/);
-  assert.match(await figure.locator(".travel-photo-open img").getAttribute("src"), new RegExp(`^assets/${kind}-photos/[a-z0-9-]+\\.webp$`));
+  assert.match(await figure.locator(".travel-photo-open img").getAttribute("src"), /^assets\/comet-photos\/[a-z0-9-]+\.webp$/);
 }
 
 async function verifyMeteorEstimates(page, kind) {
@@ -98,8 +103,8 @@ async function verifyMeteorEstimates(page, kind) {
   }
 }
 
-async function verifyZoom(page, label, width, keyboard, capture) {
-  const enlarge = page.getByRole("button", { name: "観測写真を拡大する" });
+async function verifyZoom(page, label, width, keyboard, capture, illustration = false) {
+  const enlarge = page.getByRole("button", { name: illustration ? "イメージ画像を拡大する" : "観測写真を拡大する" });
   if (width === 390 || width === 844) await enlarge.tap();
   else await enlarge.click();
   const dialog = page.getByRole("dialog", { name: label });
@@ -117,7 +122,7 @@ async function verifyZoom(page, label, width, keyboard, capture) {
   assert(Math.abs(expanded.aspect - expanded.originalAspect) < 0.01);
   await capture?.();
   if (keyboard) await page.keyboard.press("Escape");
-  else await dialog.getByRole("button", { name: "写真を閉じる" }).click();
+  else await dialog.getByRole("button", { name: illustration ? "イメージ画像を閉じる" : "写真を閉じる" }).click();
   await dialog.waitFor({ state: "hidden" });
   await page.waitForFunction(() => document.activeElement?.classList.contains("travel-photo-open"));
 }
@@ -170,11 +175,24 @@ async function pick(page, capture) {
       assert.deepEqual(photos, []);
       await enterEvent(page, "leonids-2001");
       assert.match(await page.locator("#travel-detail").textContent(), /1,000個超/);
-      await verifyPhoto(page, "meteor");
-      assert.match(await page.locator(".travel-photo > figcaption").textContent(), /2001年11月19日.*Alpsdake.*CC BY-SA 3.0.*10秒露光/);
-      await verifyZoom(page, "流星の観測写真", width, name === "pc");
-      if (origin) assert.equal(photos.length, 1);
-      assert.equal(await page.locator(".travel-notes").getAttribute("open"), null);
+      const figure = await loadedFigure(page);
+      const mainImage = figure.locator("img");
+      const illustration = "assets/meteor-photos/leonids-2001-illustration.webp";
+      assert.equal(await mainImage.getAttribute("src"), illustration);
+      assert.equal(await mainImage.getAttribute("loading"), "lazy");
+      assert.match(await mainImage.getAttribute("alt"), /AI生成.*イメージ画像/);
+      assert.deepEqual(await mainImage.evaluate(img => [img.naturalWidth, img.naturalHeight]), [959, 540]);
+      assert.match(await figure.locator("figcaption").first().textContent(), /2001年しし座流星嵐（AI生成によるイメージ）.*観測写真ではありません.*星の配置や当時の観測記録/);
+      await verifyZoom(page, "しし座流星嵐のAI生成イメージ", width, name === "pc", undefined, true);
+      if (origin) assert.deepEqual(photos, [new URL(illustration, root).href]);
+      const notes = page.locator(".travel-notes");
+      assert.equal(await notes.getAttribute("open"), null);
+      await notes.locator("summary").click();
+      assert.equal(await notes.getByRole("link", { name: "観測写真を見る" }).getAttribute("href"), "assets/meteor-photos/leonids-2001.webp");
+      assert.equal(await notes.getByRole("link", { name: "Alpsdake" }).getAttribute("href"), "https://commons.wikimedia.org/wiki/File:Leonids_and_Orion_in_Japan_01.jpg");
+      assert.equal(await notes.getByRole("link", { name: "CC BY-SA 3.0" }).getAttribute("href"), "https://creativecommons.org/licenses/by-sa/3.0/");
+      assert.match(await notes.textContent(), /2001年11月19日.*Alpsdake.*CC BY-SA 3.0.*10秒露光/);
+      await notes.locator("summary").click();
       await pick(page, output ? capture : undefined);
       assert(await page.locator("#show-radiants").isChecked());
       assert.equal(await page.locator("#play-label").textContent(), "一時停止");

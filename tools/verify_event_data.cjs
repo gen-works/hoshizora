@@ -204,6 +204,18 @@ assert.equal(files.size, cometEvents.length);
 assert.match(leonidsPhoto.note, /10秒露光/);
 console.log("PASS: comet and Leonids photo coverage, sources, licenses, WebP format and size.");
 
+const illustration = read("leonids-illustration");
+assert.equal(illustration.file, "leonids-2001-illustration.webp");
+assert.deepEqual([illustration.width, illustration.height], [959, 540]);
+assert.match(illustration.alt, /AI生成.*イメージ画像/);
+assert.match(illustration.caption, /AI生成によるイメージ/);
+assert.match(illustration.note, /観測写真ではありません。.*観測記録を正確に再現したものではありません/);
+const artwork = fs.readFileSync(path.join(__dirname, "../docs/assets/meteor-photos", illustration.file));
+assert.equal(artwork.toString("ascii", 0, 4), "RIFF");
+assert.equal(artwork.toString("ascii", 8, 12), "WEBP");
+assert(artwork.length < 115000);
+console.log("PASS: the Leonids illustration is separate from observation photos and has its own disclosure.");
+
 const viewing = read("meteor-viewing-sample");
 const meteorEvents = read("events").filter(event => event.phenomenon === "meteor");
 assert.deepEqual(Object.keys(viewing.results).sort(), [...meteorEvents.map(event => event.eventId), "sporadic"].sort());
