@@ -130,6 +130,9 @@ Netlifyの出力には、既存のCSPを保持し、プレビューの公開応�
 - 画面の奥へ向かう軸を端末の視線として使います。画面の縦横切替はこの軸を変えません。初回と復帰時の方角は今の画面を基準にし、「方角を合わせる」で南（極点では基準の0°経線）に合わせられます。端末によって相対方位がずれることがあるため、磁気による真北の測定には使えません。位置情報の取得やセンサー値の保存・送信は行いません。 [W3C Device Orientation Events](https://www.w3.org/TR/orientation-event/) · [MDN requestPermission](https://developer.mozilla.org/docs/Web/API/DeviceOrientationEvent/requestPermission_static)
 - 実機受入ではiPhoneとiPadで、縦横、天頂と足元、許可・拒否、タブ復帰、一時停止中と再生中、手動復帰を確認してください。軸の変換、補正、復帰、許可の分岐は `node tools/verify_sky_hold.cjs` で確認できます。
 
+- ピンチ、ホイール、または「探索」のボタンで、星空の短辺の視野角を72°から10°まで変えられます。「視野を戻す」で72°です。恒星は光点のまま描き、すばるの名前は狭い視野で段階的に表示します。恒星名ガイドで消せます。
+- すばるの9星とミザール・アルコルの位置、視等級、色は同梱のHYG v4.1を使用します。追加名はHYGの固有名の日本語転写です。アルキオネ、ミザール、アルコルは既存の表記を使用しています。 [HYG v4.1データ](https://raw.githubusercontent.com/astronexus/HYG-Database/c7f7f883fe678cc7680169a50ccd7dcc49b060ce/hyg/CURRENT/hygdata_v41.csv) · [NASA M45](https://science.nasa.gov/mission/hubble/science/explore-the-night-sky/hubble-messier-catalog/messier-45/)
+
 ## 観測条件と星空のガイド
 
 ### 観測地点と時刻

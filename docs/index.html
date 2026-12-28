@@ -28,6 +28,7 @@
   <script defer src="assets/astronomy-engine-2.1.19.min.js"></script>
   <script defer src="assets/hyg-v4.1-stars.js"></script>
   <script defer src="assets/guide-data.js"></script>
+  <script defer src="assets/explore-stars.js"></script>
   <script defer src="assets/sky.js"></script>
   <script defer src="assets/locations.js"></script>
   <script defer src="assets/ja.js"></script>
@@ -103,7 +104,7 @@
         <noscript><p class="error">星空の表示には JavaScript を有効にしてください。</p></noscript>
       </div>
       <figcaption class="view-controls">
-        <p class="view-instructions" id="view-instructions">ドラッグで天頂から足元まで見回す<span class="visually-hidden">。キーボードでは矢印キーで視点を移動し、Enterで操作盤を開閉します。</span></p>
+        <p class="view-instructions" id="view-instructions">ドラッグで天頂から足元まで見回す<span class="visually-hidden">。キーボードでは矢印キーで視点を移動し、Enterで操作盤を開閉します。ピンチまたはホイールで拡大・縮小できます。</span></p>
         <div class="direction-buttons" id="direction-controls" role="group" aria-label="方角を選ぶ">
           <button type="button" id="look-north" aria-label="北を向く" aria-pressed="false" disabled>北</button>
           <button type="button" id="look-east" aria-label="東を向く" aria-pressed="false" disabled>東</button>
@@ -230,6 +231,13 @@
             <button type="button" id="sky-center" disabled>方角を合わせる</button>
           </div>
           <p class="panel-hint" id="sky-hold-status" role="status">端末の傾きで見回せます。画面の方角を基準にします。</p>
+          <p class="panel-hint">視野角 <output id="fov-value">72°</output></p>
+          <div class="explore-actions">
+            <button type="button" id="zoom-in">拡大</button>
+            <button type="button" id="zoom-out" disabled>縮小</button>
+            <button type="button" id="zoom-reset" disabled>視野を戻す</button>
+          </div>
+          <p class="panel-hint">ピンチやホイールでも見える範囲を変えられます。</p>
         </div>
         <div id="site-controls" hidden>
           <details class="meteor-info">

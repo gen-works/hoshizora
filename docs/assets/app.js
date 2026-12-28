@@ -89,6 +89,7 @@
       glowOuter: `rgba(${color}, 0)`,
       radius: 0.33 + 1.65 * tone,
       label: guideData.starNames[star.id],
+      detailLabel: globalThis.ExploreStars[star.id],
     };
   }).sort((a, b) => b.magnitude - a.magnitude);
   const allStars = [...stars, ...guideData.extraStars.map(sky.prepareStar)];
@@ -114,6 +115,9 @@
     ? view.orientation(view.polarBearing(0, place.latitude), view.initial.altitude) : view.initial;
   let turn = null;
   let pointer = null;
+  let fov = view.field.wide;
+  const touches = new Map();
+  let pinchDistance = 0, pinching = false;
   let geometry = null;
   let lastClockSecond = NaN, clockYear;
   let lastStarCount = -1;
@@ -480,7 +484,10 @@
       if (variableOpacity) context.globalAlpha = opacity;
       drawStar(star, point.x, point.y);
       if (clipped && edgeGlow) context.restore();
-      if (starsInput.checked && star.label) starLabels.push({ text: star.label, point, opacity });
+      if (starsInput.checked) {
+        const text = star.label ?? (camera.fov <= star.detailLabel?.fov ? star.detailLabel.name : null);
+        if (text) starLabels.push({ text, point, opacity });
+      }
     }
     context.globalAlpha = 1;
     if (clipped) clipHemisphere(width, top, bottom);
@@ -517,7 +524,7 @@
       return { x: rect.left - plotRect.left - 3, y: rect.top - plotRect.top - 3,
         width: rect.width + 6, height: rect.height + 6 };
     });
-    return { width, height, focal: view.camera(orientation, width, height).focal, occupied };
+    return { width, height, occupied };
   }
 
   function updateReadout() {
@@ -551,7 +558,7 @@
     geometry ??= measurePlot();
     if (!geometry) return;
     const { width, height, occupied } = geometry;
-    const camera = view.camera(orientation, width, height);
+    const camera = view.camera(orientation, width, height, fov);
     const bodies = bodiesAt(milliseconds, observer);
     const sun = bodies[0];
     const air = atmosphere.skyState(sun);
@@ -833,11 +840,44 @@
     turn = null;
     const currentGeometry = geometry ?? measurePlot();
     if (!currentGeometry) return;
-    orientation = view.drag(orientation, dx, dy, currentGeometry.focal);
+    orientation = view.drag(orientation, dx, dy, view.focalLength(currentGeometry.width, currentGeometry.height, fov));
     requestDraw();
   }
 
+  const zoomIn = element("zoom-in"), zoomOut = element("zoom-out"), zoomReset = element("zoom-reset");
+  function setField(value) {
+    const next = view.fieldOfView(value);
+    if (failed || !Number.isFinite(next) || next === fov) return;
+    fov = next;
+    element("fov-value").textContent = Math.round(fov) + "°";
+    zoomIn.disabled = fov === view.field.narrow;
+    zoomOut.disabled = zoomReset.disabled = fov === view.field.wide;
+    requestDraw();
+  }
+  function zoomBy(factor) {
+    const angle = Math.atan(Math.tan(fov * angleUnits / 2) * factor) / angleUnits * 2;
+    setField(angle);
+  }
+  zoomIn.addEventListener("click", () => zoomBy(.66));
+  zoomOut.addEventListener("click", () => zoomBy(1 / .66));
+  zoomReset.addEventListener("click", () => setField(view.field.wide));
+  canvas.addEventListener("wheel", event => {
+    if (failed || !event.deltaY) return;
+    event.preventDefault();
+    const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? 160 : 1;
+    zoomBy(Math.exp(Math.max(-160, Math.min(160, event.deltaY * unit)) * .003));
+  }, { passive: false });
+
+  function touchPosition(event) {
+    touches.set(event.pointerId, [event.clientX, event.clientY]);
+    if (touches.size !== 2) return 0;
+    const [a, b] = touches.values();
+    return Math.hypot(a[0] - b[0], a[1] - b[1]);
+  }
+
   function endDrag(event) {
+    touches.delete(event.pointerId);
+    if (!touches.size) pinching = false;
     if (pointer?.id !== event.pointerId) return;
     pointer = null;
     canvas.classList.remove("is-dragging");
@@ -854,12 +894,28 @@
 
   shortcuts.forEach((button, index) => button.addEventListener("click", () => turnTowards(shortcutAzimuth(index))));
   canvas.addEventListener("pointerdown", (event) => {
-    if (failed || pointer || event.button !== 0) return;
+    if (failed || event.button !== 0) return;
+    if (event.pointerType === "touch" && touches.size < 2) {
+      pinchDistance = touchPosition(event);
+      if (touches.size === 2) {
+        pointer = null;
+        pinching = true;
+        canvas.classList.remove("is-dragging");
+        canvas.setPointerCapture(event.pointerId);
+        return;
+      }
+    }
+    if (pointer || pinching) return;
     pointer = { id: event.pointerId, x: event.clientX, y: event.clientY,
       started: performance.now(), dragging: false };
     canvas.setPointerCapture(event.pointerId);
   });
   canvas.addEventListener("pointermove", (event) => {
+    if (touches.has(event.pointerId)) {
+      const distance = touchPosition(event);
+      if (pinching && distance > 6 && pinchDistance > 6) zoomBy(pinchDistance / distance);
+      pinchDistance = distance;
+    }
     if (pointer?.id !== event.pointerId) return;
     const dx = event.clientX - pointer.x, dy = event.clientY - pointer.y;
     if (!pointer.dragging && Math.hypot(dx, dy) < 8) return;
@@ -870,8 +926,7 @@
     pointer.y = event.clientY;
   });
   canvas.addEventListener("pointerup", event => {
-    if (pointer?.id !== event.pointerId) return;
-    if (!pointer.dragging && performance.now() - pointer.started < 450 &&
+    if (pointer?.id === event.pointerId && !pointer.dragging && performance.now() - pointer.started < 450 &&
         Math.hypot(event.clientX - pointer.x, event.clientY - pointer.y) < 8) panel.toggle();
     endDrag(event);
   });

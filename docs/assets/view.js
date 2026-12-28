@@ -27,17 +27,20 @@ globalThis.SkyView = (() => {
     return orientation(view.azimuth - dx / (focal * radians), view.altitude + dy / (focal * radians));
   }
 
-  function camera(view, width, height) {
+  const field = Object.freeze({ wide: 72, narrow: 10 });
+  const fieldOfView = value => Math.max(field.narrow, Math.min(field.wide, value));
+  const focalLength = (width, height, fov) => Math.min(width, height) / (2 * Math.tan(fov * radians / 2));
+
+  function camera(view, width, height, fov = field.wide) {
     const azimuth = view.azimuth * radians;
     const altitude = view.altitude * radians;
     const cosAz = Math.cos(azimuth);
     const sinAz = Math.sin(azimuth);
     const cosAlt = Math.cos(altitude);
     const sinAlt = Math.sin(altitude);
-    // The short edge spans 72° so portrait and landscape share the same angular scale.
-    const focal = Math.min(width, height) / (2 * Math.tan(36 * radians));
+    const focal = focalLength(width, height, fov);
     return {
-      width, height, focal, cosAz, sinAz, cosAlt, sinAlt,
+      width, height, fov, focal, cosAz, sinAz, cosAlt, sinAlt,
       halfX: width / (2 * focal),
       halfY: height / (2 * focal),
     };
@@ -118,5 +121,5 @@ globalThis.SkyView = (() => {
   }
 
   return { initial, wrap, orientation, polarBearing, interpolate, drag,
-    camera, toCamera, point, celestialPoles, clipLine, horizon, elevationAt };
+    field, fieldOfView, focalLength, camera, toCamera, point, celestialPoles, clipLine, horizon, elevationAt };
 })();

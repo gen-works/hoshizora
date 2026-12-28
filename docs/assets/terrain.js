@@ -94,7 +94,7 @@ globalThis.SkyTerrain = (() => {
       const cornerBottom = view.elevationAt(camera, 0, height);
       if (horizon >= height && Math.min(cornerTop, cornerBottom) > ridgeMax) return null;
       if (horizon <= 0 && Math.max(cornerTop, cornerBottom) <= band.clear) return null;
-      const key = `${width}/${height}/${sinAlt}`;
+      const key = `${width}/${height}/${camera.focal}/${sinAlt}`;
       const fadeVisible = horizon < height;
       if (key !== maskKey) {
         maskKey = key;
