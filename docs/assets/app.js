@@ -59,6 +59,7 @@
 
   let failed = false;
   if (!globalThis.Astronomy || !sky || !observation || !labels || !view || !frames || !guides || !guideData || !solar || !conditions || !atmosphere || !terrain || !globalThis.ObservationPanel ||
+      !globalThis.SkyHold || !explore || !globalThis.ExploreStars ||
       !Array.isArray(globalThis.HYG_STARS) || !globalThis.HYG_STARS.length) {
     showError(labels?.missingData ?? "ZIP全体を展開したフォルダから開いてください。");
     return;
