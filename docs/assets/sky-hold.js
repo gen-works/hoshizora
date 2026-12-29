@@ -18,176 +18,145 @@ globalThis.SkyHold = (() => {
     };
   }
 
-  function absoluteSight(event, lastAzimuth = 0) {
-    const point = sight(event, lastAzimuth);
+  function absoluteSight(event, previous) {
     const accuracy = event.webkitCompassAccuracy;
     const hasAccuracy = Number.isFinite(accuracy);
     const goodAccuracy = hasAccuracy && accuracy >= 0 && accuracy <= 25;
-    if (event.absolute === true && (!hasAccuracy || goodAccuracy) && point && Math.abs(point.altitude) < 87) {
-      return { ...point, source: "earth" };
+    if (hasAccuracy && !goodAccuracy) return null;
+
+    if (event.absolute === true) {
+      const point = sight(event, previous?.azimuth);
+      if (point && (Math.abs(point.altitude) < 88.5 || previous?.source === "earth")) {
+        return { ...point, source: "earth" };
+      }
     }
     const { alpha, beta, gamma, webkitCompassHeading } = event;
     if (!Number.isFinite(webkitCompassHeading) || webkitCompassHeading < 0 || webkitCompassHeading >= 360 ||
         !goodAccuracy) return null;
-    // WebKit reports the heading of the top edge. Its horizontal projection
-    // becomes ill-conditioned near vertical, even with a good compass reading.
+    // The compass measures the device's top edge, not the camera axis.
     if (!Number.isFinite(beta) || Math.abs(Math.cos(beta * rad)) < .25) return null;
     const yaw = Number.isFinite(alpha) ? alpha : 0;
     const bore = sight({ alpha: yaw, beta, gamma });
-    if (!bore || Math.abs(bore.altitude) >= 87) return null;
+    if (!bore) return null;
+    if (Math.abs(bore.altitude) >= 88.5) {
+      return previous?.source === "magnetic" ? { ...bore, azimuth: previous.azimuth, source: "magnetic" } : null;
+    }
     const top = -yaw + (Math.cos(beta * rad) < 0 ? 180 : 0);
     return { ...bore, azimuth: bore.azimuth + webkitCompassHeading - top, source: "magnetic" };
   }
 
-  function create({ view, current, redraw, status, reducedMotion }) {
-    let state = "off", revision = 0, listening = false, timer;
-    let raw, target, reference, offsetAzimuth, offsetAltitude, last;
-    let candidate, absoluteAt, sampleAt, started, calibrated = false, tryRelativePermission = false;
-    const available = () => Boolean(window.isSecureContext && window.DeviceOrientationEvent);
+  function create({ view, redraw, status, reducedMotion }) {
+    const unavailable = "端末の方角を取得できません。手動で見回せます。";
+    const startupGrace = 3500, signalGrace = 1600, sampleWindow = 750;
+    let state = "off", revision = 0, listener, timer;
+    let accepted, candidate, target, last;
+    let verifyAgain = true, snap = false;
     const active = () => state === "on";
     const moving = () => active() && Boolean(target) && !document.hidden;
 
-    function onOrientation(event) {
-      if (!active() || document.hidden) return;
-      const now = performance.now();
-      const absolute = absoluteSight(event, raw?.azimuth ?? 0);
-      let stable = false;
-      if (absolute) {
-        const consistent = candidate?.source === absolute.source && now - candidate.time < 750 &&
-          Math.abs(view.wrap(absolute.azimuth - candidate.azimuth + 180) - 180) <= 25;
-        stable = consistent || (raw?.source === absolute.source && now - absoluteAt < 650 &&
-          Math.abs(view.wrap(absolute.azimuth - raw.azimuth + 180) - 180) <= 25);
-        candidate = { ...absolute, time: now };
-        if (stable) absoluteAt = now;
-      }
-      if (!stable && raw?.source !== "relative" && now - absoluteAt < 650) return;
-      const channel = event.absolute === true ? "earth" : "device";
-      if (!stable && channel === "earth" && raw?.channel === "device" && now - sampleAt < 650) return;
-      const relative = stable ? null : sight(event, raw?.azimuth ?? 0);
-      const point = stable ? absolute : relative && { ...relative, source: "relative", channel };
-      if (!point) return;
+    function cancelTimeout() {
+      if (timer !== undefined) clearTimeout(timer);
+      timer = undefined;
+    }
 
-      if (timer !== undefined) {
-        clearTimeout(timer);
-        timer = undefined;
+    function waitForDirection(delay) {
+      if (timer === undefined) timer = setTimeout(() => stop(unavailable), delay);
+    }
+
+    function agrees(a, b) {
+      if (!a || a.source !== b.source) return false;
+      const bearing = view.wrap(b.azimuth - a.azimuth + 180) - 180;
+      return Math.abs(bearing) <= 25 && Math.abs(b.altitude - a.altitude) <= 30;
+    }
+
+    function receive(event) {
+      const now = performance.now();
+      const point = absoluteSight(event, accepted);
+      if (!point) {
+        // Some browsers deliver a parallel relative stream. It may not
+        // replace the device bearing, or interrupt fresh absolute samples.
+        const lostAbsolute = event.absolute === true || event.type === "deviceorientationabsolute" ||
+          Number.isFinite(event.webkitCompassAccuracy) || Number.isFinite(event.webkitCompassHeading);
+        if (active() && (lostAbsolute || now - accepted.time >= sampleWindow)) waitForDirection(signalGrace);
+        return;
       }
-      const changedSource = raw?.source !== point.source;
-      if (changedSource || raw?.channel !== point.channel) {
-        const autoAlign = point.source !== "relative" && !calibrated && now - started <= 1600;
-        if (autoAlign) {
-          offsetAzimuth = offsetAltitude = 0;
-          reference = undefined;
-          calibrated = true;
-        } else if (raw) {
-          reference = current();
-          offsetAzimuth = offsetAltitude = undefined;
-        }
-        if (changedSource) {
-          const mode = point.source === "relative" ? "相対方位は画面が基準です。"
-            : point.source === "magnetic" ? "端末の磁気方位を利用中です。"
-              : "端末の方位を利用中です。磁気や端末の精度による誤差があります。";
-          status("on", `${mode} ドラッグでも調整できます。`, point.source);
-        }
+      if (point.source === "magnetic" && [candidate, accepted].some(sample =>
+        sample?.source === "earth" && now - sample.time < sampleWindow)) return;
+      const confirmed = agrees(candidate, point) && now - candidate.time < sampleWindow;
+      if (!confirmed && (verifyAgain || !agrees(accepted, point))) {
+        candidate = { ...point, time: now };
+        if (active()) waitForDirection(signalGrace);
+        return;
       }
-      raw = point;
-      sampleAt = now;
-      offsetAzimuth ??= (reference?.azimuth ?? current().azimuth) - raw.azimuth;
-      offsetAltitude ??= reference?.altitude === undefined ? 0 : reference.altitude - raw.altitude;
-      reference = undefined;
-      target = view.orientation(raw.azimuth + offsetAzimuth, raw.altitude + offsetAltitude);
+      candidate = undefined;
+      verifyAgain = false;
+      cancelTimeout();
+      const sourceChanged = accepted?.source !== point.source;
+      accepted = { ...point, time: now };
+      target = view.orientation(point.azimuth, point.altitude);
+      if (!active() || sourceChanged) {
+        snap = !active();
+        state = "on";
+        status(state, "", point.source);
+      }
       redraw();
     }
 
     function suspend() {
-      if (listening) {
-        window.removeEventListener("deviceorientation", onOrientation);
-        window.removeEventListener("deviceorientationabsolute", onOrientation);
+      if (listener) {
+        window.removeEventListener("deviceorientation", listener);
+        window.removeEventListener("deviceorientationabsolute", listener);
+        listener = undefined;
       }
-      listening = false;
-      if (timer !== undefined) clearTimeout(timer);
-      timer = undefined;
-      reference = active() ? current() : undefined;
-      raw = target = offsetAzimuth = offsetAltitude = last = candidate = absoluteAt = sampleAt = undefined;
-      if (active()) calibrated = true;
+      cancelTimeout();
+      verifyAgain = true;
+      snap = false;
+      target = candidate = last = undefined;
     }
 
-    function stop(message = "手動で見回せます。") {
+    function stop(message = "") {
+      if (state === "off") return false;
       revision++;
       state = "off";
       suspend();
+      accepted = undefined;
       status(state, message);
+      return true;
     }
 
     function resume() {
-      if (!active() || listening || document.hidden) return;
-      window.addEventListener("deviceorientation", onOrientation);
-      window.addEventListener("deviceorientationabsolute", onOrientation);
-      listening = true;
-      timer = setTimeout(() => stop("端末の向きを取得できませんでした。ドラッグで見回せます。"), 2500);
+      if ((state !== "waiting" && !active()) || listener || document.hidden) return;
+      const handle = event => {
+        if (listener === handle && !document.hidden) receive(event);
+      };
+      listener = handle;
+      window.addEventListener("deviceorientation", handle);
+      window.addEventListener("deviceorientationabsolute", handle);
+      waitForDirection(startupGrace);
     }
 
     async function toggle() {
-      if (state !== "off") return stop();
-      if (!available()) return stop("この環境では端末の向きを利用できません。ドラッグで見回せます。");
+      if (state !== "off") return stop("手動で見回せます。");
+      const sensor = window.DeviceOrientationEvent;
+      if (!window.isSecureContext || !sensor) {
+        status("off", unavailable);
+        return;
+      }
       const id = ++revision;
       state = "pending";
-      status(state, "端末の向きの利用を確認しています。");
+      status(state, "端末の方角の利用を確認しています。");
       try {
-        const sensor = window.DeviceOrientationEvent;
-        const permission = sensor.requestPermission;
-        if (permission) {
-          let result;
-          if (!tryRelativePermission) {
-            try {
-              result = await permission.call(sensor, true);
-            } catch {
-              // A browser can grant orientation without granting magnetometer access.
-            }
-            if (id !== revision) return;
-          }
-          if (result !== "granted") {
-            tryRelativePermission = true;
-            result = await permission.call(sensor, false);
-          }
-          if (result !== "granted") throw new Error("Permission denied");
+        if (sensor.requestPermission && await sensor.requestPermission(true) !== "granted") {
+          throw new Error("Permission denied");
         }
       } catch {
-        tryRelativePermission = true;
-        if (id === revision) stop("端末の向きの利用が許可されませんでした。ドラッグで見回せます。");
+        if (id === revision) stop("端末の方角の利用が許可されませんでした。手動で見回せます。");
         return;
       }
       if (id !== revision) return;
-      state = "on";
-      started = performance.now();
-      calibrated = false;
-      status(state, "端末の向きを待っています。");
+      state = "waiting";
+      status(state, "端末の方角を確認中です。端末を少し傾けてください。");
       resume();
-    }
-
-    function align(orientation) {
-      if (!active()) return;
-      calibrated = true;
-      if (raw) {
-        offsetAzimuth = orientation.azimuth - raw.azimuth;
-        offsetAltitude = orientation.altitude - raw.altitude;
-      } else {
-        reference = orientation;
-      }
-      target = last = undefined;
-    }
-
-    function center(azimuth) {
-      if (!active()) return;
-      calibrated = true;
-      if (raw) {
-        const heading = raw.source === "relative" ? azimuth : raw.azimuth;
-        offsetAzimuth = heading - raw.azimuth;
-        offsetAltitude = 0;
-        target = view.orientation(heading, raw.altitude);
-      } else {
-        reference = { azimuth };
-      }
-      redraw();
     }
 
     function advance(now, orientation) {
@@ -195,15 +164,16 @@ globalThis.SkyHold = (() => {
       const elapsed = last === undefined ? 16 : Math.max(0, Math.min(50, now - last));
       last = now;
       const turn = view.wrap(target.azimuth - orientation.azimuth + 180) - 180;
-      if (reducedMotion() || Math.hypot(turn, target.altitude - orientation.altitude) < .08) {
+      if (snap || reducedMotion() || Math.hypot(turn, target.altitude - orientation.altitude) < .08) {
         const settled = target;
         target = last = undefined;
+        snap = false;
         return settled;
       }
       return view.interpolate(orientation, target, 1 - Math.exp(-elapsed / 74));
     }
 
-    return { toggle, stop, active, moving, align, center, advance, suspend, resume };
+    return { toggle, stop, active, moving, advance, suspend, resume };
   }
 
   return { sight, absoluteSight, create };

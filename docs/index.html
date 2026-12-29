@@ -94,7 +94,6 @@
         <canvas id="sky" role="img" tabindex="0" aria-describedby="view-instructions"
           aria-label="東京都新宿区の星空">星空を表示するには Canvas に対応したブラウザが必要です。</canvas>
         <h2 id="view-title" class="view-title">
-          <span id="view-relative" hidden>仮想</span>
           <span id="view-direction">南</span>
           <span class="view-bearing" id="view-bearing">180°</span>
           <span class="view-altitude" id="view-altitude">仰角 24°</span>
@@ -110,16 +109,19 @@
         <noscript><p class="error">星空の表示には JavaScript を有効にしてください。</p></noscript>
       </div>
       <figcaption class="view-controls">
-        <p class="view-instructions" id="view-instructions">ドラッグで天頂から足元まで見回す<span class="visually-hidden">。キーボードでは矢印キーで視点を移動し、Enterで操作盤を開閉します。ピンチまたはホイールで拡大・縮小できます。</span></p>
+        <p class="view-instructions" id="view-instructions">ドラッグで天頂から足元まで見回す<span class="visually-hidden">。キーボードでは矢印キーで視点を移動し、Enterで操作盤を開閉します。ピンチ、ホイール、またはプラス・マイナスキーで拡大・縮小し、0キーで視野を戻せます。</span></p>
+        <button type="button" id="sky-hold" aria-label="端末の方角で見回す" aria-describedby="sky-hold-status" aria-pressed="false" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m16 8-2.5 5.5L8 16l2.5-5.5L16 8Z"/></svg>
+          <span id="sky-hold-angle" hidden></span>
+        </button>
         <div class="direction-buttons" id="direction-controls" role="group" aria-label="方角を選ぶ">
           <button type="button" id="look-north" aria-label="北を向く" aria-pressed="false" disabled>北</button>
           <button type="button" id="look-east" aria-label="東を向く" aria-pressed="false" disabled>東</button>
           <button type="button" id="look-south" aria-label="南を向く" aria-pressed="true" disabled>南</button>
           <button type="button" id="look-west" aria-label="西を向く" aria-pressed="false" disabled>西</button>
         </div>
-        <div class="direction-buttons" id="hold-direction-controls" hidden>
-          <button type="button" id="sky-center" disabled>方角を合わせる</button>
-        </div>
+        <button type="button" id="zoom-reset" hidden>視野を戻す</button>
+        <p id="sky-hold-status" role="status" hidden></p>
       </figcaption>
     </figure>
 
@@ -247,17 +249,8 @@
             <p id="sky-query-status" role="status" data-state="empty">天体や星座の名前を入力してください。</p>
             <ul id="sky-results" aria-label="検索候補"></ul>
           </div>
-          <div class="explore-actions">
-            <button type="button" id="sky-hold" aria-pressed="false">空にかざす</button>
-          </div>
-          <p class="panel-hint" id="sky-hold-status" role="status">端末の傾きで見回せます。画面を基準とした相対方位です。実際の空とはずれる場合があります。</p>
           <p class="panel-hint">視野角 <output id="fov-value">72°</output></p>
-          <div class="explore-actions">
-            <button type="button" id="zoom-in">拡大</button>
-            <button type="button" id="zoom-out" disabled>縮小</button>
-            <button type="button" id="zoom-reset" disabled>視野を戻す</button>
-          </div>
-          <p class="panel-hint">ピンチやホイールでも見える範囲を変えられます。</p>
+          <p class="panel-hint">ピンチ、ホイール、またはプラス・マイナスキーで拡大・縮小できます。</p>
         </div>
         <div id="site-controls" hidden>
           <details class="meteor-info">
