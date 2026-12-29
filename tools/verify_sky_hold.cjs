@@ -34,6 +34,7 @@ const sendAbsolute = (...args) => events.get("deviceorientationabsolute")?.({ ..
   assert.equal(absoluteSight(magnetic(90, 125)), null);
   assert.equal(absoluteSight(magnetic(60, 125, -1)), null);
   assert.equal(absoluteSight(magnetic(60, 125, 28)), null);
+  assert.equal(absoluteSight({ ...magnetic(60, 125, -1), absolute: true }), null);
   assert.equal(absoluteSight({ ...sample(90, 90), absolute: true }).azimuth, -90);
 
   let angle = { azimuth: 180, altitude: 24 }, state, source, frames = 0, redraws = 0;

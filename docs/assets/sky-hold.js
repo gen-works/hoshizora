@@ -20,12 +20,15 @@ globalThis.SkyHold = (() => {
 
   function absoluteSight(event, lastAzimuth = 0) {
     const point = sight(event, lastAzimuth);
-    if (event.absolute === true && point && Math.abs(point.altitude) < 87) {
+    const accuracy = event.webkitCompassAccuracy;
+    const hasAccuracy = Number.isFinite(accuracy);
+    const goodAccuracy = hasAccuracy && accuracy >= 0 && accuracy <= 25;
+    if (event.absolute === true && (!hasAccuracy || goodAccuracy) && point && Math.abs(point.altitude) < 87) {
       return { ...point, source: "earth" };
     }
-    const { alpha, beta, gamma, webkitCompassHeading, webkitCompassAccuracy } = event;
+    const { alpha, beta, gamma, webkitCompassHeading } = event;
     if (!Number.isFinite(webkitCompassHeading) || webkitCompassHeading < 0 || webkitCompassHeading >= 360 ||
-        !Number.isFinite(webkitCompassAccuracy) || webkitCompassAccuracy < 0 || webkitCompassAccuracy > 25) return null;
+        !goodAccuracy) return null;
     // WebKit reports the heading of the top edge. Its horizontal projection
     // becomes ill-conditioned near vertical, even with a good compass reading.
     if (!Number.isFinite(beta) || Math.abs(Math.cos(beta * rad)) < .25) return null;
