@@ -28,6 +28,8 @@ async function verify(browser, width, height) {
       };
       let exploration;
       window.galaxyPaints = 0;
+      window.galaxyPaintsById = {};
+      window.targetArrows = 0;
       window.targetRings = 0;
       window.figureHighlights = 0;
       const stroke = CanvasRenderingContext2D.prototype.stroke;
@@ -42,13 +44,22 @@ async function verify(browser, width, height) {
           const original = api.paintGalaxy;
           api.paintGalaxy = (...args) => {
             const point = original(...args);
-            if (point) window.galaxyPaints++;
+            if (point) {
+              window.galaxyPaints++;
+              const id = args[4]?.id ?? "m31";
+              window.galaxyPaintsById[id] = (window.galaxyPaintsById[id] ?? 0) + 1;
+            }
             return point;
           };
           const ring = api.paintTargetRing;
           api.paintTargetRing = (...args) => {
             window.targetRings++;
             return ring(...args);
+          };
+          const arrow = api.paintTargetArrow;
+          api.paintTargetArrow = (...args) => {
+            window.targetArrows++;
+            return arrow(...args);
           };
           exploration = api;
         },
@@ -70,6 +81,7 @@ async function verify(browser, width, height) {
     await page.waitForFunction(() => document.getElementById("view-altitude").textContent === "仰角 30°");
     assert(!(await page.isVisible("#direction-controls")));
     assert(await page.isVisible("#sky-center"));
+    assert.equal(await page.locator("#sky-center").textContent(), "南に合わせる");
     await page.click("#close-panel");
     const beforeDrag = await page.locator("#view-bearing").textContent();
     const beforeTilt = await page.locator("#view-altitude").textContent();
@@ -148,13 +160,18 @@ async function verify(browser, width, height) {
     const query = page.locator("#sky-query");
     const status = page.locator("#sky-query-status");
     assert.match(await status.textContent(), /名前を入力/);
+    const clear = page.getByRole("button", { name: "検索と案内をクリア" });
+    assert(!(await clear.isVisible()));
     await query.fill("not-a-target");
     await page.click("#sky-query-submit");
     assert.match(await status.textContent(), /0件.*候補が見つかりません/);
     await status.scrollIntoViewIfNeeded();
     assert(await status.isVisible());
-    await page.click("#sky-query-clear");
+    const clearBox = await clear.boundingBox();
+    assert(clearBox.width >= 44 && clearBox.height >= 44);
+    await clear.click();
     assert.equal(await query.inputValue(), "");
+    assert(!(await clear.isVisible()));
     await query.fill("ぷれあです");
     assert.equal(await page.locator("#sky-results button").count(), 1);
     assert.match(await page.locator("#sky-results button").textContent(), /すばる/);
@@ -205,7 +222,7 @@ async function verify(browser, width, height) {
       await page.click("#sky-query-submit");
       await page.waitForFunction(count => window.targetRings > count, rings);
       assert.equal(await page.locator("#fov-value").textContent(), "72°");
-      await page.waitForFunction(() => window.namedStars.has("アンドロメダ銀河"));
+      assert(!(await page.evaluate(() => window.namedStars.has("アンドロメダ銀河"))));
       await page.click("#target-clear");
       const cleared = await page.evaluate(() => window.targetRings);
       await page.waitForTimeout(110);
@@ -255,6 +272,62 @@ async function verify(browser, width, height) {
       await query.press("Enter");
       await page.waitForFunction(() => /見つけにくい|観測できません|山並み/.test(
         document.getElementById("target-description").textContent));
+      await page.click("#panel-place");
+      await page.selectOption("#region", "oceania");
+      await page.selectOption("#city", "sydney");
+      await page.click("#panel-date");
+      await page.fill("#local-time", "23:00");
+      for (const [text, id, name] of [["大マゼラン星雲", "lmc", "大マゼラン雲"], ["ＳＭＣ", "smc", "小マゼラン雲"]]) {
+        await deck.click();
+        await query.fill(text);
+        const before = await page.evaluate(id => window.galaxyPaintsById[id] ?? 0, id);
+        await page.click("#sky-query-submit");
+        await page.waitForFunction(label => document.querySelector("#target-description").textContent.startsWith(label), name);
+        await page.waitForFunction(({ id, before }) => window.galaxyPaintsById[id] > before, { id, before });
+      }
+      await page.click("#panel-place");
+      await page.selectOption("#region", "japan");
+      await page.selectOption("#city", "tokyo");
+      for (const [text, id, name] of [["LMC", "lmc", "大マゼラン雲"], ["小マゼラン星雲", "smc", "小マゼラン雲"]]) {
+        await deck.click();
+        await query.fill(text);
+        const before = await page.evaluate(id => window.galaxyPaintsById[id], id);
+        await page.click("#sky-query-submit");
+        await page.waitForFunction(label => {
+          const text = document.querySelector("#target-description").textContent;
+          return text.startsWith(label) && text.includes("地平線下");
+        }, name);
+        assert.equal(await page.evaluate(id => window.galaxyPaintsById[id], id), before);
+      }
+      await deck.click();
+      await page.click("#zoom-reset");
+      await page.click("#sky-hold");
+
+      async function face(azimuth, altitude) {
+        await page.evaluate(({ azimuth, altitude }) => {
+          for (let i = 0; i < 3; i++) window.dispatchEvent(new DeviceOrientationEvent("deviceorientationabsolute",
+            { alpha: (360 - azimuth) % 360, beta: 90 + altitude, gamma: 0, absolute: true }));
+        }, { azimuth, altitude });
+      }
+      await face(90, 24);
+      await page.waitForFunction(() => document.querySelector("#view-bearing").textContent === "90°");
+      assert.equal(await page.locator("#sky-center").textContent(), "方角を合わせる");
+      for (const [name, kind] of [["月", "太陽・月"], ["木星", "惑星"]]) {
+        if (!(await page.isVisible("#observation-panel"))) await deck.click();
+        await query.fill(name);
+        await page.getByRole("button", { name: name + "（" + kind + "）", exact: true }).click();
+        const description = page.locator("#target-description");
+        await page.waitForFunction(name => document.querySelector("#target-description").textContent.startsWith(name + " · 方位"), name);
+        const [, azimuth, altitude] = (await description.textContent()).match(/方位 (\d+)° \/ 高度 (-?\d+)°/).map(Number);
+        const arrows = await page.evaluate(() => window.targetArrows);
+        await face((azimuth + 180) % 360, 0);
+        await page.waitForFunction(count => window.targetArrows > count &&
+          document.querySelector("#target-description").textContent.includes("画面外"), arrows);
+        const rings = await page.evaluate(() => window.targetRings);
+        await face(azimuth, Math.max(-85, Math.min(85, altitude)));
+        await page.waitForFunction(count => window.targetRings > count &&
+          !document.querySelector("#target-description").textContent.includes("画面外"), rings);
+      }
     }
     assert.deepEqual(outside, []);
     assert.deepEqual(errors, []);

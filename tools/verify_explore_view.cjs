@@ -69,3 +69,19 @@ for (const latitude of [0, 89, -89]) {
   assert(Math.abs(Math.hypot(result.x, result.y, result.z) - 1) < 1e-12);
 }
 console.log("PASS: 88 constellations, spelling variants, multiple matches and wrap/polar directions.");
+
+
+const cloudMatches = search("マゼラン雲").map(item => item.starId);
+assert.deepEqual(cloudMatches.sort(), ["lmc", "smc"]);
+assert.equal(search("大マゼラン星雲")[0].starId, "lmc");
+assert.equal(search("ＳＭＣ")[0].starId, "smc");
+const edgeCamera = view.camera(view.orientation(0, 0), 390, 844);
+const right = explore.edgeDirection(edgeCamera, { x: 0, y: -1, z: 0 }, 90, 0);
+assert(right.x > 195 && right.x < 390);
+assert(Math.abs(right.angle) < 1e-12);
+const back = explore.edgeDirection(edgeCamera, { x: -1, y: 0, z: 0 }, -180, 0);
+assert(back.x > 0 && back.x < 195);
+const above = explore.edgeDirection(edgeCamera, { x: 0, y: 0, z: 1 }, 0, 90);
+assert(above.y > 0 && above.y < 422);
+assert(explore.galaxyRadius(edgeCamera, explore.galaxies[1]) > explore.galaxyRadius(edgeCamera, explore.galaxies[2]));
+console.log("PASS: Magellanic Cloud names and angular scale, near/far edge cues including directly behind.");

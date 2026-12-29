@@ -118,7 +118,7 @@
           <button type="button" id="look-west" aria-label="西を向く" aria-pressed="false" disabled>西</button>
         </div>
         <div class="direction-buttons" id="hold-direction-controls" hidden>
-          <button type="button" id="sky-center" aria-label="画面の方角を合わせる">再同期</button>
+          <button type="button" id="sky-center" disabled>方角を合わせる</button>
         </div>
       </figcaption>
     </figure>
@@ -238,11 +238,13 @@
           <div class="sky-search">
             <label for="sky-query">天体・星座を探す</label>
             <div class="sky-search-entry">
-              <input id="sky-query" type="search" maxlength="60" autocomplete="off" placeholder="ミザール、オリオン座、M31" aria-describedby="sky-query-status">
+              <div class="sky-query-field">
+                <input id="sky-query" type="search" maxlength="60" autocomplete="off" placeholder="ミザール、オリオン座、M31" aria-describedby="sky-query-status">
+                <button type="button" id="sky-query-clear" aria-label="検索と案内をクリア" hidden>×</button>
+              </div>
               <button type="button" id="sky-query-submit"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m14.5 14.5 5 5"/></svg>検索</button>
             </div>
             <p id="sky-query-status" role="status" data-state="empty">天体や星座の名前を入力してください。</p>
-            <button type="button" id="sky-query-clear">検索をクリア</button>
             <ul id="sky-results" aria-label="検索候補"></ul>
           </div>
           <div class="explore-actions">

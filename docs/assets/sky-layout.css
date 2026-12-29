@@ -247,7 +247,10 @@
 #sky-query-submit, #sky-query-clear { min-height: 44px; }
 #sky-query-submit { display: flex; align-items: center; gap: .25rem; }
 #sky-query-submit svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; }
-#sky-query-clear { justify-self: start; }
+.sky-query-field { position: relative; min-width: 0; }
+.sky-query-field:has(#sky-query-clear:not([hidden])) input { padding-inline-end: 44px; }
+.sky-query-field input::-webkit-search-cancel-button { -webkit-appearance: none; }
+#sky-query-clear { position: absolute; inset: 0 0 0 auto; width: 44px; padding: 0; font-size: 1.1rem; }
 #sky-query-status { margin: 0; font-size: .82rem; color: #d6e5f7; }
 #sky-query-status[data-state="none"] { background: #28364d; border-radius: 4px; padding: .35rem .5rem; }
 #direction-controls[hidden], #hold-direction-controls[hidden] { display: none; }

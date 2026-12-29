@@ -4,7 +4,9 @@ const assert = require("node:assert/strict");
 require("../docs/assets/view.js");
 require("../docs/assets/sky-hold.js");
 
-const { sight, create } = globalThis.SkyHold;
+const { sight, absoluteSight, create } = globalThis.SkyHold;
+let sensorTime = 0;
+globalThis.performance = { now: () => sensorTime };
 const events = new Map();
 globalThis.document = { hidden: false };
 globalThis.window = {
@@ -15,6 +17,7 @@ globalThis.window = {
 };
 const sample = (alpha, beta, gamma = 0) => ({ alpha, beta, gamma });
 const send = (...args) => events.get("deviceorientation")?.(sample(...args));
+const sendAbsolute = (...args) => events.get("deviceorientationabsolute")?.({ ...sample(...args), absolute: true });
 
 (async () => {
   assert.equal(sight(sample(0, 0), 35).altitude, -90);
@@ -24,10 +27,19 @@ const send = (...args) => events.get("deviceorientation")?.(sample(...args));
   assert.ok(Math.abs(sight(sample(0, 90, 45)).azimuth + 45) < 1e-10);
   assert.equal(sight(sample(null, 90)), null);
 
-  let angle = { azimuth: 180, altitude: 24 }, state, frames = 0, redraws = 0;
+  const magnetic = (beta, heading, accuracy = 12) =>
+    ({ ...sample(0, beta), webkitCompassHeading: heading, webkitCompassAccuracy: accuracy });
+  assert.equal(absoluteSight(magnetic(60, 125)).azimuth, 125);
+  assert.equal(absoluteSight(magnetic(120, 180)).azimuth, 0);
+  assert.equal(absoluteSight(magnetic(90, 125)), null);
+  assert.equal(absoluteSight(magnetic(60, 125, -1)), null);
+  assert.equal(absoluteSight(magnetic(60, 125, 28)), null);
+  assert.equal(absoluteSight({ ...sample(90, 90), absolute: true }).azimuth, -90);
+
+  let angle = { azimuth: 180, altitude: 24 }, state, source, frames = 0, redraws = 0;
   const hold = create({
     view: globalThis.SkyView, current: () => angle, redraw: () => redraws++,
-    status: value => { state = value; }, reducedMotion: () => false,
+    status: (value, _, mode) => { state = value; source = mode; }, reducedMotion: () => false,
   });
   const settle = () => {
     while (hold.moving() && frames < 1000) angle = hold.advance(++frames * 16, angle);
@@ -77,6 +89,44 @@ const send = (...args) => events.get("deviceorientation")?.(sample(...args));
   await hold.toggle();
   assert.equal(state, "off");
   assert(!events.has("deviceorientation"));
+  const permissionRequests = [];
+  window.DeviceOrientationEvent.requestPermission = async absolute => {
+    permissionRequests.push(absolute);
+    return absolute ? "denied" : "granted";
+  };
+  await hold.toggle();
+  assert.deepEqual(permissionRequests, [true, false]);
+  send(0, 120);
+  settle();
+  assert.equal(source, "relative");
+  const beforeAbsolute = angle.azimuth;
+  sendAbsolute(90, 90);
+  settle();
+  assert.equal(angle.azimuth, beforeAbsolute);
+  sendAbsolute(90, 90);
+  settle();
+  assert.equal(source, "earth");
+  assert.equal(angle.azimuth, 270);
+  angle = { azimuth: 205, altitude: 36 };
+  hold.align(angle);
+  sendAbsolute(90, 90);
+  settle();
+  assert.deepEqual(angle, { azimuth: 205, altitude: 36 });
+  hold.center(180);
+  settle();
+  assert.equal(angle.azimuth, 270);
+  assert(Math.abs(angle.altitude) < 1e-9);
+  sensorTime = 800;
+  send(45, 130);
+  settle();
+  assert.equal(source, "relative");
+  assert.equal(angle.azimuth, 270);
+  assert(Math.abs(angle.altitude) < 1e-9);
+  hold.center(180);
+  settle();
+  assert.equal(angle.azimuth, 180);
+  await hold.toggle();
+  assert(!events.has("deviceorientationabsolute"));
   window.DeviceOrientationEvent.requestPermission = async () => "denied";
   await hold.toggle();
   assert.equal(state, "off");
@@ -85,5 +135,5 @@ const send = (...args) => events.get("deviceorientation")?.(sample(...args));
   await hold.toggle();
   assert.equal(state, "off");
   assert(!events.has("deviceorientation"));
-  console.log("PASS: device axes, vertical limits, gradual tracking, recentering, pause/return, permission and manual fallback.");
+  console.log("PASS: device axes, vertical limits, gradual tracking, recentering, absolute source validation, manual offset, pause/return, permission and manual fallback.");
 })().catch(error => { console.error(error); process.exitCode = 1; });
