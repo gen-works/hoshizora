@@ -203,15 +203,11 @@
 .sky-app .analytics-consent:not([hidden]) { top: max(85px, calc(env(safe-area-inset-top) + 66px)); bottom: auto; max-height: 48dvh; align-items: flex-start; }
 .sky-app .nojs-links { position: absolute; bottom: var(--bottom); left: var(--left); }
 .sky-app .settings .footer { font-size: .76rem; margin: 8px 0 0; }
-.sky-app .development-preview {
-  position: absolute;
-  z-index: 1;
-  top: calc(max(10px, env(safe-area-inset-top)) + 48px);
-  right: max(10px, env(safe-area-inset-right));
-  max-width: min(48vw, 440px);
-  padding: 3px 6px;
-  font-size: .61rem;
-  pointer-events: none;
+@media (max-width: 530px) {
+  .sky-app .analytics-consent:not([hidden]) {
+    top: auto;
+    bottom: max(63px, calc(env(safe-area-inset-bottom) + 56px));
+  }
 }
 @container sky-layout (orientation: landscape) {
   .sky-app .settings {
@@ -231,7 +227,11 @@
   .sky-app .view-controls { grid-template-columns: auto; }
   .sky-app .direction-buttons { gap: 1px; }
   .sky-app .direction-buttons button { min-width: 34px; padding-inline: 5px; }
-  .sky-app .clock { max-width: calc(100% - var(--left) - var(--right) - 147px); }
+  .sky-app .clock { max-width: calc(100% - var(--left) - var(--right) - 173px); }
+}
+@container sky-layout (min-width: 450px) and (max-width: 530px) and (orientation: landscape) {
+  .sky-app .view-controls { grid-template-columns: auto auto; }
+  .sky-app .clock { max-width: calc(100% - var(--left) - var(--right) - 218px); }
 }
 @container sky-layout (max-height: 400px) and (orientation: landscape) {
   .sky-app .settings { width: min(50%, 316px); }
