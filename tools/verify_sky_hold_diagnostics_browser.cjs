@@ -130,10 +130,24 @@ async function main() {
     await expectText("同じ基準で向きが近い次のサンプルを待機");
     await event({ heading: 90, accuracy: 8 });
     await expectText("採用中: 磁気基準（磁北）");
+    await expectText("磁北基準: 確立");
     await expectText("描画視点 (星空の方位目盛): 方位 90.0° / 高度 -45.0°");
     assert.equal(await page.locator("#direction-controls").isVisible(), false);
-    await event({ beta: 90, heading: 90, accuracy: 8 });
-    await expectText("追従中の信号低下（1.6秒）");
+    for (const beta of [55, 65, 75, 85, 90]) await event({ beta, heading: 90, accuracy: 8 });
+    await expectText("磁北基準: 保持（姿勢から更新）");
+    await expectText("計算視線 (磁気基準（磁北）): 方位 90.0° / 高度");
+    for (const alpha of [5, 10, 15, 20, 25]) {
+      if (alpha === 10) await page.setViewportSize({ width: 844, height: 390 });
+      if (alpha === 20) await page.setViewportSize({ width: 390, height: 844 });
+      await page.waitForTimeout(800);
+      await event({ alpha, beta: 90 });
+      assert.equal(await compass.getAttribute("aria-pressed"), "true");
+    }
+    await expectText("描画視点 (星空の方位目盛): 方位 65.0°");
+    for (const beta of [85, 80, 75, 70]) await event({ alpha: 25, beta, heading: 69, accuracy: 8 });
+    await expectText("磁北基準: 再補正");
+    await expectText("追従中の有効信号の途絶（1.6秒）");
+    await expectText("磁北基準: 喪失");
     await expectText("最終採用: 磁気基準（磁北）");
     await assertManual(page);
 

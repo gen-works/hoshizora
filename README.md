@@ -127,7 +127,7 @@ Netlifyの出力には、既存のCSPを保持し、プレビューの公開応�
 ## Ver.1.3 探索
 
 - 星空の右上にあるコンパスから端末追従を始めます。初期状態は手動です。HTTPSで許可を受け、安定した地球基準の方位、または精度を確認できる磁気方位が得られるとONになります。ONの表示には方角・度数と方位の基準が付きます。
-- 端末を回すと画面の奥に向く視線が動きます。Safariの磁気方位は端末上端を基準とするため、端末を立て切ると変換できない場合があります。最初は少し傾けてください。方位が短時間途切れたときは直前の信頼できる方位を保ちます。取得できない状態が続く場合は手動に戻ります。磁北と真北には地域差があり、地球基準の値も端末の精度や磁気干渉の影響を受けます。方位・姿勢は端末内で処理し、位置情報を使った真北補正は行いません。 [W3C Device Orientation Events](https://www.w3.org/TR/orientation-event/) · [MDN DeviceOrientationEvent](https://developer.mozilla.org/docs/Web/API/DeviceOrientationEvent)
+- 端末を回すと画面の奥に向く視線が動きます。Safariの磁気方位では、最初に端末を少し寝かせて磁北との対応を取ります。端末を立てて磁北を測り直せない間も、連続した姿勢データから視線を更新します。磁北との照合が30秒以上できない場合や姿勢が不連続になった場合は基準を取り直し、有効な方位を得られなければ手動に戻ります。磁北と真北には地域差があり、端末の精度や磁気干渉の影響も受けます。方位と姿勢は端末内で処理します。 [W3C Device Orientation Events](https://www.w3.org/TR/orientation-event/) · [MDN DeviceOrientationEvent](https://developer.mozilla.org/docs/Web/API/DeviceOrientationEvent)
 - 一本指で空をドラッグし始めると、その視点から手動で見回せます。矢印キー、検索対象の確定、時間旅行でも手動に切り替わります。短いタップ、ピンチ、条件入力や候補の閲覧では端末追従を維持します。復帰後は取得し直した端末方位に従います。
 - ピンチ、ホイール、または星空にフォーカスしてプラス・マイナスキーで、短辺の視野角を72°から10°まで変えられます。拡大中に表示される「視野を戻す」か0キーで72°に戻ります。すばるの名前は狭い視野で段階的に表示し、恒星名ガイドで切り替えられます。
 - すばるの9星とミザール・アルコルの位置、視等級、色は同梱のHYG v4.1を使用します。追加名はHYGの固有名の日本語転写です。アルキオネ、ミザール、アルコルは既存の表記を使用しています。 [HYG v4.1データ](https://raw.githubusercontent.com/astronexus/HYG-Database/c7f7f883fe678cc7680169a50ccd7dcc49b060ce/hyg/CURRENT/hygdata_v41.csv) · [NASA M45](https://science.nasa.gov/mission/hubble/science/explore-the-night-sky/hubble-messier-catalog/messier-45/)

@@ -11,6 +11,7 @@
   const signed = value => ((value % 360) + 360) % 360;
   const pointText = point => point ? `方位 ${angle(signed(point.azimuth))} / 高度 ${angle(point.altitude)}` : "なし";
   let permission = "未確認", state = "off", basis, stopReason, painted, calculated, accepted, lastReject, interval;
+  let magneticReference, lostReference;
   const streams = new Map();
   let recording = false;
 
@@ -34,6 +35,8 @@
       `画面: ${screenType} / ${angle(screenAngle)}`,
       ...rows,
       `採用中: ${bases[basis] || "なし"} · 最終採用: ${lastBasis}${accepted ? (accepted.confirmed ? "（2件の姿勢が一致）" : "（追従中の姿勢と一致）") : ""}`,
+      `磁北基準: ${magneticReference ? `${magneticReference.label} · 補正 ${angle(magneticReference.offset)} · 最終照合 ${((now - magneticReference.anchorTime) / 1000).toFixed(1)}秒前` : "なし"}`,
+      `磁北基準を失った理由: ${lostReference || "なし"}`,
       `直近の拒否・保留: ${lastReject || "なし"}`,
       `計算視線 (${bases[calculated?.source] || "基準なし"}): ${pointText(calculated)}`,
       `最後の採用視線: ${pointText(accepted)}`,
@@ -44,6 +47,7 @@
   function clear() {
     streams.clear();
     stopReason = painted = calculated = accepted = lastReject = undefined;
+    magneticReference = lostReference = undefined;
   }
 
   function schedule() {
@@ -88,6 +92,18 @@
     },
     calculated(point) { if (recording) calculated = point; },
     accepted(point, confirmed) { if (recording) accepted = { ...point, confirmed }; },
+    magnetic(reference, previous) {
+      if (!recording) return;
+      const label = !previous ? "確立" : reference.vertical ? "保持（姿勢から更新）"
+        : previous.vertical || previous.offset !== reference.offset ? "再補正" : "照合中";
+      const { offset, anchorTime } = reference;
+      magneticReference = { label, offset, anchorTime };
+    },
+    magneticLoss(reason) {
+      if (!recording) return;
+      lostReference = reason;
+      if (magneticReference) magneticReference.label = "喪失（最後の基準）";
+    },
     reject(reason) {
       if (recording) lastReject = reason;
       return null;

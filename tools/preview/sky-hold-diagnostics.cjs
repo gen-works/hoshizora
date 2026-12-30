@@ -14,19 +14,22 @@ function addDiagnostics(staging, canonical, replaceOne) {
     // Instrument the actual branches in the generated copy, so reporting
     // follows the decision without evaluating a second set of thresholds.
     const changes = [
-      ["function absoluteSight(event, previous)", "function absoluteSight(event, previous, reject = () => null)"],
-      ["if (hasAccuracy && !goodAccuracy) return null;", 'if (hasAccuracy && !goodAccuracy) return reject("磁気精度が 0〜25° の範囲外");'],
-      ["!goodAccuracy) return null;", '!goodAccuracy) return reject(event.absolute === true ? "地球基準の姿勢を計算できず、有効な磁気方位もなし" : "磁気方位または磁気精度が欠損・無効（相対方位は採用しない）");'],
-      ["Math.abs(Math.cos(beta * rad)) < .25) return null;", 'Math.abs(Math.cos(beta * rad)) < .25) return reject("端末が垂直に近い、または beta が欠損");'],
-      ["if (!bore) return null;", 'if (!bore) return reject("端末姿勢を計算できない");'],
-      ['source: "magnetic" } : null;', 'source: "magnetic" } : reject("視線が天頂・足元方向で方位を確定できない");'],
+      ["function absoluteSight(event, previous, useMagnetic = initialMagneticSight)", "function absoluteSight(event, previous, useMagnetic = initialMagneticSight, reject = () => null)"],
+      ["if (Number.isFinite(accuracy) && !validAccuracy(accuracy)) return null;", 'if (Number.isFinite(accuracy) && !validAccuracy(accuracy)) return reject("磁気精度が 0〜25° の範囲外");'],
       ['    let state = "off",', '    const diagnostic = globalThis.SkyHoldDiagnostics;\n    const report = (state, message, source) => {\n      diagnostic?.state(state, message, source);\n      status(state, message, source);\n    };\n    let state = "off",'],
-      ["setTimeout(() => stop(unavailable), delay)", 'setTimeout(() => {\n        diagnostic?.stop(delay === startupGrace ? "取得・復帰待ちタイムアウト（3.5秒）" : "追従中の信号低下（1.6秒）");\n        stop(unavailable);\n      }, delay)'],
-      ["const point = absoluteSight(event, accepted);", 'diagnostic?.receive(event, now);\n      const point = absoluteSight(event, accepted, diagnostic?.reject);'],
-      ['if (point.source === "magnetic"', 'diagnostic?.calculated(point);\n      if (point.source === "magnetic"'],
-      ["now - sample.time < sampleWindow)) return;", 'now - sample.time < sampleWindow)) {\n        diagnostic?.reject("直近の地球基準イベントを優先");\n        return;\n      }'],
+      ["        stop(unavailable);", '        diagnostic?.stop(delay === startupGrace ? "取得・復帰待ちタイムアウト（3.5秒）" : "追従中の有効信号の途絶（1.6秒）");\n        stop(unavailable);'],
+      ["const point = absoluteSight(event, accepted, sample => useMagnetic(sample, now));", 'diagnostic?.receive(event, now);\n      const point = absoluteSight(event, accepted, sample => useMagnetic(sample, now), diagnostic?.reject);'],
+      ["      const confirmed = agrees", "      diagnostic?.calculated(point);\n      const confirmed = agrees"],
+      ['if (point === keepEarth) return;', 'if (point === keepEarth) {\n        diagnostic?.reject("直近の地球基準イベントを優先");\n        return;\n      }'],
+      ['if (!reading) return null;', 'if (!reading) return diagnostic?.reject("端末姿勢が欠損または無効") ?? null;'],
+      ['if (magnetic && !sameStream(magnetic, reading)) return null;', 'if (magnetic && !sameStream(magnetic, reading)) return diagnostic?.reject("別の姿勢系列を無視") ?? null;'],
+      ['!continuous(magnetic, reading))) {', '!continuous(magnetic, reading))) {\n        diagnostic?.magneticLoss("姿勢系列の途絶・不連続");'],
+      ['now - magnetic.anchorTime >= maxUncalibrated) {', 'now - magnetic.anchorTime >= maxUncalibrated) {\n        diagnostic?.magneticLoss("磁北との照合から30秒経過");'],
+      ['Math.abs(difference) > 25) {', 'Math.abs(difference) > 25) {\n        diagnostic?.magneticLoss("磁北とのずれが大きく再取得が必要");'],
+      ['if (reading.offset === undefined && (!reading.vertical || !magnetic)) return null;', 'if (reading.offset === undefined && (!reading.vertical || !magnetic)) {\n        return diagnostic?.reject(reading.vertical ? "端末が垂直に近い・磁北基準が未確立" : "磁気方位または磁気精度が欠損・無効") ?? null;\n      }'],
       ["candidate = { ...point, time: now };", 'diagnostic?.reject("同じ基準で向きが近い次のサンプルを待機");\n        candidate = { ...point, time: now };'],
-      ["accepted = { ...point, time: now };", "accepted = { ...point, time: now };\n      diagnostic?.accepted(point, confirmed);"],
+      ["      magnetic = point.reference;", '      if (point.reference) diagnostic?.magnetic(point.reference, magnetic);\n      else if (magnetic) diagnostic?.magneticLoss("地球基準へ切り替え");\n      magnetic = point.reference;\n      diagnostic?.accepted(point, confirmed);'],
+      ["      cancelTimeout();\n      loseMagnetic();", '      cancelTimeout();\n      if (magnetic) diagnostic?.magneticLoss(state === "off" ? "追従を停止" : "画面を離れたため再取得");\n      loseMagnetic();'],
       ['status(state, "", point.source);', 'report(state, "", point.source);'],
       ["status(state, message);", "report(state, message);"],
       ['if (state !== "off") return stop("手動で見回せます。");', 'if (state !== "off") {\n        diagnostic?.stop("コンパスで明示的に停止");\n        return stop("手動で見回せます。");\n      }\n      diagnostic?.begin();'],
@@ -34,7 +37,7 @@ function addDiagnostics(staging, canonical, replaceOne) {
       ['status(state, "端末の方角の利用を確認しています。");', 'diagnostic?.permission("確認中");\n      report(state, "端末の方角の利用を確認しています。");'],
       ['if (sensor.requestPermission && await sensor.requestPermission(true) !== "granted") {\n          throw new Error("Permission denied");\n        }', 'if (sensor.requestPermission) {\n          const result = await sensor.requestPermission(true);\n          if (id === revision) diagnostic?.permission(result === "granted" ? "許可済み" : "拒否");\n          if (result !== "granted") throw new Error("Permission denied");\n        } else diagnostic?.permission("許可要求 API なし（イベント待ち）");'],
       ['if (id === revision) stop("端末の方角の利用が許可されませんでした。手動で見回せます。");', 'if (id === revision) {\n          diagnostic?.permissionError();\n          stop("端末の方角の利用が許可されませんでした。手動で見回せます。");\n        }'],
-      ['status(state, "端末の方角を確認中です。端末を少し傾けてください。");', 'report(state, "端末の方角を確認中です。端末を少し傾けてください。");'],
+      ['status(state, "端末の方角を確認中です。" + placeFlat);', 'report(state, "端末の方角を確認中です。" + placeFlat);'],
     ];
     for (const [before, after] of changes) source = replaceOne(source, before, after);
     return source;

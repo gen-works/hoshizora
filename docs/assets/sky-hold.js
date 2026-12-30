@@ -2,6 +2,8 @@
 
 globalThis.SkyHold = (() => {
   const rad = Math.PI / 180;
+  const signed = (degrees) => ((degrees % 360 + 540) % 360) - 180;
+  const validAccuracy = (value) => Number.isFinite(value) && value >= 0 && value <= 25;
 
   // Project the negative device Z axis (the direction through the back of the screen).
   // Screen rotation is about that same axis, so portrait and landscape need no offset.
@@ -18,11 +20,9 @@ globalThis.SkyHold = (() => {
     };
   }
 
-  function absoluteSight(event, previous) {
+  function absoluteSight(event, previous, useMagnetic = initialMagneticSight) {
     const accuracy = event.webkitCompassAccuracy;
-    const hasAccuracy = Number.isFinite(accuracy);
-    const goodAccuracy = hasAccuracy && accuracy >= 0 && accuracy <= 25;
-    if (hasAccuracy && !goodAccuracy) return null;
+    if (Number.isFinite(accuracy) && !validAccuracy(accuracy)) return null;
 
     if (event.absolute === true) {
       const point = sight(event, previous?.azimuth);
@@ -30,26 +30,67 @@ globalThis.SkyHold = (() => {
         return { ...point, source: "earth" };
       }
     }
-    const { alpha, beta, gamma, webkitCompassHeading } = event;
-    if (!Number.isFinite(webkitCompassHeading) || webkitCompassHeading < 0 || webkitCompassHeading >= 360 ||
-        !goodAccuracy) return null;
-    // The compass measures the device's top edge, not the camera axis.
-    if (!Number.isFinite(beta) || Math.abs(Math.cos(beta * rad)) < .25) return null;
-    const yaw = Number.isFinite(alpha) ? alpha : 0;
-    const bore = sight({ alpha: yaw, beta, gamma });
-    if (!bore) return null;
+    return useMagnetic(event, previous);
+  }
+
+  function magneticReading(event) {
+    const { alpha, beta, gamma, webkitCompassHeading: heading, webkitCompassAccuracy: accuracy } = event;
+    if (!Number.isFinite(alpha) || alpha < 0 || alpha > 360 ||
+        !Number.isFinite(beta) || Math.abs(beta) > 180 || !Number.isFinite(gamma) || Math.abs(gamma) > 90) return null;
+    const a = alpha * rad / 2, b = beta * rad / 2, g = gamma * rad / 2;
+    const ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b), cg = Math.cos(g), sg = Math.sin(g);
+    // W3C intrinsic Z-X'-Y'' rotation. Compare physical orientations by
+    // quaternion distance, including alternate Euler forms and q/-q.
+    const rotation = [
+      ca * cb * cg - sa * sb * sg, ca * sb * cg - sa * cb * sg,
+      ca * cb * sg + sa * sb * cg, ca * sb * sg + sa * cb * cg,
+    ];
+    const topProjection = Math.cos(beta * rad);
+    const vertical = Math.abs(topProjection) < .25;
+    // Heading describes the top edge. Away from vertical, its projection
+    // relates the sensor frame to magnetic north by a rotation about up.
+    const usableHeading = Number.isFinite(heading) && heading >= 0 && heading < 360 && validAccuracy(accuracy);
+    const offset = !vertical && usableHeading ? signed(heading + alpha - (topProjection < 0 ? 180 : 0)) : undefined;
+    const topAzimuth = -alpha + (topProjection < 0 ? 180 : 0);
+    return { bore: sight(event), rotation, vertical, offset, topAzimuth, type: event.type, absolute: event.absolute === true };
+  }
+
+  function magneticPoint(reading, offset, previous) {
+    const { bore } = reading;
     if (Math.abs(bore.altitude) >= 88.5) {
-      return previous?.source === "magnetic" ? { ...bore, azimuth: previous.azimuth, source: "magnetic" } : null;
+      const azimuth = previous?.source === "magnetic" ? previous.azimuth : reading.topAzimuth + offset;
+      return { ...bore, azimuth, source: "magnetic" };
     }
-    const top = -yaw + (Math.cos(beta * rad) < 0 ? 180 : 0);
-    return { ...bore, azimuth: bore.azimuth + webkitCompassHeading - top, source: "magnetic" };
+    return { ...bore, azimuth: bore.azimuth + offset, source: "magnetic" };
+  }
+
+  function initialMagneticSight(event, previous) {
+    const reading = magneticReading(event);
+    return reading?.offset === undefined ? null : magneticPoint(reading, reading.offset, previous);
+  }
+
+  function sameStream(a, b) {
+    return a.type === b.type && a.absolute === b.absolute;
+  }
+
+  function continuous(a, b) {
+    if (!sameStream(a, b)) return false;
+    const dot = a.rotation.reduce((sum, value, i) => sum + value * b.rotation[i], 0);
+    const separation = 2 * Math.acos(Math.min(1, Math.abs(dot))) / rad;
+    // Tolerate sensor jitter and fast physical motion, but require fresh
+    // calibration after abrupt frame changes.
+    return separation <= Math.min(110, 12 + (b.time - a.time) * 1.25);
   }
 
   function create({ view, redraw, status, reducedMotion }) {
     const unavailable = "端末の方角を取得できません。手動で見回せます。";
+    const placeFlat = "端末を少し寝かせて方角を合わせてください。";
     const startupGrace = 3500, signalGrace = 1600, sampleWindow = 750;
+    const maxUncalibrated = 30000;
+    const keepEarth = Symbol("keepEarth");
     let state = "off", revision = 0, listener, timer;
     let accepted, candidate, target, last;
+    let magnetic;
     let verifyAgain = true, snap = false;
     const active = () => state === "on";
     const moving = () => active() && Boolean(target) && !document.hidden;
@@ -59,8 +100,52 @@ globalThis.SkyHold = (() => {
       timer = undefined;
     }
 
-    function waitForDirection(delay) {
-      if (timer === undefined) timer = setTimeout(() => stop(unavailable), delay);
+    function waitForDirection(delay, watchMagnetic = false) {
+      if (timer !== undefined) return;
+      timer = setTimeout(() => {
+        timer = undefined;
+        if (watchMagnetic) {
+          const remaining = signalGrace - (performance.now() - accepted.time);
+          if (remaining > 0) return waitForDirection(remaining, true);
+        }
+        stop(unavailable);
+      }, delay);
+    }
+
+    function loseMagnetic() {
+      magnetic = undefined;
+      candidate = undefined;
+      verifyAgain = true;
+    }
+
+    function useMagnetic(event, now) {
+      const reading = magneticReading(event);
+      if (!reading) return null;
+      if (reading.offset !== undefined &&
+          ((candidate?.source === "earth" && now - candidate.time < sampleWindow) ||
+          (accepted?.source === "earth" && now - accepted.time < sampleWindow))) return keepEarth;
+      if (magnetic && !sameStream(magnetic, reading)) return null;
+      reading.time = now;
+      if (magnetic && (now - magnetic.time >= signalGrace || !continuous(magnetic, reading))) {
+        loseMagnetic();
+      }
+      if (magnetic && now - magnetic.anchorTime >= maxUncalibrated) {
+        loseMagnetic();
+      }
+      if (reading.offset === undefined && (!reading.vertical || !magnetic)) return null;
+
+      const difference = magnetic && reading.offset !== undefined ? signed(reading.offset - magnetic.offset) : 0;
+      if (magnetic && Math.abs(difference) > 25) {
+        // A large change is not a small compass correction. Require two
+        // matching anchored samples under the new frame.
+        loseMagnetic();
+      }
+      const anchorTime = reading.offset === undefined ? magnetic.anchorTime : now;
+      const offset = magnetic
+        ? signed(magnetic.offset + difference * Math.min(.25, 1 - Math.exp((magnetic.time - now) / 600)))
+        : reading.offset;
+      const point = magneticPoint(reading, offset, accepted);
+      return { ...point, reference: { ...reading, offset, anchorTime } };
     }
 
     function agrees(a, b) {
@@ -71,7 +156,8 @@ globalThis.SkyHold = (() => {
 
     function receive(event) {
       const now = performance.now();
-      const point = absoluteSight(event, accepted);
+      const point = absoluteSight(event, accepted, sample => useMagnetic(sample, now));
+      if (point === keepEarth) return;
       if (!point) {
         // Some browsers deliver a parallel relative stream. It may not
         // replace the device bearing, or interrupt fresh absolute samples.
@@ -80,19 +166,21 @@ globalThis.SkyHold = (() => {
         if (active() && (lostAbsolute || now - accepted.time >= sampleWindow)) waitForDirection(signalGrace);
         return;
       }
-      if (point.source === "magnetic" && [candidate, accepted].some(sample =>
-        sample?.source === "earth" && now - sample.time < sampleWindow)) return;
-      const confirmed = agrees(candidate, point) && now - candidate.time < sampleWindow;
-      if (!confirmed && (verifyAgain || !agrees(accepted, point))) {
+      const confirmed = agrees(candidate, point) && now - candidate.time < sampleWindow &&
+        (!point.reference || (continuous(candidate.reference, point.reference) &&
+          Math.abs(signed(point.reference.offset - candidate.reference.offset)) <= 12));
+      if (!confirmed && (point.reference ? !magnetic : verifyAgain || !agrees(accepted, point))) {
         candidate = { ...point, time: now };
         if (active()) waitForDirection(signalGrace);
         return;
       }
       candidate = undefined;
-      verifyAgain = false;
-      cancelTimeout();
       const sourceChanged = accepted?.source !== point.source;
+      if (verifyAgain || sourceChanged || !point.reference) cancelTimeout();
+      verifyAgain = false;
       accepted = { ...point, time: now };
+      magnetic = point.reference;
+      if (magnetic) waitForDirection(signalGrace, true);
       target = view.orientation(point.azimuth, point.altitude);
       if (!active() || sourceChanged) {
         snap = !active();
@@ -109,9 +197,9 @@ globalThis.SkyHold = (() => {
         listener = undefined;
       }
       cancelTimeout();
-      verifyAgain = true;
+      loseMagnetic();
       snap = false;
-      target = candidate = last = undefined;
+      target = last = undefined;
     }
 
     function stop(message = "") {
@@ -155,7 +243,7 @@ globalThis.SkyHold = (() => {
       }
       if (id !== revision) return;
       state = "waiting";
-      status(state, "端末の方角を確認中です。端末を少し傾けてください。");
+      status(state, "端末の方角を確認中です。" + placeFlat);
       resume();
     }
 
