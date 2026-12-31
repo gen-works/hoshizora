@@ -34,7 +34,6 @@
   <script defer src="assets/ja.js"></script>
   <script defer src="assets/observation.js"></script>
   <script defer src="assets/view.js"></script>
-  <script defer src="assets/sky-hold.js"></script>
   <script defer src="assets/sky-explore.js"></script>
   <script defer src="assets/terrain.js"></script>
   <script defer src="assets/sky-frames.js"></script>
@@ -110,10 +109,6 @@
       </div>
       <figcaption class="view-controls">
         <p class="view-instructions" id="view-instructions">ドラッグで天頂から足元まで見回す<span class="visually-hidden">。キーボードでは矢印キーで視点を移動し、Enterで操作盤を開閉します。ピンチ、ホイール、またはプラス・マイナスキーで拡大・縮小し、0キーで視野を戻せます。</span></p>
-        <button type="button" id="sky-hold" aria-label="端末の方角で見回す" aria-describedby="sky-hold-status" aria-pressed="false" disabled>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m16 8-2.5 5.5L8 16l2.5-5.5L16 8Z"/></svg>
-          <span id="sky-hold-angle" hidden></span>
-        </button>
         <div class="direction-buttons" id="direction-controls" role="group" aria-label="方角を選ぶ">
           <button type="button" id="look-north" aria-label="北を向く" aria-pressed="false" disabled>北</button>
           <button type="button" id="look-east" aria-label="東を向く" aria-pressed="false" disabled>東</button>
@@ -121,7 +116,6 @@
           <button type="button" id="look-west" aria-label="西を向く" aria-pressed="false" disabled>西</button>
         </div>
         <button type="button" id="zoom-reset" hidden>視野を戻す</button>
-        <p id="sky-hold-status" role="status" hidden></p>
       </figcaption>
     </figure>
 

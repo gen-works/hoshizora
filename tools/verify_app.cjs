@@ -819,7 +819,7 @@ for (const [pole, date, polarDay] of [
 console.log("PASS: regional selection, wall-clock moves, live-time moves, DST rollback, date line, poles and location-only storage.");
 
 for (const file of ["assets/hyg-v4.1-stars.js", "assets/guide-data.js", "assets/solar-system.js",
-  "assets/sky-hold.js", "assets/explore-stars.js", "assets/sky-explore.js"]) {
+  "assets/explore-stars.js", "assets/sky-explore.js"]) {
   const missing = startApp({ missingScript: file });
   assert.equal(missing.element("sky-error").hidden, false);
   assert.equal(missing.element("toggle-play").disabled, true);

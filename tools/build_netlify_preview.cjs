@@ -2,7 +2,6 @@
 
 const fs = require("node:fs");
 const path = require("node:path");
-const { addDiagnostics } = require("./preview/sky-hold-diagnostics.cjs");
 
 const projectRoot = path.resolve(__dirname, "..");
 const productionMeasurement = "G-MS0MQBBWB9";
@@ -97,11 +96,6 @@ const previewStyle = `
   position: static; max-width: 100%; margin-block-start: 3px; padding: 2px 4px;
   border-radius: 4px; background: #24314b; font-size: .61rem;
 }
-#sky-hold-diagnostics { margin-block-end: 12px; }
-#sky-hold-diagnostics summary { padding-block: 9px; cursor: pointer; }
-#sky-hold-diagnostics p, #sky-hold-reading { font-size: .72rem; }
-#sky-hold-reading { white-space: pre-wrap; overflow-wrap: anywhere; }
-#sky-hold-clear { min-height: 44px; }
 `;
 
 function exactSiteURL(value, hostname) {
@@ -239,7 +233,6 @@ function buildPreview(env = process.env, root = projectRoot) {
       const analytics = path.join(staging, "assets/analytics.js");
       fs.writeFileSync(analytics, previewAnalytics(fs.readFileSync(analytics, "utf8"), profile.canonical));
       fs.appendFileSync(path.join(staging, "assets/style.css"), previewStyle);
-      const diagnostics = profile.pr === "9" ? addDiagnostics(staging, profile.canonical, replaceOne) : "";
       fs.mkdirSync(path.join(staging, "about"));
       for (const file of ["index.html", "about/index.html", "privacy.html"]) {
         let source = fs.readFileSync(path.join(docs, file), "utf8");
@@ -247,11 +240,7 @@ function buildPreview(env = process.env, root = projectRoot) {
           source = replaceOne(source, "<!-- preview-panel-tab -->",
             '<button type="button" id="panel-review" data-panel="preview-controls" aria-expanded="false" aria-controls="observation-panel" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6-6 6 6 6m6-12 6 6-6 6"/></svg><span>開発用</span></button>');
           source = replaceOne(source, "<!-- preview-panel-content -->",
-            '<div id="preview-controls" hidden>' + diagnostics + discReview + "\n" + meteorReview + "\n" + cometReview + "</div>");
-          if (diagnostics) {
-            const script = '  <script defer src="assets/sky-hold.js"></script>';
-            source = replaceOne(source, script, '  <script defer src="assets/sky-hold-diagnostics.js"></script>\n' + script);
-          }
+            '<div id="preview-controls" hidden>' + discReview + "\n" + meteorReview + "\n" + cometReview + "</div>");
           const csp = source.match(/<meta http-equiv="Content-Security-Policy" content="([^"\r\n]+)">/);
           if (!csp) throw new Error("Cannot preserve the application Content Security Policy.");
           // Send the app policy before HTML to cover injected markup preceding the meta policy.

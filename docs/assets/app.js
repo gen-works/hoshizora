@@ -28,7 +28,6 @@
   const canvas = element("sky");
   const error = element("sky-error");
   const playButton = element("toggle-play");
-  const holdButton = element("sky-hold");
   const resetButton = element("reset-time");
   const playLabel = element("play-label");
   const playIcon = element("play-icon");
@@ -55,12 +54,12 @@
   const polesInput = element("show-poles");
   const radiantsInput = element("show-radiants");
   const bodiesInput = element("show-bodies");
-  const controls = [playButton, holdButton, resetButton, nowButton, tonightButton, speedInput, ...shortcuts,
+  const controls = [playButton, resetButton, nowButton, tonightButton, speedInput, ...shortcuts,
     element("observation-fields"), element("guide-fields")];
 
   let failed = false;
   if (!globalThis.Astronomy || !sky || !observation || !labels || !view || !frames || !guides || !guideData || !solar || !conditions || !atmosphere || !terrain || !globalThis.ObservationPanel ||
-      !globalThis.SkyHold || !explore || !globalThis.ExploreStars ||
+      !explore || !globalThis.ExploreStars ||
       !Array.isArray(globalThis.HYG_STARS) || !globalThis.HYG_STARS.length) {
     showError(labels?.missingData ?? "ZIP全体を展開したフォルダから開いてください。");
     return;
@@ -198,42 +197,6 @@
     return Math.min(timeRange.last, simulatedTime + elapsed * speed);
   }
 
-  const holdAngle = element("sky-hold-angle");
-  const holdStatus = element("sky-hold-status");
-  let holdSource, noticeTimer;
-  const hold = globalThis.SkyHold.create({
-    view, redraw: requestDraw,
-    reducedMotion: () => reducedMotion.matches,
-    status(state, text, source) {
-      holdSource = source;
-      const tracking = state === "on";
-      holdButton.setAttribute("aria-pressed", String(tracking));
-      holdButton.setAttribute("aria-label", tracking ? "端末追従を停止" : "端末の方角で見回す");
-      holdButton.setAttribute("aria-describedby", tracking ? "sky-hold-angle" : "sky-hold-status");
-      holdButton.title = tracking ? "端末の方位は磁気や端末の精度により実際の空とずれる場合があります。" : "端末の方角で見回す";
-      directionControls.hidden = tracking;
-      holdAngle.hidden = !tracking;
-      if (!tracking) holdAngle.textContent = "";
-      if (noticeTimer !== undefined) clearTimeout(noticeTimer);
-      holdStatus.textContent = text;
-      holdStatus.hidden = !text;
-      if (state === "off" && text) {
-        noticeTimer = setTimeout(() => {
-          noticeTimer = undefined;
-          holdStatus.hidden = true;
-          resize();
-        }, 4800);
-      }
-      lastAzimuth = NaN;
-      resize();
-    },
-  });
-  holdButton.addEventListener("click", () => {
-    if (failed) return;
-    turn = null;
-    void hold.toggle();
-  });
-
   let findTargets;
   const query = element("sky-query");
   const results = element("sky-results");
@@ -265,7 +228,6 @@
   }
 
   function selectTarget(target) {
-    hold.stop("手動に切り替え、検索先を表示します。");
     const now = performance.now();
     const instant = timeAt(now);
     const { azimuth, altitude } = targetPosition(target, instant, bodiesAt(instant, observer));
@@ -392,7 +354,7 @@
       explore.paintTargetArrow(context, camera, vector, difference, altitude - orientation.altitude, Boolean(note));
     }
     const details = [target.label + (target.constellation ? "（代表方向）" : ""), bearing + " / 高度 " + Math.round(altitude) + "°",
-      !inView ? "画面外" : "", (hold.active() || !inView) ? movement : "", note,
+      !inView ? "画面外" : "", !inView ? movement : "", note,
       note && !target.constellation ? (inView ? "照準は位置の目印" : "矢印は位置の目印") : ""].filter(Boolean).join(" · ");
     if (targetDescription.textContent !== details) targetDescription.textContent = details;
   }
@@ -769,10 +731,6 @@
         viewBearing.textContent = `${azimuth}°`;
         viewBearing.hidden = false;
       }
-      if (hold.active()) {
-        const direction = labels.directions[Math.round(azimuth / 45) % labels.directions.length];
-        holdAngle.textContent = `${direction} ${azimuth}° · ${holdSource === "magnetic" ? "磁北基準" : "地球基準"} · ON`;
-      }
       shortcuts.forEach((button, index) => button.setAttribute("aria-pressed", String(shortcutAzimuth(index) === azimuth)));
       lastAzimuth = azimuth;
     }
@@ -933,7 +891,6 @@
     try {
       const instant = previewInstant ?? timeAt(now);
       advanceTurn(now);
-      orientation = hold.advance(now, orientation);
       draw(instant, now);
       lastDraw = now;
       if (previewInstant === null && runningSince !== null && (instant === timeRange.last || (followClock && instant === timeRange.first))) {
@@ -942,7 +899,6 @@
       }
     } catch (failure) {
       pause(now);
-      hold.stop();
       showError(labels.drawFailed);
       console.error(failure);
     }
@@ -959,11 +915,11 @@
 
   function animate(now) {
     nextFrame = null;
-    const active = dirty || runningSince !== null || turn !== null || hold.moving();
+    const active = dirty || runningSince !== null || turn !== null;
     const mobile = compactInput.matches || (geometry?.width ?? 0) < 540;
     const interval = 1000 / (mobile ? 30 : 60);
     if (active && now - lastDraw >= interval - 1.5) refresh(now);
-    if (dirty || runningSince !== null || turn !== null || hold.moving()) schedule();
+    if (dirty || runningSince !== null || turn !== null) schedule();
   }
 
   function start() {
@@ -1054,7 +1010,6 @@
   }
 
   function turnTowards(azimuth) {
-    hold.stop("手動に切り替えました。");
     const now = performance.now();
     advanceTurn(now);
     const previousAzimuth = turn?.to.azimuth ?? orientation.azimuth;
@@ -1070,7 +1025,6 @@
   }
 
   function moveView(dx, dy) {
-    hold.stop("手動に切り替えました。");
     advanceTurn(performance.now());
     turn = null;
     const currentGeometry = geometry ?? measurePlot();
@@ -1276,7 +1230,7 @@
     }
 
     advanceTurn(now);
-    if (!hold.active() && (place.kind === "pole" || next.kind === "pole")) {
+    if (place.kind === "pole" || next.kind === "pole") {
       const longitude = place.kind === "pole" ? view.polarBearing(orientation.azimuth, place.latitude) : 0;
       const azimuth = next.kind === "pole" ? view.polarBearing(longitude, next.latitude) : view.initial.azimuth;
       orientation = view.orientation(azimuth, orientation.altitude);
@@ -1345,13 +1299,8 @@
     if (!document.hidden && runningSince !== null) requestDraw();
   }
 
-  document.addEventListener("visibilitychange", () => {
-    if (document.hidden) hold.suspend();
-    else hold.resume();
-    syncAfterReturn();
-  });
-  window.addEventListener("pagehide", hold.suspend);
-  window.addEventListener("pageshow", () => { hold.resume(); syncAfterReturn(); });
+  document.addEventListener("visibilitychange", syncAfterReturn);
+  window.addEventListener("pageshow", syncAfterReturn);
 
   const guideState = new Map();
   for (const input of [linesInput, constellationsInput, starsInput, bodiesInput, polesInput, radiantsInput]) {
@@ -1371,7 +1320,6 @@
   }
   window.addEventListener("resize", resize);
   function setObservationScene(instant, site = observation.locations.tokyo) {
-    hold.stop("手動に切り替え、選んだ空を表示します。");
     clearTarget();
     pause();
     activeTrip = null;

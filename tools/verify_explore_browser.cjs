@@ -4,27 +4,36 @@ const assert = require("node:assert/strict");
 const { chromium } = require("playwright-core");
 const root = process.env.HOSHIZORA_TEST_URL ?? "http://127.0.0.1:8743/";
 assert(/^http:\/\/127\.0\.0\.1:\d+\/$/.test(root));
-const screens = [[1280, 850], [820, 1180], [1180, 820], [390, 844], [844, 390]];
+const screens = [[1280, 850], [820, 1180], [1180, 820], [320, 568], [390, 844], [844, 390]];
 
 async function verify(browser, width, height) {
   const touch = width < 1280;
   const context = await browser.newContext({ viewport: { width, height }, hasTouch: touch });
   try {
     const page = await context.newPage();
-    const errors = [], outside = [];
+    const errors = [], outside = [], sensorAssets = [];
     page.on("pageerror", error => errors.push(error.message));
     await page.route(/^https?:/, route => {
+      if (/sky-hold|diagnostic/i.test(new URL(route.request().url()).pathname)) sensorAssets.push(route.request().url());
       if (new URL(route.request().url()).origin === new URL(root).origin) return route.continue();
       outside.push(route.request().url());
       return route.abort();
     });
     await page.addInitScript(() => {
-      window.DeviceOrientationEvent.requestPermission = async (absolute) => {
-        if (absolute !== true) throw Error("Absolute permission required");
-        return window.permissionResult;
+      const sensorEvents = ["deviceorientation", "deviceorientationabsolute", "devicemotion"];
+      window.sensorActivity = [];
+      const addListener = EventTarget.prototype.addEventListener;
+      EventTarget.prototype.addEventListener = function (type, ...args) {
+        if (sensorEvents.includes(type)) window.sensorActivity.push(type);
+        return addListener.call(this, type, ...args);
       };
+      for (const sensor of [window.DeviceOrientationEvent, window.DeviceMotionEvent]) {
+        if (sensor) sensor.requestPermission = async () => {
+          window.sensorActivity.push("requestPermission");
+          return "denied";
+        };
+      }
       Object.defineProperty(window.performance, "timeOrigin", { value: Date.parse("2026-12-20T13:00:00Z") });
-      window.permissionResult = "denied";
       window.namedStars = new Set();
       const drawText = CanvasRenderingContext2D.prototype.fillText;
       CanvasRenderingContext2D.prototype.fillText = function (label, ...args) {
@@ -69,25 +78,12 @@ async function verify(browser, width, height) {
           exploration = api;
         },
       });
-      window.dispatchOrientation = (azimuth, altitude, source) => {
-        const type = source === "earth" ? "deviceorientationabsolute" : "deviceorientation";
-        const alpha = source === "magnetic" ? 0 : (360 - azimuth) % 360;
-        const event = new DeviceOrientationEvent(type,
-          { absolute: source === "earth", alpha, beta: 90 + altitude, gamma: 0 });
-        if (source === "magnetic") {
-          Object.defineProperties(event, {
-            webkitCompassHeading: { value: (azimuth + (altitude > 0 ? 180 : 0)) % 360 },
-            webkitCompassAccuracy: { value: 8 },
-          });
-        }
-        window.dispatchEvent(event);
-      };
     });
     await page.goto(root);
     await page.click("#toggle-play");
-    const compass = page.locator("#sky-hold");
-    const pressed = () => compass.getAttribute("aria-pressed");
     const bearing = () => page.locator("#view-bearing").textContent();
+    const altitude = () => page.locator("#view-altitude").textContent();
+    const currentView = async () => [await bearing(), await altitude()];
     const zoomReset = page.locator("#zoom-reset");
     const canvas = page.locator("#sky");
     const query = page.locator("#sky-query");
@@ -96,22 +92,9 @@ async function verify(browser, width, height) {
       const button = page.locator(selector);
       if (await button.getAttribute("aria-expanded") !== "true") await button.click();
     };
-    const source = [390, 820, 844].includes(width) ? "magnetic" : "earth";
-    const face = async (azimuth, altitude, basis = source) => {
-      await page.evaluate(({ azimuth, altitude, basis }) => {
-        window.dispatchOrientation(azimuth, altitude, basis);
-        window.dispatchOrientation(azimuth, altitude, basis);
-      }, { azimuth, altitude, basis });
-    };
-    const turnTo = async (azimuth, altitude) => {
-      await face(azimuth, altitude);
-      await page.waitForFunction(angle => document.getElementById("view-bearing").textContent === angle + "°", azimuth);
-    };
-    const enable = async (azimuth = 90, altitude = 30) => {
-      assert.equal(await pressed(), "false");
-      await compass.click();
-      await turnTo(azimuth, altitude);
-      assert.equal(await pressed(), "true");
+    const look = async (direction, degrees) => {
+      await page.locator("#look-" + direction).click();
+      await page.waitForFunction(angle => document.getElementById("view-bearing").textContent === angle + "°", degrees);
     };
     const select = async text => {
       await showPanel("#panel-explore");
@@ -120,25 +103,26 @@ async function verify(browser, width, height) {
     };
 
     const initialTime = await page.locator("#clock-time").getAttribute("datetime");
-    assert.equal(await pressed(), "false");
     assert(!(await zoomReset.isVisible()));
-    assert(await page.isVisible("#direction-controls"));
-    await compass.click();
-    assert.match(await page.locator("#sky-hold-status").textContent(), /許可されません/);
-    assert.equal(await pressed(), "false");
-    await page.evaluate(() => { window.permissionResult = "granted"; });
-    if (width === 390) {
-      await compass.click();
-      await face(60, 30, "relative");
-      assert.equal(await pressed(), "false");
-      await page.waitForFunction(() => /方角を取得できません/.test(document.getElementById("sky-hold-status").textContent));
-      assert(await page.isVisible("#direction-controls"));
+    assert.equal(await page.locator("[id^=sky-hold], script[src*=sky-hold]").count(), 0);
+    for (const [direction, degrees] of [["north", 0], ["south", 180], ["west", 270], ["east", 90]]) {
+      await look(direction, degrees);
     }
-
-    await enable();
-    assert(!(await page.isVisible("#direction-controls")));
-    assert.match(await page.locator("#sky-hold-angle").textContent(), source === "magnetic"
-      ? /東 90° · 磁北基準 · ON/ : /東 90° · 地球基準 · ON/);
+    const eastView = await currentView();
+    await page.evaluate(() => {
+      for (const type of ["deviceorientation", "deviceorientationabsolute"]) {
+        for (let i = 0; i < 2; i++) {
+          const event = new DeviceOrientationEvent(type, { absolute: type.endsWith("absolute"), alpha: 52, beta: 120, gamma: 0 });
+          Object.defineProperties(event, {
+            webkitCompassHeading: { value: 295 }, webkitCompassAccuracy: { value: 8 },
+          });
+          window.dispatchEvent(event);
+        }
+      }
+      window.dispatchEvent(new Event("pageshow"));
+    });
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    assert.deepEqual(await currentView(), eastView);
     const x = width / 2, y = height * .35;
     const center = { x, y, id: 1 };
     const session = touch ? await context.newCDPSession(page) : null;
@@ -146,7 +130,6 @@ async function verify(browser, width, height) {
     if (touch) {
       await fingers("touchStart", [center]);
       await fingers("touchMove", [{ x: x + 3, y, id: 1 }]);
-      assert.equal(await pressed(), "true");
       await fingers("touchStart", [center, { x: x + 30, y, id: 2 }]);
       await fingers("touchMove", [{ x: x - 30, y, id: 1 }, { x: x + 60, y, id: 2 }]);
       await fingers("touchEnd", []);
@@ -155,20 +138,18 @@ async function verify(browser, width, height) {
       await page.mouse.wheel(0, -240);
     }
     await zoomReset.waitFor();
-    assert.equal(await pressed(), "true");
     await zoomReset.click();
     assert(!(await zoomReset.isVisible()));
-    assert.equal(await pressed(), "true");
+    assert.deepEqual(await currentView(), eastView);
     if (touch) await page.touchscreen.tap(x, y);
     else await page.mouse.click(x, y);
-    assert.equal(await pressed(), "true");
     if (await page.isVisible("#observation-panel")) await page.click("#close-panel");
     if (width === 390 || width === 820) {
       await page.setViewportSize({ width: height, height: width });
-      await turnTo(180, 32);
-      assert.equal(await pressed(), "true");
+      assert.deepEqual(await currentView(), eastView);
+      await look("south", 180);
       await page.setViewportSize({ width, height });
-      await turnTo(90, 30);
+      await look("east", 90);
     }
     if (width === 390) {
       await showPanel("#panel-place");
@@ -176,8 +157,7 @@ async function verify(browser, width, height) {
       await showPanel("#panel-date");
       await page.fill("#local-time", "20:00");
       await page.click("#close-panel");
-      await turnTo(90, 30);
-      assert.equal(await pressed(), "true");
+      assert.deepEqual(await currentView(), eastView);
       assert.equal(await page.locator("#city").inputValue(), "naha");
     } else {
       assert.equal(await page.locator("#clock-time").getAttribute("datetime"), initialTime);
@@ -193,20 +173,15 @@ async function verify(browser, width, height) {
       await page.mouse.up();
     }
     await page.waitForFunction(() => document.getElementById("view-bearing").textContent !== "90°");
-    assert.equal(await pressed(), "false");
     assert(await page.isVisible("#direction-controls"));
-    const dragged = await bearing();
-    await face(270, 45);
-    assert.equal(await bearing(), dragged);
     await canvas.press("+");
     assert(await zoomReset.isVisible());
     await canvas.press("0");
     assert(!(await zoomReset.isVisible()));
 
-    await enable();
+    await look("east", 90);
     await canvas.press("ArrowRight");
-    assert.equal(await pressed(), "false");
-    await enable();
+    await page.waitForFunction(() => document.getElementById("view-bearing").textContent !== "90°");
     await showPanel("#panel-explore");
     const clear = page.getByRole("button", { name: "検索と案内をクリア" });
     await query.fill("no-such-target");
@@ -218,25 +193,22 @@ async function verify(browser, width, height) {
     await query.fill("アンドロメダ");
     await page.click("#sky-query-submit");
     assert.equal(await page.locator("#sky-results button").count(), 2);
-    assert.equal(await pressed(), "true");
+    const beforeSelection = await currentView();
     await query.dispatchEvent("compositionstart");
     await query.fill("ミザール");
     await query.press("Enter");
-    assert.equal(await pressed(), "true");
+    assert.deepEqual(await currentView(), beforeSelection);
+    assert(await page.isVisible("#observation-panel"));
     await query.dispatchEvent("compositionend");
     await query.press("Enter");
-    assert.equal(await pressed(), "false");
     await page.waitForFunction(() => document.querySelector("#target-description").textContent.startsWith("ミザール"));
 
     for (const [name, kind] of [["月", "太陽・月"], ["木星", "惑星"]]) {
-      await enable(45, 30);
+      await look("east", 90);
       await showPanel("#panel-explore");
       await query.fill(name);
-      assert.equal(await pressed(), "true");
       const rings = await page.evaluate(() => window.targetRings);
       await page.getByRole("button", { name: name + "（" + kind + "）", exact: true }).click();
-      assert.equal(await pressed(), "false");
-      await face(180, 32);
       await page.waitForFunction(({ name, rings }) => window.targetRings > rings &&
         document.querySelector("#target-description").textContent.startsWith(name + " · 方位") &&
         !document.querySelector("#target-description").textContent.includes("画面外"), { name, rings });
@@ -252,12 +224,10 @@ async function verify(browser, width, height) {
       await page.waitForFunction(() => document.querySelector("#target-description").textContent.startsWith("アンドロメダ銀河"));
       const rings = await page.evaluate(() => window.targetRings);
       for (const [text, name] of [["おりおん座", "オリオン座"], ["きょうしちょう座", "きょしちょう座"]]) {
-        await enable(45, 30);
+        await look("east", 90);
         const previous = await page.evaluate(() => window.targetRings);
         await select(text);
-        assert.equal(await pressed(), "false");
         await page.waitForFunction(label => document.querySelector("#target-description").textContent.startsWith(label + "（代表方向）"), name);
-        await face(180, 32);
         await page.waitForTimeout(340);
         assert.equal(await page.evaluate(() => window.targetRings), previous);
       }
@@ -298,16 +268,18 @@ async function verify(browser, width, height) {
           return text.startsWith(label) && text.includes("地平線下");
         }, name);
       }
-      await enable();
+      await look("east", 90);
       await showPanel("#panel-travel");
       await page.locator('[data-event="leonids-2001"]').click();
-      assert.equal(await pressed(), "true");
       await page.click("#travel-confirm:enabled");
-      assert.equal(await pressed(), "false");
+      assert.match(await page.locator("#trip-caption").textContent(), /しし座流星嵐/);
+      assert(await page.isVisible("#direction-controls"));
     }
+    assert.deepEqual(await page.evaluate(() => window.sensorActivity), []);
+    assert.deepEqual(sensorAssets, []);
     assert.deepEqual(outside, []);
     assert.deepEqual(errors, []);
-    console.log("PASS", width, height, "compass acquisition, exclusive controls, zoom, search, and local guidance");
+    console.log("PASS", width, height, "manual orientation, zoom, search, local guidance, and no sensor activity");
   } finally {
     await context.close();
   }
