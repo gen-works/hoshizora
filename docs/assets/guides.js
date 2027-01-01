@@ -7,6 +7,7 @@ globalThis.SkyGuides = (() => {
     const endpointIds = new Set();
     const constellations = data.constellations.map(({ code, name, paths }) => {
       const edges = [];
+      const members = new Set();
       for (const path of paths) {
         for (let index = 1; index < path.length; index += 1) {
           const from = path[index - 1];
@@ -15,11 +16,13 @@ globalThis.SkyGuides = (() => {
           const b = starsById.get(to);
           if (!a || !b) throw new Error(`Missing endpoint in ${code}: ${from}–${to}`);
           edges.push({ from, to });
+          members.add(from);
+          members.add(to);
           endpointIds.add(from);
           endpointIds.add(to);
         }
       }
-      return { code, name, edges };
+      return { code, name, edges, members };
     });
     return { constellations, endpointIds };
   }

@@ -92,6 +92,10 @@ const previewStyle = `
   overflow-wrap: anywhere;
 }
 .development-preview code { margin-inline-start: .5em; }
+.sky-app .clock .development-preview {
+  position: static; max-width: 100%; margin-block-start: 3px; padding: 2px 4px;
+  border-radius: 4px; background: #24314b; font-size: .61rem;
+}
 `;
 
 function exactSiteURL(value, hostname) {
@@ -171,6 +175,11 @@ function previewHTML(source, buildBanner) {
   source = replaceOne(source, '  <meta name="referrer" content="no-referrer">',
     `  <meta name="referrer" content="no-referrer">\n  ${robots}`);
   source = replaceOne(source, "<title>", "<title>開発プレビュー | ");
+  // Keep the build badge with the left-side clock, clear of the view controls.
+  if (source.includes('class="clock"')) {
+    const state = '      <div class="sky-state" id="sky-state"></div>';
+    return replaceOne(source, state, `${state}\n      ${buildBanner}`);
+  }
   const body = source.match(/<body(?: [^>]+)?>/)?.[0];
   if (!body) throw new Error("Missing preview body.");
   return replaceOne(source, body, `${body}\n  ${buildBanner}`);

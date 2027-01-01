@@ -41,11 +41,24 @@ function snapshot(directory) {
     }));
 }
 
+function assertNoSensors(directory) {
+  const sensor = /sky-hold|SkyHold|deviceorientation|devicemotion|webkitCompass|requestPermission|OrientationSensor|方位センサー診断/i;
+  for (const file of fs.readdirSync(directory, { recursive: true, withFileTypes: true })) {
+    if (!file.isFile()) continue;
+    assert.doesNotMatch(file.name, sensor);
+    if (/\.(?:js|css|html)$/.test(file.name)) {
+      const source = path.join(file.parentPath, file.name);
+      assert.doesNotMatch(fs.readFileSync(source, "utf8"), sensor, source);
+    }
+  }
+}
+
 function test() {
   const { root, docs, output } = buildFixture();
   const read = (file) => fs.readFileSync(path.join(output, file), "utf8");
   try {
     const original = snapshot(docs);
+    assertNoSensors(docs);
     for (const context of [undefined, "production", "branch-deploy", "dev", "unexpected"]) {
       assert.equal(buildPreview({ ...env, CONTEXT: context }, root), output);
       assert.deepEqual(fs.readdirSync(output).sort(), ["404.html", "_headers", "index.html"]);
@@ -110,6 +123,11 @@ function test() {
       assert.deepEqual(fs.readFileSync(path.join(output, "assets", asset)),
         fs.readFileSync(path.join(docs, "assets", asset)));
     }
+    assert.equal(buildPreview({
+      ...env, REVIEW_ID: "9", DEPLOY_PRIME_URL: env.DEPLOY_PRIME_URL.replace("preview-42--", "preview-9--"),
+    }, root), output);
+    assert.match(read("index.html"), /開発プレビュー.*PR #9/);
+    assertNoSensors(output);
 
     for (const invalid of [
       { NETLIFY: "false" }, { PULL_REQUEST: "false" }, { REVIEW_ID: "0" }, { REVIEW_ID: "43" },

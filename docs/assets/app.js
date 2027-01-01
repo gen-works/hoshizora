@@ -13,6 +13,7 @@
   const terrain = globalThis.SkyTerrain;
   const meteors = globalThis.HoshizoraMeteors;
   const guideData = globalThis.SKY_GUIDE_DATA;
+  const explore = globalThis.SkyExplore;
   const record = globalThis.HoshizoraAnalytics?.record ?? (() => {});
   const element = (id) => document.getElementById(id);
   const layout = element("layout");
@@ -58,6 +59,7 @@
 
   let failed = false;
   if (!globalThis.Astronomy || !sky || !observation || !labels || !view || !frames || !guides || !guideData || !solar || !conditions || !atmosphere || !terrain || !globalThis.ObservationPanel ||
+      !explore || !globalThis.ExploreStars ||
       !Array.isArray(globalThis.HYG_STARS) || !globalThis.HYG_STARS.length) {
     showError(labels?.missingData ?? "ZIP全体を展開したフォルダから開いてください。");
     return;
@@ -71,8 +73,8 @@
   const compactInput = window.matchMedia("(pointer: coarse)");
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const numberFormat = new Intl.NumberFormat("ja-JP");
-  const labelWidths = { regular: new Map(), constellation: new Map() };
-  const overlays = layout.querySelectorAll(".clock, .view-title, .below-horizon, .trip-caption, .view-controls, .controls, #observation-panel");
+  const labelWidths = { regular: new Map(), constellation: new Map(), galaxy: new Map() };
+  const overlays = layout.querySelectorAll(".clock, .view-title, .below-horizon, .trip-caption, .view-controls, .controls, #observation-panel, #target-guide");
   const angleUnits = Math.PI / 180;
   const opaqueGround = Math.sin(terrain.band.opaque * angleUnits);
   const stars = globalThis.HYG_STARS.map((row) => {
@@ -89,12 +91,20 @@
       glowOuter: `rgba(${color}, 0)`,
       radius: 0.33 + 1.65 * tone,
       label: guideData.starNames[star.id],
+      detailLabel: globalThis.ExploreStars[star.id],
     };
   }).sort((a, b) => b.magnitude - a.magnitude);
-  const allStars = [...stars, ...guideData.extraStars.map(sky.prepareStar)];
+  const galaxies = new Map(explore.galaxies.map(item => [item.id, item]));
+  const galaxyStars = explore.galaxies.map(item => sky.prepareStar([item.id, item.ra * angleUnits,
+    item.dec * angleUnits, 0, 0, null, item.magnitude, null, item.name]));
+  const allStars = [...stars, ...guideData.extraStars.map(sky.prepareStar), ...galaxyStars];
   const starsById = new Map(allStars.map((star) => [star.id, star]));
   const { constellations, endpointIds } = guides.compile(guideData, starsById);
   const endpoint = allStars.map(({ id }) => endpointIds.has(id));
+  const positionIndex = new Map();
+  for (const [index, star] of allStars.entries()) {
+    if (star.label || star.detailLabel || endpoint[index] || galaxies.has(star.id)) positionIndex.set(star.id, index * 3);
+  }
   const positionsAt = frames.create(allStars);
   const bodiesAt = solar.create();
   const cometSky = globalThis.SkyComets?.create();
@@ -114,6 +124,9 @@
     ? view.orientation(view.polarBearing(0, place.latitude), view.initial.altitude) : view.initial;
   let turn = null;
   let pointer = null;
+  let fov = view.field.wide;
+  const touches = new Map();
+  let pinchDistance = 0, pinching = false;
   let geometry = null;
   let lastClockSecond = NaN, clockYear;
   let lastStarCount = -1;
@@ -141,7 +154,7 @@
   let lastDraw = -Infinity;
   let dirty = false;
 
-  let previewInstant = null;
+  let previewInstant = null, trackedTarget;
   let eventTravel, activeTrip;
   const panel = globalThis.ObservationPanel.create({
     redraw: resize,
@@ -182,6 +195,168 @@
     if (followClock) return Math.min(timeRange.last, Math.max(timeRange.first, Date.now()));
     const elapsed = runningSince === null || holdMeteorPeak ? 0 : Math.max(0, tick - runningSince);
     return Math.min(timeRange.last, simulatedTime + elapsed * speed);
+  }
+
+  let findTargets;
+  const query = element("sky-query");
+  const results = element("sky-results");
+  const queryClear = element("sky-query-clear");
+  const queryStatus = element("sky-query-status");
+  const targetGuide = element("target-guide");
+  const targetDescription = element("target-description");
+  let matches = [], composing = false;
+
+  function targetPosition(target, milliseconds, bodies) {
+    const body = target.body && bodies.find(item => item.key === target.body);
+    if (body) return { vector: body.vector, ...sky.horizontalCoordinates(body.vector), body };
+    const { before, after, fraction } = positionsAt(milliseconds, observer);
+    function starVector(id) {
+      const index = positionIndex.get(id);
+      const interpolate = offset => before[index + offset] + (after[index + offset] - before[index + offset]) * fraction;
+      return { x: interpolate(0), y: interpolate(1), z: interpolate(2) };
+    }
+    const vector = target.constellation
+      ? explore.representativeDirection(Array.from(target.constellation.members, starVector))
+      : starVector(target.starId);
+    return { vector, ...sky.horizontalCoordinates(vector) };
+  }
+
+  function clearTarget() {
+    trackedTarget = null;
+    targetGuide.hidden = true;
+    resize();
+  }
+
+  function selectTarget(target) {
+    const now = performance.now();
+    const instant = timeAt(now);
+    const { azimuth, altitude } = targetPosition(target, instant, bodiesAt(instant, observer));
+    trackedTarget = target;
+    targetDescription.textContent = target.label;
+    targetGuide.hidden = false;
+    const aim = view.orientation(azimuth, altitude);
+    if (reducedMotion.matches) {
+      orientation = aim;
+      turn = null;
+    } else {
+      turn = { from: orientation, to: aim, started: now };
+    }
+    panel.setOpen(false);
+    resize();
+  }
+
+  function showMatches() {
+    queryClear.hidden = !query.value;
+    const hasQuery = Boolean(query.value.trim());
+    if (hasQuery) {
+      findTargets ??= explore.index(stars, guideData.starNames, globalThis.ExploreStars, labels.bodies, constellations);
+      matches = findTargets(query.value);
+    } else {
+      matches = [];
+    }
+    results.replaceChildren(...matches.map(target => {
+      const item = document.createElement("li");
+      const choose = document.createElement("button");
+      choose.type = "button";
+      choose.textContent = target.label + "（" + target.kind + "）";
+      choose.addEventListener("click", () => selectTarget(target));
+      item.append(choose);
+      return item;
+    }));
+    queryStatus.dataset.state = !hasQuery ? "empty" : matches.length ? "found" : "none";
+    const message = !hasQuery ? "天体や星座の名前を入力してください。" : !matches.length
+      ? "0件。候補が見つかりません。別名や短い名前で検索してください。"
+      : `候補 ${matches.length}件。案内する対象を選べます。`;
+    if (queryStatus.textContent !== message) queryStatus.textContent = message;
+  }
+
+  function submitQuery() {
+    if (composing) return;
+    showMatches();
+    if (matches.length === 1) selectTarget(matches[0]);
+  }
+  query.addEventListener("compositionstart", () => { composing = true; });
+  query.addEventListener("compositionend", () => {
+    composing = false;
+    showMatches();
+  });
+  query.addEventListener("input", event => {
+    queryClear.hidden = !query.value;
+    if (!composing && !event.isComposing) showMatches();
+  });
+  query.addEventListener("search", () => {
+    if (!composing) showMatches();
+  });
+  query.addEventListener("keydown", event => {
+    if (event.key !== "Enter" || event.isComposing || composing || event.keyCode === 229) return;
+    event.preventDefault();
+    submitQuery();
+  });
+  element("sky-query-submit").addEventListener("click", submitQuery);
+  queryClear.addEventListener("click", () => {
+    query.value = "";
+    showMatches();
+    clearTarget();
+    query.focus();
+  });
+  element("target-clear").addEventListener("click", () => {
+    clearTarget();
+    canvas.focus({ preventScroll: true });
+  });
+
+  function galaxyLight(position, sun, light) {
+    const { altitude, vector: { x, y, z } } = position;
+    return explore.galaxyOpacity(altitude, sun.altitude, light?.sample(x, y, z) ?? 0);
+  }
+
+  function guideTarget(milliseconds, bodies, camera, light) {
+    if (!trackedTarget) return;
+    const target = trackedTarget;
+    const position = targetPosition(target, milliseconds, bodies);
+    const { azimuth, altitude, vector, body } = position;
+    const sun = bodies[0];
+    const galaxy = galaxies.get(target.starId);
+    const magnitude = starsById.get(target.starId)?.magnitude;
+    const moonGlow = light?.sample(vector.x, vector.y, vector.z) ?? 0;
+    const aboveTerrain = altitude >= terrain.ridgeAltitude(azimuth * angleUnits);
+    let note = "";
+    if (altitude < 0) note = "地平線下・実際には観測できません";
+    else if (!aboveTerrain) note = "地平線付近・山並みに隠れる方向";
+    else if (target.constellation) {
+      if (sun.altitude > -12) note = "空が明るく星座を見つけにくい";
+      else if (moonGlow > .5) note = "月明かりで見つけにくい星があります";
+    } else if (galaxy) {
+      if (galaxyLight(position, sun, light) < .25) note = sun.altitude > -15 ? "空が明るく見つけにくい" : moonGlow > .4 ? "月明かりで見つけにくい" : "高度が低く見つけにくい";
+    } else if (target.body !== "Sun") {
+      const visible = body ? (
+        target.body === "Moon" ? atmosphere.moonOpacity(sun.altitude, body) : atmosphere.planetOpacity(sun.altitude, body)
+      ) : atmosphere.litStarOpacity(atmosphere.starOpacity(sun.altitude, magnitude), magnitude, moonGlow);
+      if (visible < .10) note = sun.altitude >= -12 ? "空が明るく見つけにくい"
+        : moonGlow > .35 && !body ? "月明かりで見つけにくい" : "明るさや太陽との角距離により見つけにくい";
+    }
+    const { x, y, z } = vector;
+    const inView = view.point(x, y, z, camera, altitude < 0 ? -1 : 1);
+    const difference = view.wrap(azimuth - orientation.azimuth + 180) - 180;
+    const elevation = Math.round(altitude - orientation.altitude);
+    const movement = [
+      Math.abs(difference) >= 1 ? (difference < 0 ? "左 " : "右 ") + Math.round(Math.abs(difference)) + "°" : "",
+      elevation ? (elevation < 0 ? "下 " : "上 ") + Math.abs(elevation) + "°" : "",
+    ].filter(Boolean).join("・");
+    const bearing = place.kind === "pole" ? labels.polarLabel(view.polarBearing(azimuth, place.latitude))
+      : "方位 " + view.wrap(Math.round(azimuth)) + "°";
+    if (inView && !target.constellation) {
+      const geometry = body?.angularRadius ? solar.discGeometry(body, camera) : null;
+      const extent = geometry ? geometry.radius * geometry.stretch
+        : galaxy ? explore.galaxyRadius(camera, galaxy) : 0;
+      const radius = Math.max(9, extent + 5);
+      explore.paintTargetRing(context, inView, radius, Boolean(note));
+    } else if (!target.constellation) {
+      explore.paintTargetArrow(context, camera, vector, difference, altitude - orientation.altitude, Boolean(note));
+    }
+    const details = [target.label + (target.constellation ? "（代表方向）" : ""), bearing + " / 高度 " + Math.round(altitude) + "°",
+      !inView ? "画面外" : "", !inView ? movement : "", note,
+      note && !target.constellation ? (inView ? "照準は位置の目印" : "矢印は位置の目印") : ""].filter(Boolean).join(" · ");
+    if (targetDescription.textContent !== details) targetDescription.textContent = details;
   }
 
   function drawHorizon(camera, y, ridgeTop) {
@@ -233,14 +408,16 @@
   function drawLabels(items, width, height, occupied, kind, top = 0) {
     if (!items.length) return;
     const isConstellation = kind === "constellation";
-    context.font = isConstellation ? "600 12px system-ui, sans-serif" : "12px system-ui, sans-serif";
-    const widths = isConstellation ? labelWidths.constellation : labelWidths.regular;
+    const isGalaxy = kind === "galaxy";
+    context.font = isConstellation ? "600 12px system-ui, sans-serif" : isGalaxy
+      ? "600 13px system-ui, sans-serif" : "12px system-ui, sans-serif";
+    const widths = isConstellation ? labelWidths.constellation : isGalaxy ? labelWidths.galaxy : labelWidths.regular;
     context.textAlign = "left";
     context.textBaseline = "middle";
     context.lineWidth = 3;
     context.lineJoin = "round";
     context.strokeStyle = "#091528";
-    context.fillStyle = isConstellation ? "#91cff2" : kind === "pole" ? "#94e4d4" : kind === "body" ? "#fff0c8" : "#e0ebfc";
+    context.fillStyle = isConstellation ? "#91cff2" : kind === "pole" ? "#94e4d4" : (kind === "body" || isGalaxy) ? "#fff0c8" : "#e0ebfc";
     for (const { text, point, opacity } of items) {
       let textWidth = widths.get(text);
       if (textWidth === undefined) {
@@ -412,6 +589,13 @@
     context.clip();
   }
 
+  function traceSegments(segments) {
+    for (const [from, to] of segments) {
+      context.moveTo(from.x, from.y);
+      context.lineTo(to.x, to.y);
+    }
+  }
+
   function drawHemisphere(camera, top, bottom, side, scene) {
     if (top >= bottom) return;
     const { width, height } = camera;
@@ -421,20 +605,19 @@
     const clipped = top > 0 || bottom < height;
 
     const constellationLabels = [];
+    const selectedFigure = trackedTarget?.constellation;
     if (opacity > 0 && directions.size) {
-      const vectorFor = (id) => directions.get(id);
+      const vectorFor = id => directions.get(id);
+      const showGuides = linesInput.checked || constellationsInput.checked;
       context.beginPath();
-      for (const constellation of constellations) {
-        const result = guides.projectConstellation(constellation, vectorFor, camera, side);
-        if (linesInput.checked) {
-          for (const [from, to] of result.segments) {
-            context.moveTo(from.x, from.y);
-            context.lineTo(to.x, to.y);
+      if (showGuides) {
+        for (const constellation of constellations) {
+          if (constellation === selectedFigure) continue;
+          const result = guides.projectConstellation(constellation, vectorFor, camera, side);
+          if (linesInput.checked) traceSegments(result.segments);
+          if (constellationsInput.checked && result.label) {
+            constellationLabels.push({ text: constellation.name, point: result.label, opacity, length: result.length });
           }
-        }
-        if (constellationsInput.checked && result.label) {
-          constellationLabels.push({ text: constellation.name, point: result.label,
-            opacity, length: result.length });
         }
       }
       if (linesInput.checked) {
@@ -442,6 +625,21 @@
         context.strokeStyle = "rgba(115, 172, 222, 0.62)";
         context.lineWidth = 1;
         context.stroke();
+      }
+      if (selectedFigure) {
+        const result = guides.projectConstellation(selectedFigure, vectorFor, camera, side);
+        if (result.segments.length) {
+          context.beginPath();
+          traceSegments(result.segments);
+          context.globalAlpha = opacity;
+          context.strokeStyle = "#acd7ef";
+          context.lineWidth = 1.35;
+          context.stroke();
+        }
+        if (result.label) {
+          drawLabels([{ text: selectedFigure.name, point: result.label, opacity }],
+            width, bottom, occupied, "constellation", top);
+        }
       }
       context.globalAlpha = 1;
     }
@@ -459,11 +657,27 @@
       if (variableOpacity) context.globalAlpha = opacity;
       drawStar(star, point.x, point.y);
       if (clipped && edgeGlow) context.restore();
-      if (starsInput.checked && star.label) starLabels.push({ text: star.label, point, opacity });
+      if (starsInput.checked) {
+        const text = star.label ?? (camera.fov <= star.detailLabel?.fov ? star.detailLabel.name : null);
+        if (text) starLabels.push({ text, point, opacity });
+      }
     }
     context.globalAlpha = 1;
     if (clipped) clipHemisphere(width, top, bottom);
     const bodyLabels = drawBodies(bodies, camera, below ? 0 : air.daylight, side);
+    const galaxyLabels = [];
+    if (!below && scene.galaxies) {
+      for (const galaxy of scene.galaxies) {
+        const { position } = galaxy;
+        const opacity = galaxyLight(position, sun, light);
+        const point = explore.paintGalaxy(context, camera, position.vector, opacity, galaxy.record);
+        if (point && bodiesInput.checked && camera.fov <= 45) {
+          const radius = explore.galaxyRadius(camera, galaxy.record) + 5;
+          galaxyLabels.push({ text: galaxy.record.name, point: { ...point, radius },
+            opacity: bodyLabelOpacity(opacity, position.altitude) });
+        }
+      }
+    }
     for (const item of comets) {
       if (side * item.vector.z <= 0) continue;
       const label = globalThis.SkyComets.paint(context, item, sun, below ? null : light, camera, side);
@@ -474,6 +688,7 @@
     }
     if (clipped) context.restore();
     if (!below && sun.altitude < 0) drawRadiants(activeShowers, camera, occupied);
+    drawLabels(galaxyLabels, width, bottom, occupied, "galaxy", top);
     drawLabels(bodyLabels, width, bottom, occupied, "body", top);
     drawLabels(starLabels.reverse(), width, bottom, occupied, "star", top);
     drawLabels(constellationLabels.sort((a, b) => b.length - a.length), width, bottom, occupied, "constellation", top);
@@ -496,7 +711,7 @@
       return { x: rect.left - plotRect.left - 3, y: rect.top - plotRect.top - 3,
         width: rect.width + 6, height: rect.height + 6 };
     });
-    return { width, height, focal: view.camera(orientation, width, height).focal, occupied };
+    return { width, height, occupied };
   }
 
   function updateReadout() {
@@ -530,7 +745,7 @@
     geometry ??= measurePlot();
     if (!geometry) return;
     const { width, height, occupied } = geometry;
-    const camera = view.camera(orientation, width, height);
+    const camera = view.camera(orientation, width, height, fov);
     const bodies = bodiesAt(milliseconds, observer);
     const sun = bodies[0];
     const air = atmosphere.skyState(sun);
@@ -572,7 +787,9 @@
     }
 
     const guideOpacity = atmosphere.constellationOpacity(sun.altitude);
-    const needsLines = (below || guideOpacity > 0) && (linesInput.checked || constellationsInput.checked);
+    const figuresVisible = below || guideOpacity > 0;
+    const needsLines = figuresVisible && (linesInput.checked || constellationsInput.checked);
+    const selectedMembers = figuresVisible && !needsLines ? trackedTarget?.constellation?.members : null;
     const directions = new Map();
     const upperStars = [], lowerStars = [];
     if (below || sun.altitude < -1.25) {
@@ -582,9 +799,9 @@
         const z = before[offset + 2] + (after[offset + 2] - before[offset + 2]) * fraction;
         const underground = z < 0;
         const inHemisphere = underground ? below : above;
-        const isEndpoint = needsLines && endpoint[index];
-        if (!inHemisphere && !isEndpoint) continue;
         const star = allStars[index];
+        const isEndpoint = needsLines ? endpoint[index] : selectedMembers?.has(star.id);
+        if (!inHemisphere && !isEndpoint) continue;
         const opacity = underground ? 0.88 : air.dark ? 1 : atmosphere.starOpacity(sun.altitude, star.magnitude);
         if (!isEndpoint && opacity <= 0.004) continue;
         const x = before[offset] + (after[offset] - before[offset]) * fraction;
@@ -601,12 +818,16 @@
 
     const taken = occupied.slice();
     const comets = (below || sun.altitude < 0) && cometSky ? cometSky(milliseconds, observer) : [];
-    const scene = { light, air, sun, bodies, comets, activeShowers, directions, occupied: taken, guideOpacity };
+    const diffuse = above && sun.altitude < -12 ? explore.galaxies.map(record => ({
+      record, position: targetPosition({ starId: record.id }, milliseconds, bodies),
+    })) : null;
+    const scene = { light, air, sun, bodies, comets, activeShowers, directions, occupied: taken, guideOpacity, galaxies: diffuse };
     drawHemisphere(camera, split, height, -1, { ...scene, stars: lowerStars });
     drawHemisphere(camera, 0, split, 1, { ...scene, stars: upperStars });
     if (above) meteorShow?.paint(context, camera, tick);
     const ridgeTop = drawTerrain(context, camera, orientation.azimuth, horizon, canvas.width, canvas.height);
     drawHorizon(camera, horizon, ridgeTop);
+    guideTarget(milliseconds, bodies, camera, light);
 
     if (activeTrip) {
       const { detail, site } = activeTrip;
@@ -808,11 +1029,44 @@
     turn = null;
     const currentGeometry = geometry ?? measurePlot();
     if (!currentGeometry) return;
-    orientation = view.drag(orientation, dx, dy, currentGeometry.focal);
+    orientation = view.drag(orientation, dx, dy, view.focalLength(currentGeometry.width, currentGeometry.height, fov));
     requestDraw();
   }
 
+  const zoomReset = element("zoom-reset");
+  function setField(value) {
+    const next = view.fieldOfView(value);
+    if (failed || !Number.isFinite(next) || next === fov) return;
+    fov = next;
+    element("fov-value").textContent = Math.round(fov) + "°";
+    zoomReset.hidden = fov === view.field.wide;
+    resize();
+  }
+  function zoomBy(factor) {
+    const angle = Math.atan(Math.tan(fov * angleUnits / 2) * factor) / angleUnits * 2;
+    setField(angle);
+  }
+  zoomReset.addEventListener("click", () => {
+    setField(view.field.wide);
+    canvas.focus({ preventScroll: true });
+  });
+  canvas.addEventListener("wheel", event => {
+    if (failed || !event.deltaY) return;
+    event.preventDefault();
+    const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? 160 : 1;
+    zoomBy(Math.exp(Math.max(-160, Math.min(160, event.deltaY * unit)) * .003));
+  }, { passive: false });
+
+  function touchPosition(event) {
+    touches.set(event.pointerId, [event.clientX, event.clientY]);
+    if (touches.size !== 2) return 0;
+    const [a, b] = touches.values();
+    return Math.hypot(a[0] - b[0], a[1] - b[1]);
+  }
+
   function endDrag(event) {
+    touches.delete(event.pointerId);
+    if (!touches.size) pinching = false;
     if (pointer?.id !== event.pointerId) return;
     pointer = null;
     canvas.classList.remove("is-dragging");
@@ -824,17 +1078,35 @@
   }
 
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && panel.isOpen()) panel.setOpen(false);
+    if (event.key !== "Escape") return;
+    if (panel.isOpen()) panel.setOpen(false);
+    else if (trackedTarget) clearTarget();
   });
 
   shortcuts.forEach((button, index) => button.addEventListener("click", () => turnTowards(shortcutAzimuth(index))));
   canvas.addEventListener("pointerdown", (event) => {
-    if (failed || pointer || event.button !== 0) return;
+    if (failed || event.button !== 0) return;
+    if (event.pointerType === "touch" && touches.size < 2) {
+      pinchDistance = touchPosition(event);
+      if (touches.size === 2) {
+        pointer = null;
+        pinching = true;
+        canvas.classList.remove("is-dragging");
+        canvas.setPointerCapture(event.pointerId);
+        return;
+      }
+    }
+    if (pointer || pinching) return;
     pointer = { id: event.pointerId, x: event.clientX, y: event.clientY,
       started: performance.now(), dragging: false };
     canvas.setPointerCapture(event.pointerId);
   });
   canvas.addEventListener("pointermove", (event) => {
+    if (touches.has(event.pointerId)) {
+      const distance = touchPosition(event);
+      if (pinching && distance > 6 && pinchDistance > 6) zoomBy(pinchDistance / distance);
+      pinchDistance = distance;
+    }
     if (pointer?.id !== event.pointerId) return;
     const dx = event.clientX - pointer.x, dy = event.clientY - pointer.y;
     if (!pointer.dragging && Math.hypot(dx, dy) < 8) return;
@@ -845,8 +1117,7 @@
     pointer.y = event.clientY;
   });
   canvas.addEventListener("pointerup", event => {
-    if (pointer?.id !== event.pointerId) return;
-    if (!pointer.dragging && performance.now() - pointer.started < 450 &&
+    if (pointer?.id === event.pointerId && !pointer.dragging && performance.now() - pointer.started < 450 &&
         Math.hypot(event.clientX - pointer.x, event.clientY - pointer.y) < 8) panel.toggle();
     endDrag(event);
   });
@@ -857,6 +1128,12 @@
     if (["Enter", " "].includes(event.key)) {
       event.preventDefault();
       if (!event.repeat) panel.toggle();
+      return;
+    }
+    if (["+", "=", "-", "_", "0"].includes(event.key)) {
+      event.preventDefault();
+      if (event.key === "0") setField(view.field.wide);
+      else zoomBy(event.key === "+" || event.key === "=" ? .66 : 1 / .66);
       return;
     }
     const shift = { ArrowLeft: [26, 0], ArrowRight: [-26, 0], ArrowUp: [0, 26], ArrowDown: [0, -26] }[event.key];
@@ -1043,6 +1320,7 @@
   }
   window.addEventListener("resize", resize);
   function setObservationScene(instant, site = observation.locations.tokyo) {
+    clearTarget();
     pause();
     activeTrip = null;
     tripCaption.hidden = true;

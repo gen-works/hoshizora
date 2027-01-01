@@ -52,7 +52,7 @@ globalThis.ObservationPanel = (() => {
 
     const viewport = window.visualViewport;
     function fitKeyboard() {
-      const editing = ["date", "local-time", "travel-year"].includes(document.activeElement?.id) && !panel.hidden;
+      const editing = ["date", "local-time", "travel-year", "sky-query"].includes(document.activeElement?.id) && !panel.hidden;
       const inset = viewport && editing && viewport.scale === 1
         ? Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop) : 0;
       get("layout").style.setProperty("--keyboard-inset", inset > 100 ? `${inset}px` : "0px");
