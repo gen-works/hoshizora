@@ -121,9 +121,9 @@ def main(opengnc, hyg, caldwell, out):
                       source=row["file"], notes=("NASA convention; historic identification disputed" if key == "NGC5866" else ""),
                       RAdeg=sexagesimal(row["RA"], 15) if row["RA"] else None,
                       Decdeg=sexagesimal(row["Dec"], 1) if row["Dec"] else None,
-                      search=has_position, normal="Ver.1.3のみ" if key in LEGACY else "なし",
+                      search=True, positionGuide=has_position, normal="Ver.1.3のみ" if key in LEGACY else "なし",
                       deep=("現行を継承" if key in LEGACY else "簡易描画の候補" if key in DIFFUSE_PILOT
-                            else "情報・位置のみ"),
+                            else "情報・位置のみ" if has_position else "情報のみ"),
                       extra=("構成星ID/光度が必要" if row["Type"] in ("OCl", "GCl", "Cl+N") and key != "Mel022"
                              else "形や空の描画を確定する資料不足" if not record["MajAx"] else None),
                       fov3px=first_fov(record["MajAx"]), fov12px=first_fov(record["MajAx"], 12),
@@ -173,14 +173,16 @@ def main(opengnc, hyg, caldwell, out):
         content = json.dumps(value, ensure_ascii=False, separators=(",", ":")).encode()
         return [len(content), len(gzip.compress(content, mtime=0))]
 
-    cols = ["Name", "label", "Type", "aliases", "RA", "Dec", "Const", "V-Mag", "B-Mag", "SurfBr", "MajAx", "MinAx", "PosAng",
-            "search", "normal", "deep", "fov3px", "fov12px", "extra", "source", "sources", "notes"]
+    cols = ["Name", "label", "Type", "aliases", "commonNames", "RA", "Dec", "Const", "V-Mag", "B-Mag", "SurfBr",
+            "MajAx", "MinAx", "PosAng", "search", "positionGuide", "normal", "deep", "fov3px", "fov12px", "extra",
+            "source", "sources", "notes"]
     with (out / "candidates.csv").open("w", newline="", encoding="utf8") as f:
-        writer = csv.DictWriter(f, cols)
+        writer = csv.DictWriter(f, cols, lineterminator="\n")
         writer.writeheader()
         for row in selected:
             values = {field: row[field] for field in cols}
             values["aliases"] = " ".join(values["aliases"])
+            values["commonNames"] = " | ".join(values["commonNames"])
             for col in ("fov3px", "fov12px"):
                 if values[col] is not None:
                     values[col] = round(values[col], 2)
@@ -191,7 +193,7 @@ def main(opengnc, hyg, caldwell, out):
             "caldwellPhysicalRecords": sum(map(len, caldwell_ids.values())), "missingMessierBeforeSupplement": absent_messier,
             "messierWithMultiple": {n: sorted(items) for n, items in messier.items() if len(items) > 1},
             "canonicalCandidates": len(selected), "candidateTypes": dict(Counter(r["Type"] for r in selected)),
-            "coordinateMissing": [r["Name"] for r in selected if not r["search"]],
+            "locationGuideHeld": [r["Name"] for r in selected if not r["positionGuide"]],
             "southernCandidates": sum(r["Decdeg"] is not None and r["Decdeg"] < 0 for r in selected),
             "missingFields": {field: sum(r[field] is None for r in selected)
                               for field in ("MajAx", "MinAx", "PosAng", "V-Mag", "B-Mag", "SurfBr")},
